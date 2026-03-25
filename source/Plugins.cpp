@@ -52,7 +52,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 using namespace std;
 
 namespace {
-	map<string, Plugins::Status> pluginListUrls;
+	OrderedSet<pair<Plugins::Source, Plugins::Status>> pluginListUrls;
 
 	// These are the installed and available plugins, not all of which will be enabled for use.
 	mutex pluginsMutex;
@@ -451,20 +451,6 @@ string Plugins::Load(const filesystem::path &path)
 
 
 
-void Plugins::AddLibraryUrl(const string &url, const Status installed)
-{
-	pluginListUrls[url] = installed;
-}
-
-
-
-map<string, Plugins::Status> &Plugins::GetPluginLibraryUrls()
-{
-	return pluginListUrls;
-}
-
-
-
 void Plugins::LoadAvailablePlugins(TaskQueue &queue, const filesystem::path &pluginsJsonPath)
 {
 	ifstream pluginlistFile(pluginsJsonPath);
@@ -533,6 +519,58 @@ void Plugins::Save()
 				out.Write(it.first, it.second.desiredState, it.second.version);
 	}
 	out.EndChild();
+}
+
+
+
+void Plugins::LoadUrlList()
+{
+	DataFile urls(Files::Resources() / "plugin libraries.txt");
+	for(const DataNode &node : urls)
+		if(node.Size() == 1)
+			AddLibraryUrl(node.Token(0), Source::GAME_RESOURCE);
+
+	DataFile urlsUser(Files::Config() / "plugin libraries.txt");
+	for(const DataNode &node : urlsUser)
+		if(node.Size() == 1)
+			AddLibraryUrl(node.Token(0), Source::USER);
+}
+
+
+
+void Plugins::SaveUrlList()
+{
+	// Only user urls can be modified (and thus saved)
+	DataWriter urls(Files::Config() / "plugin libraries.txt");
+	for(const auto &[url, props] : pluginListUrls)
+		if(props.first == Source::USER)
+			urls.Write(url);
+}
+
+
+
+void Plugins::UpdateUrlStatus(const std::string & url, const Status installed)
+{
+	if(pluginListUrls.Has(url)) {
+		auto *x = pluginListUrls.Get(url);
+		x->second = installed;
+	}
+}
+
+
+
+void Plugins::AddLibraryUrl(const string & url, const Source source, const Status installed)
+{
+	auto *x = pluginListUrls.Get(url);
+	x->first = source;
+	x->second = installed;
+}
+
+
+
+OrderedSet<pair<Plugins::Source, Plugins::Status>> Plugins::GetPluginLibraryUrls()
+{
+	return pluginListUrls;
 }
 
 
@@ -810,6 +848,8 @@ bool Plugins::Download(const string &url, const filesystem::path &location)
 		else if(code != 200)
 		{
 			Logger::Log("The url " + url + " returned HTTP Response Code " + to_string(code), Logger::Level::WARNING);
+			// In the case where there is bad response, it is likely that there was still a document body that has
+			// been downloaded by curl that we need to clean up.
 			keep = false;
 		}
 	}
@@ -820,3 +860,15 @@ bool Plugins::Download(const string &url, const filesystem::path &location)
 		Files::Delete(location);
 	return keep;
 }
+
+
+
+// consider the urls as an object unto itlse,f so face has been a map, but we cna't write to game resoursecxs... can we...
+// ugh. // TODO
+
+// [                  ]
+// [                  ]  (double-click is also Edit)
+// [                  ]
+// Delete / Edit / Done
+
+// add Library enable to prefrences

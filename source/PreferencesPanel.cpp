@@ -156,6 +156,8 @@ PreferencesPanel::PreferencesPanel(PlayerInfo &player)
 	pluginListScroll.SetDisplaySize(pluginListBox.Height());
 	Rectangle pluginDescriptionBox = pluginUi->GetBox("plugin description");
 	pluginDescriptionScroll.SetDisplaySize(pluginDescriptionBox.Height());
+
+	Plugins::LoadUrlList();
 }
 
 
@@ -285,12 +287,12 @@ void PreferencesPanel::Step()
 				{
 					string url = error.substr(error.find(':') + 1);
 					if(error.starts_with("redownload:"))
-						Plugins::AddLibraryUrl(url, Plugins::Status::FAILED_DOWNLOAD);
+						Plugins::UpdateUrlStatus(url, Plugins::Status::FAILED_DOWNLOAD);
 					else if(error.starts_with("downloaded:"))
 					{
 						// If any of the urls are downloaded, then we have a library to show.
 						downloadedPluginIndex = true;
-						Plugins::AddLibraryUrl(url, Plugins::Status::DOWNLOADED);
+						Plugins::UpdateUrlStatus(url, Plugins::Status::DOWNLOADED);
 
 						{
 							// Upon completion of downloading the plugins (and icons) for a given plugin library,
@@ -321,9 +323,9 @@ void PreferencesPanel::Step()
 					}
 
 					string message;
-					for(auto it : Plugins::GetPluginLibraryUrls())
-						if(it.second == Plugins::Status::FAILED_DOWNLOAD)
-							message += "\n" + it.first + "...";
+					for(const auto &[u, props] : Plugins::GetPluginLibraryUrls())
+						if(props.second == Plugins::Status::FAILED_DOWNLOAD)
+							message += "\n" + u + "...";
 					if(!message.empty())
 					{
 						// Note: by using the same dialog handle, we'll re-pop the in-progress dialog later, even if
@@ -1957,10 +1959,10 @@ void PreferencesPanel::HandleConfirm()
 string PreferencesPanel::GenerateDownloadMessage()
 {
 	string message;
-	for(auto it : Plugins::GetPluginLibraryUrls())
+	for(const auto &[url, props] : Plugins::GetPluginLibraryUrls())
 	{
-		if(it.second != Plugins::Status::DOWNLOADED)
-			message += "\n" + it.first + "...";
+		if(props.second != Plugins::Status::DOWNLOADED)
+			message += "\n" + url + "...";
 	}
 	if(!message.empty())
 		return "Downloading plugin index:" + message + "\nPlease wait...";
@@ -1972,14 +1974,13 @@ string PreferencesPanel::GenerateDownloadMessage()
 void PreferencesPanel::ProcessPluginIndex()
 {
 	int libraryIdx = 0;
-	for(auto it : Plugins::GetPluginLibraryUrls())
+	for(const auto &[url, props] : Plugins::GetPluginLibraryUrls())
 	{
 		// If this index has not already been fetched, download it. This allows us to call
 		// ProcessPluginIndex multiple times, e.g. if prompted to redownload
-		string url = it.first;
 		installFeedbacks.emplace_back(
 			// Note: async, cannot work with fonts (or GUI), or the loop variable in a writable fashion
-			async(launch::async, [&, url, libraryIdx, installed = it.second]() noexcept -> string
+			async(launch::async, [&, url, libraryIdx, installed = props.second]() noexcept -> string
 			{
 				string filename = "plugins" + to_string(libraryIdx) + ".json";
 				auto path = Files::Config() / filename;

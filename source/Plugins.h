@@ -131,6 +131,12 @@ public:
 	};
 
 
+	enum class Source {
+		GAME_RESOURCE,
+		USER,
+	};
+
+
 public:
 	// Attempt to load a plugin at the given path.
 	static std::string Load(const std::filesystem::path &path);
@@ -138,8 +144,14 @@ public:
 	static void LoadSettings();
 	static void Save();
 
-	static void AddLibraryUrl(const std::string & url, Status installed = Status::NOT_DOWNLOADED);
-	static std::map<std::string, Status> &GetPluginLibraryUrls();
+	static void LoadUrlList();
+
+	static void SaveUrlList();
+
+	static void UpdateUrlStatus(const std::string & url, Status installed);
+	static void AddLibraryUrl(const std::string & url, Source source = Source::GAME_RESOURCE,
+		Status installed = Status::NOT_DOWNLOADED);
+	static OrderedSet<std::pair<Source, Status>> GetPluginLibraryUrls();
 
 	// Whether the path points to a valid plugin.
 	static bool IsPlugin(const std::filesystem::path &path);
@@ -169,5 +181,4 @@ public:
 	static std::string DeletePlugin(const std::string &name);
 
 	static bool Download(const std::string &url, const std::filesystem::path &location);
-
 };
