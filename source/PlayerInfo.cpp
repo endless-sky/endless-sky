@@ -3084,12 +3084,15 @@ int64_t PlayerInfo::GetTributeTotal() const
 
 optional<pair<bool, string>> PlayerInfo::HasClearance(const Planet *planet) const
 {
-	auto it = clearance.find(planet);
-	if(it != clearance.end())
-		return it->second;
+	// Check mission clearance before checking persistent clearance. That way a mission can grant
+	// you temporary clearance that doesn't require you to hail the planet, then also grant persistent
+	// clearance at the same time that requires any follow-up landings to hail the planet.
 	for(const Mission &mission : missions)
 		if(mission.HasClearance(planet))
 			return make_pair(mission.HasFullClearance(), mission.ClearanceMessage());
+	auto it = clearance.find(planet);
+	if(it != clearance.end())
+		return it->second;
 	return std::nullopt;
 }
 

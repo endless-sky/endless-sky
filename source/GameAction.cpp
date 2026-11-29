@@ -622,7 +622,8 @@ GameAction GameAction::Instantiate(map<string, string> &subs, int jumps, int pay
 	result.markOther = markOther;
 	result.unmark = unmark;
 	result.unmarkOther = unmarkOther;
-	result.grantClearance = grantClearance;
+	for(const auto &[planet, details] : grantClearance)
+		result.grantClearance[planet] = make_pair(details.first, Format::Replace(details.second, subs));
 	result.revokeClearance = revokeClearance;
 
 	return result;

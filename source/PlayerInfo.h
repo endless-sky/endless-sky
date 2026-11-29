@@ -605,7 +605,8 @@ private:
 	// Planets that the player has been granted clearance to land on, regardless
 	// of the player's reputation. The boolean is true if the player has full
 	// access to the planet, and false if they only have landing access but no
-	// service access.
+	// service access. The string is the message that appears when the player
+	// hails the planet, or "auto" if hailing is not required to land.
 	std::map<const Planet *, std::pair<bool, std::string>> clearance;
 	// Changes that this PlayerInfo wants to make to the global galaxy state:
 	std::list<DataNode> dataChanges;
