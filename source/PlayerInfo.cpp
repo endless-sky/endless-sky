@@ -3082,6 +3082,49 @@ int64_t PlayerInfo::GetTributeTotal() const
 
 
 
+optional<pair<bool, string>> PlayerInfo::HasClearance(const Planet *planet) const
+{
+	auto it = clearance.find(planet);
+	if(it != clearance.end())
+		return it->second;
+	for(const Mission &mission : missions)
+		if(mission.HasClearance(planet))
+			return make_pair(mission.HasFullClearance(), mission.ClearanceMessage());
+	return std::nullopt;
+}
+
+
+
+void PlayerInfo::ApplyClearance() const
+{
+	for(const auto &[planet, details] : clearance)
+		if(details.second == "auto")
+			planet->Bribe(details.first);
+	for(const Mission &mission : Missions())
+		if(mission.ClearanceMessage() == "auto")
+		{
+			mission.Destination()->Bribe(mission.HasFullClearance());
+			for(const Planet *planet : mission.Stopovers())
+				planet->Bribe(mission.HasFullClearance());
+		}
+}
+
+
+
+void PlayerInfo::GrantClearance(const Planet *planet, bool fullClearance, const string &message)
+{
+	clearance[planet] = make_pair(fullClearance, message);
+}
+
+
+
+void PlayerInfo::RevokeClearance(const Planet *planet)
+{
+	clearance.erase(planet);
+}
+
+
+
 // Check if the player knows the location of the given system (whether or not
 // they have actually visited it).
 bool PlayerInfo::HasSeen(const System &system, bool excludeMissions) const
@@ -5059,49 +5102,6 @@ int PlayerInfo::GetBoardingCasualties(const weak_ptr<Ship> &ship) const
 {
 	auto it = boardingCasualties.find(ship);
 	return it == boardingCasualties.end() ? 0 : it->second;
-}
-
-
-
-optional<pair<bool, string>> PlayerInfo::HasClearance(const Planet *planet) const
-{
-	auto it = clearance.find(planet);
-	if(it != clearance.end())
-		return it->second;
-	for(const Mission &mission : missions)
-		if(mission.HasClearance(planet))
-			return make_pair(mission.HasFullClearance(), mission.ClearanceMessage());
-	return std::nullopt;
-}
-
-
-
-void PlayerInfo::ApplyClearance() const
-{
-	for(const auto &[planet, details] : clearance)
-		if(details.second == "auto")
-			planet->Bribe(details.first);
-	for(const Mission &mission : Missions())
-		if(mission.ClearanceMessage() == "auto")
-		{
-			mission.Destination()->Bribe(mission.HasFullClearance());
-			for(const Planet *planet : mission.Stopovers())
-				planet->Bribe(mission.HasFullClearance());
-		}
-}
-
-
-
-void PlayerInfo::GrantClearance(const Planet *planet, bool fullClearance, const string &message)
-{
-	clearance[planet] = make_pair(fullClearance, message);
-}
-
-
-
-void PlayerInfo::RevokeClearance(const Planet *planet)
-{
-	clearance.erase(planet);
 }
 
 

@@ -322,6 +322,16 @@ public:
 	const std::map<const Planet *, int64_t> &GetTribute() const;
 	int64_t GetTributeTotal() const;
 
+	// If the player has clearance to the given planet, returns if that clearance is full (true) or limited (false),
+	// and a message to display in the hail panel if clearance requires hailing, or "auto" if no hail is required.
+	std::optional<std::pair<bool, std::string>> HasClearance(const Planet *planet) const;
+	// Apply the player's persistent and mission clearance to planets.
+	void ApplyClearance() const;
+	// Grant or revoke clearance to land on a planet. This clearance lives outside
+	// of the context of a mission.
+	void GrantClearance(const Planet *planet, bool fullClearance, const std::string &message);
+	void RevokeClearance(const Planet *planet);
+
 	// Check what the player knows about the given system or planet.
 	bool HasSeen(const System &system, bool excludeMissions = false) const;
 	bool CanView(const System &system) const;
@@ -421,16 +431,6 @@ public:
 
 	void AddBoardingCasualties(const std::weak_ptr<Ship> &ship, int casualties);
 	int GetBoardingCasualties(const std::weak_ptr<Ship> &ship) const;
-
-	// If the player has clearance to the given planet, returns if that clearance is full (true) or limited (false),
-	// and a message to display in the hail panel if clearance requires hailing, or "auto" if no hail is required.
-	std::optional<std::pair<bool, std::string>> HasClearance(const Planet *planet) const;
-	// Apply the player's persistent and mission clearance to planets.
-	void ApplyClearance() const;
-	// Grant or revoke clearance to land on a planet. This clearance lives outside
-	// of the context of a mission.
-	void GrantClearance(const Planet *planet, bool fullClearance, const std::string &message);
-	void RevokeClearance(const Planet *planet);
 
 
 private:
@@ -593,12 +593,6 @@ private:
 	std::vector<const System *> travelPlan;
 	const Planet *travelDestination = nullptr;
 
-	// Planets that the player has been granted clearance to land on, regardless
-	// of the player's reputation. The boolean is true if the player has full
-	// access to the planet, and false if they only have landing access but no
-	// service access.
-	std::map<const Planet *, std::pair<bool, std::string>> clearance;
-
 	std::set<const Outfit *> selectedWeapons;
 
 	std::map<const Outfit *, int> stock;
@@ -606,9 +600,14 @@ private:
 	Depreciation stockDepreciation;
 	std::set<std::pair<const System *, const Outfit *>> harvested;
 
-	// Changes that this PlayerInfo wants to make to the global galaxy state:
 	std::vector<std::pair<const Government *, double>> reputationChanges;
 	std::map<const Planet *, int64_t> tributeReceived;
+	// Planets that the player has been granted clearance to land on, regardless
+	// of the player's reputation. The boolean is true if the player has full
+	// access to the planet, and false if they only have landing access but no
+	// service access.
+	std::map<const Planet *, std::pair<bool, std::string>> clearance;
+	// Changes that this PlayerInfo wants to make to the global galaxy state:
 	std::list<DataNode> dataChanges;
 	DataNode economy;
 	// Persons that have been killed in this player's universe:
