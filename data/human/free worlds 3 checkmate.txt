@@ -177,10 +177,10 @@ mission "FWC Attack Kaus Borealis"
 
 
 mission "FWC Cebalrai 1"
+	autosave
 	landing
 	name "Scout out Cebalrai"
 	description "Scout out the Navy presence in the <waypoints> system, then report back to Tomek on <planet>."
-	autosave
 	source "New Iceland"
 	waypoint "Cebalrai"
 	to offer
@@ -203,7 +203,6 @@ mission "FWC Cebalrai 1"
 				goto next
 			label wolf
 			`	"That's right," says Tomek. He doesn't seem terribly happy about it. "How else would they be doing so much damage to the Navy? It's not like they've got a massive battle fleet stashed away somewhere."`
-				goto next
 			label next
 			`	Alondo hurries off to the city hall to try to meet with the governor, and Tomek explains, "All the Wolf Pack has is a handful of very fast ships armed with nukes. They jump into the system, unload the missiles at whatever targets they can find, and then hightail it out of there before the Navy has a chance to respond. This is quite a mess you all have gotten into while I was gone, by the way."`
 			choice
@@ -242,14 +241,15 @@ mission "FWC Cebalrai 1"
 
 
 mission "FWC Cebalrai 1B"
+	autosave
 	landing
 	name "Capture Cebalrai"
 	description "Lead an attack on the Cebalrai system and drive out or destroy any Navy ships that you find there."
-	autosave
 	source "New Iceland"
 	destination "Tundra"
 	clearance
 	passengers 1
+	blocked `You meet up with Tomek, who is busy looking over your landing manifest. "You'll need a bunk free for Alondo to come with you for this next mission," he says. "Meet back up with us when you're ready."`
 	to offer
 		has "FWC Cebalrai 1: done"
 	on fail
@@ -330,10 +330,10 @@ mission "FWC Cebalrai 1B"
 
 
 mission "FWC Nuke Supply 1"
+	autosave
 	landing
 	name "Uranium Convoy"
 	description "Travel to Oblivion to escort a freighter that is delivering uranium to a warlord on Greenrock."
-	autosave
 	source Tundra
 	destination Oblivion
 	to offer
@@ -2081,19 +2081,20 @@ mission "FWC Pug 4C"
 
 
 mission "FWC Pug 5"
+	autosave
 	name "Liberate <system>"
 	description "Some of the Navy ships have been outfitted with jump drives. Travel with them to the <system> system, avoiding the main Pug fleet in their home system, and reclaim control of the planet."
-	autosave
 	source Rand
 	destination Silver
-	clearance
+	passengers 1
 	to offer
 		has "FWC Pug 4C: done"
-	passengers 1
 	on fail
 		dialog phrase "free worlds failed"
+		clearance revoke "Silver"
 	
 	on offer
+		clearance grant "Silver"
 		conversation
 			`You find Admiral Danforth supervising the repairs of the damaged Navy ships. "Glad you survived that battle!" he says. "These alien ships are much more advanced than ours, but we outnumber them, so now that we've established a strong beachhead I think we actually have a chance at defeating them. The only problem is, the majority of our fleet is still up north. With the Vega system cut off, our supply lines are having to go all the way around through the Dirt Belt. So I'd like to propose liberating Vega next."`
 			choice
@@ -2149,21 +2150,22 @@ mission "FWC Pug 5"
 
 
 mission "FWC Pug 5B"
+	autosave
 	landing
 	name "Travel to <planet>"
 	description `Travel with Freya to <planet>, where you can set up the "graviton reflector" to restore the hyperspace link from Sol to the Pug territory. (She thinks Mars is a better option than a heavily populated planet like Earth.)`
-	autosave
 	source Silver
 	destination Mars
-	to offer
-		has "FWC Pug 5: done"
 	passengers 1
 	cargo "graviton reflector" 10
 	blocked `When you land on <origin>, Freya says, "Captain, it looks like you're going to need <capacity> to continue with this mission." You should free up more space, then return here.`
+	to offer
+		has "FWC Pug 5: done"
 	on fail
 		dialog phrase "free worlds failed"
 	
 	on offer
+		clearance revoke "Silver"
 		log "Drove the Pug out of the Vega system with the help of some Navy ships equipped with jump drives. Once again, the Pug somehow managed to evacuate all their people from the planet before the Navy arrived, as if they were already expecting to lose this system."
 		conversation
 			`Once again, the Pug seem to have anticipated your attack and evacuated all their personnel from the planet before your arrival. It's a little disconcerting that they seem to have planned for events to unfold in exactly this way. Once again, you find one of the transmitter stations, abandoned on <origin> but still in working order, and inside the station Freya locates another one of the "reflectors" that she needs in order to complete the link. "I don't get it," she says. "They should've destroyed all this before they left."`

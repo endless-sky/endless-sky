@@ -1292,21 +1292,22 @@ mission "FW Alphas 1.1"
 
 
 mission "FW Alphas 1.2"
+	autosave
 	landing
 	name "Liberate Poisonwood"
 	description "Destroy any pirate ships in orbit around <planet>, then land and eliminate the Alphas and their servants who have occupied the city."
-	autosave
 	source "New Tibet"
-	destination Poisonwood
-	clearance
+	destination "Poisonwood"
 	to offer
 		has "FW Northern 4.2A: done"
 	on fail
 		dialog phrase "free worlds failed"
+		clearance revoke "Poisonwood"
 	
 	on offer
 		log "The Republic world of Poisonwood in the South has apparently been taken over by Alpha warlords. Hopefully the Free Worlds will be able to liberate the planet and capture or kill the Alpha leaders."
 		event "alphas capture Poisonwood"
+		clearance grant "Poisonwood"
 		conversation
 			`You land the convoy safely on <origin>, but everyone seems to be busy with whatever new crisis it is that Alondo alluded to; no one approaches you to help unload the ships. Eventually you track down Alondo and ask what is going on. "We just received word that Poisonwood has been captured by pirates, while all of our fleets were busy elsewhere," says Alondo. You recall that Poisonwood has remained loyal to the Republic, even though they are deep inside Free Worlds territory.`
 			choice
@@ -1351,9 +1352,9 @@ mission "FW Alphas 1.2"
 
 
 mission "FW Alphas 1.1A"
+	autosave
 	name "Danforth to <planet>"
 	description "Escort Admiral Danforth's ship to <destination> so that he can leave Free space without being accidentally attacked."
-	autosave
 	source Poisonwood
 	destination "New Tibet"
 	to offer
@@ -1373,6 +1374,7 @@ mission "FW Alphas 1.1A"
 	on offer
 		log "With the help of the Oathkeepers, liberated Poisonwood from the Alpha invaders."
 		event "death of nguyen" 35
+		clearance revoke "Poisonwood"
 		conversation
 			`When you meet up with Nguyen, he still looks very worried. "We think we killed them all," he says, "but we can't be sure. Also, we recovered some instruments for genetic manipulation from the factory. The Alphas can't breed normally, because if their offspring inherit some of the Alpha mutations but not others, the result is rarely viable, and even those that live long enough to be born don't have all the Alpha traits. So, they rely on artificial insemination instead."`
 			choice

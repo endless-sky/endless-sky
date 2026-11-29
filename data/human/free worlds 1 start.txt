@@ -2240,14 +2240,15 @@ mission "FW Refinery 1"
 	description "Travel to <planet> and pick up a shipment of equipment from the Syndicate for repairing the refinery on Smuggler's Den."
 	source "Longjump"
 	destination "Tundra"
-	clearance
 	to offer
 		has "FW Early Warning 5: done"
 		has "FW Pirates: Diplomacy 4: done"
 	on fail
 		dialog phrase "free worlds failed"
+		clearance revoke "Tundra"
 	
 	on offer
+		clearance grant "Tundra" limited
 		conversation
 			`JJ and Freya meet you soon after you land on <origin>. "Great work in the battle, Captain," Freya says. "Unfortunately, we now need to turn our attention to cleaning up Tomek's mess."`
 			`	"The people of Thule became wary of our deal with them after Tomek's attack on Greenrock," JJ explains. "They feared that they would be next, and that our negotiations with them were just an attempt to get them to distance themselves from what would be their main line of defense."`
@@ -2292,6 +2293,7 @@ mission "FW Refinery 1A"
 		dialog phrase "free worlds failed"
 	
 	on offer
+		clearance revoke "Tundra"
 		conversation
 			`Your landing site is an abandoned settlement a thousand kilometers from <origin>'s main spaceport. It's an old oil field that ran dry decades ago, and only a few of the landing pads are still usable. The Syndicate employees quickly load the cargo onto your ship, and say, "Now, take off quickly, before the Navy sees us doing business with a ship flying Free Worlds colors."`
 				launch
