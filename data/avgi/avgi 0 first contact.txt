@@ -947,8 +947,6 @@ mission "Avgi: Twilight Escape 1"
 	source "Outpost Tekis"
 	destination "Vinci"
 	passengers 3
-	blocked "You'll need <capacity> on the <ship> to transport Darius, Sora, and Leon."
-	reminder ""
 	to offer
 		has "Avgi: Dissonance Outreach: done"
 	on offer

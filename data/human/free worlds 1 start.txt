@@ -1536,15 +1536,15 @@ mission "FW Pirates: Attack 3"
 	on enter
 		dialog `When you launch, you receive a message from the Terebinth, Alondo's transport. "Greetings, Captain <last>. This is the captain of the F.S. Terebinth. I have the Council in tow. I know that Greenrock has been suppressed, but I wouldn't be surprised if there are pirates looking for revenge. Care to watch my back on our way to <planet>? Thanks."`
 	
-	npc accompany save
-		government "Free Worlds"
-		personality timid escort
-		ship "Falcon" "F.S. Terebinth"
 	npc
 		government "Pirate"
 		personality vindictive
 		system "Sargas"
 		fleet "Large Southern Pirates" 2
+	npc accompany save
+		government "Free Worlds"
+		personality timid escort
+		ship "Falcon" "F.S. Terebinth"
 	
 	on visit
 		dialog phrase "generic arrived-without-npc dialog"
@@ -2208,7 +2208,7 @@ mission "FW Senate Hearing"
 				`	"I knew my fleet could subdue the planet without suffering serious losses."`
 					to display
 						or
-							"has FW Pirates: Invasion Fleet: done"
+							has "FW Pirates: Invasion Fleet: done"
 							"combat rating" >= 8103
 							"armament deterrence" >= 8
 					goto losses
@@ -2219,7 +2219,7 @@ mission "FW Senate Hearing"
 				goto sentence
 			label losses
 			branch intact
-				"has FW Pirates: Invasion Fleet: done"
+				has "FW Pirates: Invasion Fleet: done"
 			`	"And yet the fleet did suffer losses," says the senator. "Not to mention that you took your ships, which are among the strongest in the whole of the Free Worlds, and tied them up an a meaningless battle that risked opening up an entirely new front of the war. Are you saying you did all of this without permission, without even considering the reasons the Free Worlds had decided not to launch an assault, just because you thought you could get away with it?"`
 				goto sentence
 
@@ -2252,14 +2252,15 @@ mission "FW Refinery 1"
 	description "Travel to <planet> and pick up a shipment of equipment from the Syndicate for repairing the refinery on Smuggler's Den."
 	source "Longjump"
 	destination "Tundra"
-	clearance
 	to offer
 		has "FW Early Warning 5: done"
 		has "FW Pirates: Diplomacy 4: done"
 	on fail
 		dialog phrase "free worlds failed"
+		clearance revoke "Tundra"
 	
 	on offer
+		clearance grant "Tundra" limited
 		conversation
 			`JJ and Freya meet you soon after you land on <origin>. "Great work in the battle, Captain," Freya says. "Unfortunately, we now need to turn our attention to cleaning up Tomek's mess."`
 			`	"The people of Thule became wary of our deal with them after Tomek's attack on Greenrock," JJ explains. "They feared that they would be next, and that our negotiations with them were just an attempt to get them to distance themselves from what would be their main line of defense."`
@@ -2305,6 +2306,7 @@ mission "FW Refinery 1A"
 		dialog phrase "free worlds failed"
 	
 	on offer
+		clearance revoke "Tundra"
 		conversation
 			`Your landing site is an abandoned settlement a thousand kilometers from <origin>'s main spaceport. It's an old oil field that ran dry decades ago, and only a few of the landing pads are still usable. The Syndicate employees quickly load the cargo onto your ship, and say, "Now, take off quickly, before the Navy sees us doing business with a ship flying Free Worlds colors."`
 				launch

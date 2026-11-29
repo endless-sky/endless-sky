@@ -907,6 +907,10 @@ mission "Gegno Anticipation"
 			confusion "militia"
 		system "Heutesl"
 		fleet "Scin Warfleet" 3
+	
+	on complete
+		# Grant persistent clearance until "Acquiescence" is offered in case the player is blocked from accepting it.
+		clearance grant "Dueyu Eitch"
 
 
 mission "Gegno Apprehension"
@@ -939,7 +943,6 @@ mission "Gegno Apprehension"
 
 mission "Gegno Intervention"
 	landing
-	clearance
 	name "Summons from the Gegno"
 	description "Present yourself to the Gegno on <destination> within the next 8 days, where you will find out if you have any future with them."
 	to offer
@@ -948,6 +951,7 @@ mission "Gegno Intervention"
 		not "Gegno Anticipation: offered"
 	source "Giaru Gegno"
 	destination "Dueyu Eitch"
+	clearance
 	deadline 8
 	on offer
 		fail "Scin Surveillance"
@@ -1018,6 +1022,10 @@ mission "Gegno Intervention"
 			confusion "militia"
 		system "Heutesl"
 		fleet "Scin Warfleet" 3
+	
+	on complete
+		# Grant persistent clearance until "Acquiescence" is offered in case the player is blocked from accepting it.
+		clearance grant "Dueyu Eitch"
 
 
 
@@ -1041,6 +1049,7 @@ mission "Acquiescence"
 
 	destination "Tschyss"
 	on offer
+		clearance revoke "Dueyu Eitch"
 		conversation
 			`The Gegno display caution once more as fleets of both Vi and Scin ships orbit their homeworld while you begin your descent. Your Quarg "escort", which was already in the system before you, stays behind. A few smaller Gegno ships from each fleet follow you down to the planet's surface, forming up in front of you to lead you to your destination.`
 				to display

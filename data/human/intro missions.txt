@@ -1742,6 +1742,8 @@ mission "Mainsail Intro [2 Freighter]"
 	
 	on complete
 		payment 35000
+		# Make sure the player can return to Hermes if they leave before picking up the next mission from the spaceport.
+		clearance grant "Hermes"
 		conversation "freighter 2 end"
 
 
@@ -1760,6 +1762,7 @@ mission "Mainsail Intro [3 Freighter]"
 		has "Mainsail Intro [2 Freighter]: done"
 	
 	on offer
+		clearance revoke "Hermes"
 		conversation
 			`You find James talking with a group of scientists and dock workers, who seem to be old acquaintances of his. As you approach, he says, "Well guys, here comes my ride. I should probably say goodbye." They head back off to do their work. "Even after all my years as a captain," says James, "I still feel uncomfortable every time I land on <origin>. Every day, scientists on this planet work with pathogens capable of wiping out a planet within months. The danger of infection is such that you need a permit just to live here. Can you imagine spending your life on this planet?"`
 			choice
@@ -2164,6 +2167,8 @@ mission "Delve Intro [2 Freighter]"
 	
 	on complete
 		payment 27000
+		# Make sure the player can return to Relic if they leave before picking up the next mission from the spaceport.
+		clearance grant "Relic"
 		conversation "freighter 2 end"
 
 
@@ -2182,6 +2187,7 @@ mission "Delve Intro [3 Freighter]"
 		has "Delve Intro [2 Freighter]: done"
 	
 	on offer
+		clearance revoke "Relic"
 		conversation "intro relic"
 	
 	on complete

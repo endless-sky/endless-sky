@@ -395,6 +395,13 @@ void PlayerInfo::Load(const filesystem::path &path, const shared_ptr<PilotProfil
 				if(grand.Size() >= 2)
 					tributeReceived[GameData::Planets().Get(grand.Token(0))] = grand.Value(1);
 		}
+		else if(key == "persistent clearance")
+		{
+			for(const DataNode &grand : child)
+				if(grand.Size() >= 3)
+					clearance[GameData::Planets().Get(grand.Token(0))] = make_pair(grand.Token(1) == "full",
+						grand.Token(2));
+		}
 		else if(key == "max escort count" && hasValue)
 			maxEscortCount = max<int>(0, child.Value(1));
 		else if(key == "max escort crew" && hasValue)
@@ -3075,6 +3082,52 @@ int64_t PlayerInfo::GetTributeTotal() const
 
 
 
+optional<pair<bool, string>> PlayerInfo::HasClearance(const Planet *planet) const
+{
+	// Check mission clearance before checking persistent clearance. That way a mission can grant
+	// you temporary clearance that doesn't require you to hail the planet, then also grant persistent
+	// clearance at the same time that requires any follow-up landings to hail the planet.
+	for(const Mission &mission : missions)
+		if(mission.HasClearance(planet))
+			return make_pair(mission.HasFullClearance(), mission.ClearanceMessage());
+	auto it = clearance.find(planet);
+	if(it != clearance.end())
+		return it->second;
+	return std::nullopt;
+}
+
+
+
+void PlayerInfo::ApplyClearance() const
+{
+	for(const auto &[planet, details] : clearance)
+		if(details.second == "auto")
+			planet->Bribe(details.first);
+	for(const Mission &mission : Missions())
+		if(mission.ClearanceMessage() == "auto")
+		{
+			mission.Destination()->Bribe(mission.HasFullClearance());
+			for(const Planet *planet : mission.Stopovers())
+				planet->Bribe(mission.HasFullClearance());
+		}
+}
+
+
+
+void PlayerInfo::GrantClearance(const Planet *planet, bool fullClearance, const string &message)
+{
+	clearance[planet] = make_pair(fullClearance, message);
+}
+
+
+
+void PlayerInfo::RevokeClearance(const Planet *planet)
+{
+	clearance.erase(planet);
+}
+
+
+
 // Check if the player knows the location of the given system (whether or not
 // they have actually visited it).
 bool PlayerInfo::HasSeen(const System &system, bool excludeMissions) const
@@ -3863,13 +3916,7 @@ void PlayerInfo::ApplyChanges()
 	// because EnterSystem() is not called the first time through.
 	GameData::SetDate(GetDate());
 	// SetDate() clears any bribes from yesterday, so restore any auto-clearance.
-	for(const Mission &mission : Missions())
-		if(mission.ClearanceMessage() == "auto")
-		{
-			mission.Destination()->Bribe(mission.HasFullClearance());
-			for(const Planet *planet : mission.Stopovers())
-				planet->Bribe(mission.HasFullClearance());
-		}
+	ApplyClearance();
 
 	// Check if any special persons have been destroyed.
 	GameData::DestroyPersons(destroyedPersons);
@@ -5172,6 +5219,14 @@ void PlayerInfo::Save(DataWriter &out) const
 	}
 	out.EndChild();
 
+	out.Write("persistent clearance");
+	out.BeginChild();
+	{
+		for(const auto &[planet, details] : clearance)
+			out.Write(planet->TrueName(), details.first ? "full" : "limited", details.second);
+	}
+	out.EndChild();
+
 	if(maxEscortCount.has_value())
 		out.Write("max escort count", *maxEscortCount);
 	if(maxEscortCrew.has_value())
@@ -5463,7 +5518,9 @@ void PlayerInfo::Fine(UI &ui)
 		|| !(planet->IsInhabited() || planet->HasCustomSecurity()))
 		return;
 
-	// Planets should not fine you if you have mission clearance or are infiltrating.
+	// Planets should not fine you if you have clearance or are infiltrating.
+	if(clearance.contains(planet))
+		return;
 	for(const Mission &mission : missions)
 		if(mission.HasClearance(planet) || (!mission.HasFullClearance() &&
 					(mission.Destination() == planet || mission.Stopovers().contains(planet))))
@@ -5764,6 +5821,8 @@ void PlayerInfo::DoAccounting()
 
 bool PlayerInfo::HasClearance() const
 {
+	if(clearance.contains(planet))
+		return true;
 	return ranges::any_of(missions,
 		[this](const Mission &mission) -> bool {
 			return mission.HasClearance(planet);
