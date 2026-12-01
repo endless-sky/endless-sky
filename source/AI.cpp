@@ -2183,7 +2183,7 @@ void AI::MoveIndependent(Ship &ship, Command &command)
 		vector<const StellarObject *> planets;
 		for(const StellarObject &object : origin->Objects())
 			if(object.HasSprite() && object.HasValidPlanet() && object.GetPlanet()->HasServices(ship.IsYours())
-					&& object.GetPlanet()->CanLand(ship))
+				&& object.GetPlanet()->CanLand(ship) && object.Position().Length() < invisibleFenceRadius)
 			{
 				planets.push_back(&object);
 				totalWeight += planetWeight;
@@ -2192,7 +2192,8 @@ void AI::MoveIndependent(Ship &ship, Command &command)
 		// landing on uninhabited planets.
 		if(!totalWeight)
 			for(const StellarObject &object : origin->Objects())
-				if(object.HasSprite() && object.HasValidPlanet() && object.GetPlanet()->CanLand(ship))
+				if(object.HasSprite() && object.HasValidPlanet() && object.GetPlanet()->CanLand(ship)
+					&& object.Position().Length() < invisibleFenceRadius)
 				{
 					planets.push_back(&object);
 					totalWeight += planetWeight;
@@ -2267,8 +2268,15 @@ void AI::MoveIndependent(Ship &ship, Command &command)
 	}
 	else if(shouldStay && !ship.GetSystem()->Objects().empty())
 	{
-		unsigned i = Random::Int(origin->Objects().size());
-		ship.SetTargetStellar(&origin->Objects()[i]);
+		vector<const StellarObject *> planets;
+		for(const StellarObject &object : origin->Objects())
+			if(object.Position().Length() < invisibleFenceRadius)
+				planets.push_back(&object);
+		if(!planets.empty())
+		{
+			unsigned i = Random::Int(planets.size());
+			ship.SetTargetStellar(planets[i]);
+		}
 	}
 	// Nowhere to go, and nothing to do, so stay near the system center.
 	else if(shouldStay)
