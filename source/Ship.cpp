@@ -3126,7 +3126,7 @@ bool Ship::CannotAct(ActionType actionType) const
 		if(!Crew())
 			return true;
 	}
-	// Disabled ships can't act.
+	// Disabled ships can only communicate.
 	else if(isDisabled)
 		return true;
 	// Locked ships can still use their afterburner for movement,
