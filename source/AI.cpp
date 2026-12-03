@@ -1303,7 +1303,7 @@ void AI::Step(Command &activeCommands)
 			// targets present, fight them. Otherwise, repair your parent.
 			if(target)
 				MoveIndependent(*it, command);
-			else if(!parent->GetPersonality().IsDerelict())
+			else if(!parent->GetPersonality().IsDerelict() && !it->IsLocked())
 				it->SetShipToAssist(parent);
 			else
 				CircleAround(*it, command, *parent);
@@ -1545,10 +1545,10 @@ bool AI::CanHelp(const Ship &ship, const Ship &helper, bool needsFuel, bool need
 	if(helperList.contains(&helper))
 		return false;
 
-	// Fighters, drones, and disabled / absent ships can't offer assistance.
+	// Fighters, drones, and disabled / absent / locked ships can't offer assistance.
 	if(helper.CanBeCarried() || helper.GetSystem() != ship.GetSystem() ||
 			(helper.GetGovernment() != ship.GetGovernment() && helper.CannotAct(Ship::ActionType::COMMUNICATION))
-			|| helper.IsOverheated() || helper.IsHyperspacing())
+			|| helper.IsOverheated() || helper.IsHyperspacing() || helper.IsLocked())
 		return false;
 
 	// An enemy cannot provide assistance, and only ships of the same government will repair disabled ships.
