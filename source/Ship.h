@@ -34,6 +34,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ship/ShipAttributeCache.h"
 #include "ShipEvent.h"
 #include "ShipJumpNavigation.h"
+#include "WeightedList.h"
 
 #include <array>
 #include <cstdint>
@@ -44,8 +45,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <set>
 #include <string>
 #include <vector>
-
-#include "WeightedList.h"
 
 class ConditionsStore;
 class DamageDealt;
@@ -887,12 +886,11 @@ private:
 	// installed outfits when the ship is destroyed.
 	std::optional<WeightedList<const Effect *>> explosionEffects;
 	std::optional<std::map<const Effect *, int>> finalExplosions;
-	// The rate at which explosion effects are created. Increases as the ship
-	// explosion count below reaches its maximum value.
+	// The rate at which explosion effects are created. Increases every frame
+	// that a ship is in the process of being destroyed but hasn't finished exploding.
 	unsigned explosionRate = 0;
 	// The explosions that have occurred so far. A ship creates explosions until
-	// this count reaches the total number of possible explosion effects that the
-	// ship can produce.
+	// this count reaches the total weight of the explosion effects list above.
 	unsigned explosionCount = 0;
 
 	// Target ships, planets, systems, etc.

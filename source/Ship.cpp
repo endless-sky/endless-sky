@@ -5034,17 +5034,20 @@ int Ship::StepDestroyed(vector<Visual> &visuals, list<shared_ptr<Flotsam>> &flot
 				visuals.emplace_back(*effect, effectPosition, effectVelocity, angle);
 			}
 
+			// Half of the effects that occurred while the ship was exploding
+			// also appear during the final explosion.
 			for(unsigned i = 0; i < explosionTotal / 2; ++i)
 				CreateExplosion(visuals, true);
-			for(const auto &explosion : *finalExplosions | views::keys)
-				visuals.emplace_back(*explosion, position, velocity, angle);
+			for(const auto &[explosion, count] : *finalExplosions)
+				for(int i = 0; i < count; ++i)
+					visuals.emplace_back(*explosion, position, velocity, angle);
 			// For everything in this ship's cargo hold there is a 25% chance
 			// that it will survive as flotsam.
 			for(const auto &[commodity, count] : cargo.Commodities())
 				Jettison(commodity, Random::Binomial(count, .25));
 			for(const auto &[outfit, count] : cargo.Outfits())
 				Jettison(outfit, Random::Binomial(count, .25));
-			// Ammunition has a default 5% chance to survive as flotsam.
+			// Installed outfits map also have a chance to be dropped as flotsam.
 			for(const auto &[outfit, count] : outfits)
 			{
 				double flotsamChance = outfit->Get("flotsam chance");

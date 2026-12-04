@@ -966,14 +966,14 @@ const map<const Sound *, int> &Outfit::OutfitScanSounds() const
 
 
 
-const std::map<const Effect *, int> &Outfit::ShipExplosions() const
+const map<const Effect *, int> &Outfit::ShipExplosions() const
 {
 	return shipExplosions;
 }
 
 
 
-const std::map<const Effect *, int> &Outfit::ShipFinalExplosions() const
+const map<const Effect *, int> &Outfit::ShipFinalExplosions() const
 {
 	return shipFinalExplosions;
 }
