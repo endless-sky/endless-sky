@@ -18,6 +18,7 @@
 	"depreciation min" 0.25
 	"depreciation plundered" 0.25
 	"depreciation captured" 0.25
+	"depreciation jettisoned" unset
 	"depreciation grace period" 7
 	"depreciation max age" 1000
 	"depreciation daily" 0.997
@@ -36,8 +37,8 @@
 	"capture minimum death benefit" 100000
 	"capture value basis" unset
 	
-	"lock on capture" false
-	"rewiring cost multiplier" .7
+	"lock on capture" true
+	"rewiring cost multiplier" 1.
 	"locked hull value multiplier" .2
 	
 	"universal ramscoop" true
@@ -71,3 +72,6 @@
 	"friendly fire fighter prob multiplier" 1.
 	"friendly fire carrier exception" false
 	"friendly fire damage multiplier" 1.
+	
+	"take off protection" "loose"
+	"take off protection duration" 180

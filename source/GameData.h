@@ -55,6 +55,7 @@ class Mission;
 class News;
 class Outfit;
 class Panel;
+class Paragraphs;
 class Person;
 class Phrase;
 class Planet;
@@ -123,7 +124,7 @@ public:
 	// still alive.
 	static void ResetPersons();
 	// Mark all persons in the given list as dead.
-	static void DestroyPersons(std::vector<std::string> &names);
+	static void DestroyPersons(const std::vector<std::string> &names);
 	// Handle any events that may have been taken against a Person.
 	static void HandleEvent(const ShipEvent &event);
 
@@ -185,9 +186,9 @@ public:
 	static void SetBackgroundPosition(const Point &position);
 	static void SetHaze(const Sprite *sprite, bool allowAnimation);
 
-	static const std::string &Tooltip(const std::string &label);
+	static std::string Tooltip(const std::string &label);
 	static std::string HelpMessage(const std::string &name);
-	static const std::map<std::string, std::string> &HelpTemplates();
+	static const std::map<std::string, Paragraphs> &HelpTemplates();
 
 	static MaskManager &GetMaskManager();
 

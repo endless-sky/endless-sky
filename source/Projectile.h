@@ -22,7 +22,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <cstdint>
 #include <memory>
-#include <set>
 #include <vector>
 
 class Collision;
@@ -67,14 +66,6 @@ public:
 	Projectile(const Projectile &parent, const Point &offset, const Angle &angle, const Weapon *weapon);
 	// Ship explosion.
 	Projectile(const Point &position, const Angle &angle, const Weapon *weapon);
-
-	// Functions provided by the Body base class:
-	// Frame GetFrame(int step = -1) const;
-	// const Point &Position() const;
-	// const Point &Velocity() const;
-	// const Angle &Facing() const;
-	// Point Unit() const;
-	// const Government *GetGovernment() const;
 
 	// Move the projectile. It may create effects or submunitions.
 	void Move(std::vector<Visual> &visuals, std::vector<Projectile> &projectiles);
@@ -125,6 +116,9 @@ public:
 
 
 private:
+	// Determine if this projectile should entirely break its lock on the current target.
+	bool ShouldBreakTarget(const Entity *target) const;
+	// Check if the lock is temporarily lost, and whether the projectile goes haywire when that occurs.
 	void CheckLock(const Entity &target);
 	void CheckConfused(const Entity &target);
 

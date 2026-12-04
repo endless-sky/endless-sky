@@ -20,14 +20,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameData.h"
 #include "Government.h"
 #include "PlayerInfo.h"
-#include "Politics.h"
-#include "Random.h"
 #include "Ship.h"
-#include "ShipEvent.h"
 #include "image/SpriteSet.h"
-#include "System.h"
-
-#include <algorithm>
 
 using namespace std;
 
@@ -102,7 +96,7 @@ void Port::Load(const DataNode &node, const ConditionsStore *playerConditions)
 			hasNews = true;
 		else if(key == "description" && hasValue)
 		{
-			description.Load(child, playerConditions);
+			description.LoadSingle(child, playerConditions);
 
 			// If we have a description but no name then use the default spaceport name.
 			if(displayName.empty())
@@ -212,7 +206,7 @@ void Port::LoadUninhabitedSpaceport()
 
 void Port::LoadDescription(const DataNode &node, const ConditionsStore *playerConditions)
 {
-	description.Load(node, playerConditions);
+	description.LoadSingle(node, playerConditions);
 }
 
 

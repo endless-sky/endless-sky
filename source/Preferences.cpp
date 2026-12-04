@@ -29,6 +29,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameWindow.h"
 #include "Interface.h"
 #include "Logger.h"
+#include "Paragraphs.h"
 #include "Screen.h"
 #include "Setting.h"
 #include "UI.h"
@@ -161,6 +162,7 @@ const string Preferences::DESTINATION_NOTIFICATION = "notification settings";
 const string Preferences::DRAW_BACKGROUND_HAZE = "Draw background haze";
 const string Preferences::DRAW_STARFIELD = "Draw starfield";
 const string Preferences::ESCORT_AMMO_USAGE = "Escort ammo usage";
+const string Preferences::ESCORT_REGENERATING_AMMO_USAGE = "Regenerating ammo usage";
 const string Preferences::EXTENDED_JUMP_EFFECTS = "Extended jump effects";
 const string Preferences::FF_CAPSLOCK_SYNC = "Sync FF to CapsLock";
 const string Preferences::FIGHTERS_REPAIR_IN = "Repair fighters in";
@@ -257,6 +259,8 @@ void Preferences::Init()
 	settings[DRAW_BACKGROUND_HAZE] = Setting::OnOff("Draw background haze", true);
 	settings[DRAW_STARFIELD] = Setting::OnOff("Draw starfield", true);
 	settings[ESCORT_AMMO_USAGE] = Setting::List("Escorts expend ammo", {"never", "frugally", "always"}, 1);
+	settings[ESCORT_REGENERATING_AMMO_USAGE] = Setting::List("   Regenerating ammo",
+		{"default", "obey never", "freely"}, 0);
 
 	settings[EXTENDED_JUMP_EFFECTS] = Setting::List("Extended jump effects", {"off", "medium", "heavy"}, 0);
 	settings[FF_CAPSLOCK_SYNC] = Setting::List("Sync FF to CapsLock", {"default", "never", "always"}, 0, true);
@@ -308,23 +312,22 @@ void Preferences::Init()
 	settings[REACTIVATE_HELP] = Setting::Unique("Reactivate first-time help");
 	settings[REACTIVATE_HELP].SetDisplayFunc([]() -> pair<string, bool> {
 		// Check how many help messages have been displayed.
-		const map<string, string> &help = GameData::HelpTemplates();
 		int shown = 0;
 		int total = 0;
-		for(const auto &it : help)
+		for(const auto &helpName : GameData::HelpTemplates() | views::keys)
 		{
 			// Don't count certain special help messages that are always
 			// active for new players.
 			bool special = false;
 			const string SPECIAL_HELP[] = {"basics", "lost"};
 			for(const string &str : SPECIAL_HELP)
-				if(it.first.find(str) == 0)
+				if(helpName.find(str) == 0)
 					special = true;
 
 			if(!special)
 			{
 				++total;
-				shown += Preferences::HelpShown("help: " + it.first);
+				shown += Preferences::HelpShown("help: " + helpName);
 			}
 		}
 
@@ -802,6 +805,13 @@ void Preferences::SetHelp(const string &name, bool shown)
 Preferences::EscortAmmoUsage Preferences::AmmoUsage()
 {
 	return static_cast<EscortAmmoUsage>(settings[ESCORT_AMMO_USAGE].Index());
+}
+
+
+
+Preferences::EscortRegeneratingAmmoUsage Preferences::RegeneratingAmmoUsage()
+{
+	return static_cast<EscortRegeneratingAmmoUsage>(settings[ESCORT_REGENERATING_AMMO_USAGE].Index());
 }
 
 

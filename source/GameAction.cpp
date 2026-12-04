@@ -33,6 +33,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "UI.h"
 
 #include <cstdlib>
+#include <ranges>
 
 using namespace std;
 
@@ -233,6 +234,34 @@ void GameAction::LoadSingle(const DataNode &child, const ConditionsStore *player
 		set<const System *> &toUnmark = (child.Size() == 2) ? unmark : unmarkOther[child.Token(2)];
 		toUnmark.insert(GameData::Systems().Get(child.Token(1)));
 	}
+	else if(key == "clearance" && child.Size() >= 3)
+	{
+		const string &action = child.Token(1);
+		const Planet *planet = GameData::Planets().Get(child.Token(2));
+		if(action == "grant")
+		{
+			bool fullAccess = true;
+			string message = "auto";
+			if(child.Size() >= 4)
+			{
+				const string &value = child.Token(3);
+				if(value == "limited")
+					fullAccess = false;
+				else if(value != "full")
+				{
+					child.PrintTrace(R"(Skipping unrecognized "clearance" level":)");
+					return;
+				}
+			}
+			if(child.Size() >= 5)
+				message = child.Token(4);
+			grantClearance[planet] = make_pair(fullAccess, message);
+		}
+		else if(action == "revoke")
+			revokeClearance.insert(planet);
+		else
+			child.PrintTrace(R"(Skipping unrecognized "clearance" action":)");
+	}
 	else if(key == "fail" && hasValue)
 		fail.insert(child.Token(1));
 	else if(key == "fail")
@@ -240,9 +269,9 @@ void GameAction::LoadSingle(const DataNode &child, const ConditionsStore *player
 	else if(key == "message")
 	{
 		if(hasValue)
-			messages.push_back(ExclusiveItem<Message>{GameData::Messages().Get(child.Token(1))});
+			messages.emplace_back(GameData::Messages().Get(child.Token(1)));
 		else
-			messages.push_back(ExclusiveItem<Message>{Message{child}});
+			messages.emplace_back(Message{child});
 	}
 	else
 		conditions.Add(child, playerConditions);
@@ -266,18 +295,18 @@ void GameAction::Save(DataWriter &out) const
 				specialLogEntry.Save(out);
 			}
 		}
-	for(auto &&it : specialLogClear)
+	for(const auto &[category, entries] : specialLogClear)
 	{
-		if(it.second.empty())
-			out.Write("remove", "log", it.first);
+		if(entries.empty())
+			out.Write("remove", "log", category);
 		else
-			for(auto &&jt : it.second)
-				out.Write("remove", "log", it.first, jt);
+			for(const string &entry : entries)
+				out.Write("remove", "log", category, entry);
 	}
 	for(auto &&it : giftShips)
 		it.Save(out);
-	for(auto &&it : giftOutfits)
-		out.Write("outfit", it.first->TrueName(), it.second);
+	for(const auto &[outfit, count] : giftOutfits)
+		out.Write("outfit", outfit->TrueName(), count);
 	if(payment)
 		out.Write("payment", payment);
 	if(fine)
@@ -293,8 +322,8 @@ void GameAction::Save(DataWriter &out) const
 		}
 		out.EndChild();
 	}
-	for(auto &&it : events)
-		out.Write("event", it.first->TrueName(), it.second.first, it.second.second);
+	for(const auto &[event, days] : events)
+		out.Write("event", event->TrueName(), days.first, days.second);
 	for(const System *system : mark)
 		out.Write("mark", system->TrueName());
 	for(const auto &[mission, marks] : markOther)
@@ -305,6 +334,10 @@ void GameAction::Save(DataWriter &out) const
 	for(const auto &[mission, unmarks] : unmarkOther)
 		for(const System *system : unmarks)
 			out.Write("unmark", system->TrueName(), mission);
+	for(const auto &[planet, details] : grantClearance)
+		out.Write("clearance", "grant", planet->TrueName(), details.first ? "full" : "limited", details.second);
+	for(const Planet *planet : revokeClearance)
+		out.Write("clearance", "revoke", planet->TrueName());
 	for(const string &name : fail)
 		out.Write("fail", name);
 	if(failCaller)
@@ -329,36 +362,42 @@ void GameAction::Save(DataWriter &out) const
 string GameAction::Validate() const
 {
 	// Events which get activated by this action must be valid.
-	for(auto &&event : events)
+	for(const auto &event : events | views::keys)
 	{
-		string reason = event.first->IsValid();
+		string reason = event->IsValid();
 		if(!reason.empty())
-			return "event \"" + event.first->TrueName() + "\" - Reason: " + reason;
+			return "event \"" + event->TrueName() + "\" - Reason: " + reason;
 	}
 
 	// Transferred content must be defined & valid.
 	for(auto &&it : giftShips)
 		if(!it.ShipModel()->IsValid())
 			return "gift ship model \"" + it.ShipModel()->VariantName() + "\"";
-	for(auto &&outfit : giftOutfits)
-		if(!outfit.first->IsDefined())
-			return "gift outfit \"" + outfit.first->TrueName() + "\"";
+	for(const auto &outfit : giftOutfits | views::keys)
+		if(!outfit->IsDefined())
+			return "gift outfit \"" + outfit->TrueName() + "\"";
 
 	// Marked and unmarked system must be valid.
 	for(auto &&system : mark)
 		if(!system->IsValid())
 			return "system \"" + system->TrueName() + "\"";
-	for(const auto &[mission, marks] : markOther)
+	for(const auto &marks : markOther | views::values)
 		for(const System *system : marks)
 			if(!system->IsValid())
 				return "system \"" + system->TrueName() + "\"";
 	for(auto &&system : unmark)
 		if(!system->IsValid())
 			return "system \"" + system->TrueName() + "\"";
-	for(const auto &[mission, unmarks] : unmarkOther)
+	for(const auto &unmarks : unmarkOther | views::values)
 		for(const System *system : unmarks)
 			if(!system->IsValid())
 				return "system \"" + system->TrueName() + "\"";
+	for(const Planet *planet : grantClearance | views::keys)
+		if(!planet->IsValid())
+			return "planet \"" + planet->TrueName() + "\"";
+	for(const Planet *planet : revokeClearance)
+		if(!planet->IsValid())
+			return "planet \"" + planet->TrueName() + "\"";
 
 	// It is OK for this action to try to fail a mission that does not exist.
 	// (E.g. a plugin may be designed for interoperability with other plugins.)
@@ -415,13 +454,13 @@ void GameAction::Do(PlayerInfo &player, UI *ui, const Mission *caller) const
 	for(const auto &[category, nextMap] : specialLogEntries)
 		for(const auto &[heading, specialLogEntry] : nextMap)
 			player.AddSpecialLog(category, heading, specialLogEntry);
-	for(auto &&it : specialLogClear)
+	for(const auto &[category, entries] : specialLogClear)
 	{
-		if(it.second.empty())
-			player.RemoveSpecialLog(it.first);
+		if(entries.empty())
+			player.RemoveSpecialLog(category);
 		else
-			for(auto &&jt : it.second)
-				player.RemoveSpecialLog(it.first, jt);
+			for(auto &&jt : entries)
+				player.RemoveSpecialLog(category, jt);
 	}
 
 	// If multiple outfits, ships are being transferred, first remove the ships,
@@ -429,14 +468,14 @@ void GameAction::Do(PlayerInfo &player, UI *ui, const Mission *caller) const
 	for(auto &&it : giftShips)
 		if(!it.Giving())
 			it.Do(player);
-	for(auto &&it : giftOutfits)
-		if(it.second < 0)
-			DoGift(player, it.first, it.second, ui);
+	for(const auto &[outfit, count] : giftOutfits)
+		if(count < 0)
+			DoGift(player, outfit, count, ui);
 	bool giftedItem = false;
-	for(auto &&it : giftOutfits)
-		if(it.second > 0)
+	for(const auto &[outfit, count] : giftOutfits)
+		if(count > 0)
 		{
-			DoGift(player, it.first, it.second, ui);
+			DoGift(player, outfit, count, ui);
 			giftedItem = true;
 		}
 	for(auto &&it : giftShips)
@@ -469,8 +508,8 @@ void GameAction::Do(PlayerInfo &player, UI *ui, const Mission *caller) const
 	for(const auto &debtEntry : debt)
 		player.Accounts().AddDebt(debtEntry.amount, debtEntry.interest, debtEntry.term);
 
-	for(const auto &it : events)
-		player.AddEvent(*it.first, player.GetDate() + it.second.first);
+	for(const auto &[event, days] : events)
+		player.AddEvent(*event, player.GetDate() + days.first);
 
 	if(caller)
 	{
@@ -497,6 +536,12 @@ void GameAction::Do(PlayerInfo &player, UI *ui, const Mission *caller) const
 				mission.Unmark(uit->second);
 		}
 	}
+
+	// Revoke clearance before granting new clearance.
+	for(const Planet *planet : revokeClearance)
+		player.RevokeClearance(planet);
+	for(const auto &[planet, details] : grantClearance)
+		player.GrantClearance(planet, details.first, details.second);
 
 	// If this action causes this mission to fail, mark it as failed.
 	// It will not be removed from the player's mission list until it is safe to do so.
@@ -529,13 +574,13 @@ GameAction GameAction::Instantiate(map<string, string> &subs, int jumps, int pay
 	GameAction result;
 	result.isEmpty = isEmpty;
 
-	for(auto &&it : events)
+	for(const auto &[event, days] : events)
 	{
 		// Allow randomization of event times. The second value in the pair is
 		// always greater than or equal to the first, so Random::Int() will
 		// never be called with a value less than 1.
-		int day = it.second.first + Random::Int(it.second.second - it.second.first + 1);
-		result.events[it.first] = make_pair(day, day);
+		int day = days.first + Random::Int(days.second - days.first + 1);
+		result.events[event] = make_pair(day, day);
 	}
 
 	for(auto &&it : giftShips)
@@ -577,6 +622,9 @@ GameAction GameAction::Instantiate(map<string, string> &subs, int jumps, int pay
 	result.markOther = markOther;
 	result.unmark = unmark;
 	result.unmarkOther = unmarkOther;
+	for(const auto &[planet, details] : grantClearance)
+		result.grantClearance[planet] = make_pair(details.first, Format::Replace(details.second, subs));
+	result.revokeClearance = revokeClearance;
 
 	return result;
 }
