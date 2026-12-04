@@ -1992,11 +1992,11 @@ bool PlayerInfo::TakeOff(UI &ui, const bool distributeCargo)
 	auto carriers = vector<Ship *>{};
 	auto toLoad = vector<shared_ptr<Ship>>{};
 	for(auto &ship : ships)
-		if(!ship->IsParked() && !ship->IsDisabled() && !ship->IsLocked())
+		if(!ship->IsParked() && !ship->IsDisabled())
 		{
 			if(ship->CanBeCarried() && ship != flagship)
 				toLoad.emplace_back(ship);
-			else if(ship->HasBays())
+			else if(ship->HasBays() && !ship->IsLocked())
 				carriers.emplace_back(ship.get());
 		}
 	if(!toLoad.empty())

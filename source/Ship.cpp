@@ -3126,11 +3126,13 @@ bool Ship::CannotAct(ActionType actionType) const
 		if(!Crew())
 			return true;
 	}
+	// Disabled ships can only communicate.
 	else if(isDisabled)
 		return true;
 	// Locked ships can still use their afterburner for movement,
-	// and can talk to the player to explain why they can't repair them.
-	else if(locked && actionType != ActionType::AFTERBURNER)
+	// talk to the player to explain why they can't repair them,
+	// and board for the purpose of fighters docking with a carrier.
+	else if(locked && actionType != ActionType::AFTERBURNER && actionType != ActionType::BOARD)
 		return true;
 	// Fully uncloaked ships can take actions.
 	if(!cloak)
