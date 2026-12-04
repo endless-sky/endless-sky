@@ -2145,6 +2145,12 @@ void AI::MoveIndependent(Ship &ship, Command &command)
 	// Ships should choose a random system/planet for travel if they do not
 	// already have a system/planet in mind, and are free to move about.
 	const System *origin = ship.GetSystem();
+	// Determine which objects in the system are valid targets. The object must have
+	// a sprite and be within the system fence.
+	vector<const StellarObject *> validTargets;
+	for(const StellarObject &object : origin->Objects())
+		if(object.HasSprite() && object.Position().Length() < invisibleFenceRadius)
+			validTargets.push_back(&object);
 	if(!ship.GetTargetSystem() && !ship.GetTargetStellar() && !shouldStay)
 	{
 		// TODO: This should probably be changed, because JumpsRemaining
@@ -2181,21 +2187,20 @@ void AI::MoveIndependent(Ship &ship, Command &command)
 		// Anywhere you can land that has a port has the same weight. Ships will
 		// not land anywhere without a port.
 		vector<const StellarObject *> planets;
-		for(const StellarObject &object : origin->Objects())
-			if(object.HasSprite() && object.HasValidPlanet() && object.GetPlanet()->HasServices(ship.IsYours())
-				&& object.GetPlanet()->CanLand(ship) && object.Position().Length() < invisibleFenceRadius)
+		for(const StellarObject *object : validTargets)
+			if(object->HasValidPlanet() && object->GetPlanet()->HasServices(ship.IsYours())
+				&& object->GetPlanet()->CanLand(ship))
 			{
-				planets.push_back(&object);
+				planets.push_back(object);
 				totalWeight += planetWeight;
 			}
 		// If there are no ports to land on and this ship cannot jump, consider
 		// landing on uninhabited planets.
 		if(!totalWeight)
-			for(const StellarObject &object : origin->Objects())
-				if(object.HasSprite() && object.HasValidPlanet() && object.GetPlanet()->CanLand(ship)
-					&& object.Position().Length() < invisibleFenceRadius)
+			for(const StellarObject *object : validTargets)
+				if(object->HasValidPlanet() && object->GetPlanet()->CanLand(ship))
 				{
-					planets.push_back(&object);
+					planets.push_back(object);
 					totalWeight += planetWeight;
 				}
 		if(!totalWeight)
@@ -2266,20 +2271,8 @@ void AI::MoveIndependent(Ship &ship, Command &command)
 		else if(ship.Position().Distance(ship.GetTargetStellar()->Position()) < 100.)
 			ship.SetTargetStellar(nullptr);
 	}
-	else if(shouldStay && !ship.GetSystem()->Objects().empty())
-	{
-		vector<const StellarObject *> planets;
-		for(const StellarObject &object : origin->Objects())
-			if(object.HasSprite() && object.Position().Length() < invisibleFenceRadius)
-				planets.push_back(&object);
-		if(!planets.empty())
-		{
-			unsigned i = Random::Int(planets.size());
-			ship.SetTargetStellar(planets[i]);
-		}
-		else
-			MoveTo(ship, command, Point(), Point(), 40, 0.8);
-	}
+	else if(shouldStay && !validTargets.empty())
+		ship.SetTargetStellar(validTargets[Random::Int(validTargets.size())]);
 	// Nowhere to go, and nothing to do, so stay near the system center.
 	else if(shouldStay)
 		MoveTo(ship, command, Point(), Point(), 40, 0.8);
