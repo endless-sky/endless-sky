@@ -2270,13 +2270,15 @@ void AI::MoveIndependent(Ship &ship, Command &command)
 	{
 		vector<const StellarObject *> planets;
 		for(const StellarObject &object : origin->Objects())
-			if(object.Position().Length() < invisibleFenceRadius)
+			if(object.HasSprite() && object.Position().Length() < invisibleFenceRadius)
 				planets.push_back(&object);
 		if(!planets.empty())
 		{
 			unsigned i = Random::Int(planets.size());
 			ship.SetTargetStellar(planets[i]);
 		}
+		else
+			MoveTo(ship, command, Point(), Point(), 40, 0.8);
 	}
 	// Nowhere to go, and nothing to do, so stay near the system center.
 	else if(shouldStay)
