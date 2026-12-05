@@ -3475,9 +3475,11 @@ bool PlayerInfo::SelectEscorts(const Rectangle &box, bool hasShift)
 	bool first = !hasShift;
 
 	bool matched = false;
+	Ship *flagship = Flagship();
+	bool includeFlagship = Preferences::Has(Preferences::CONTROL_FLAGSHIP_WITH_ORDERS);
 	for(const shared_ptr<Ship> &ship : ships)
-		if(!ship->IsDestroyed() && !ship->IsParked() && ship->GetSystem() == system && ship.get() != Flagship()
-				&& box.Contains(ship->Position()))
+		if(!ship->IsDestroyed() && !ship->IsParked() && ship->GetSystem() == system
+			&& (includeFlagship || ship.get() != flagship) && box.Contains(ship->Position()))
 		{
 			matched = true;
 			SelectEscort(ship, &first);
@@ -3489,7 +3491,6 @@ bool PlayerInfo::SelectEscorts(const Rectangle &box, bool hasShift)
 	// (The UI for having an escort targeted by your flagship and having it
 	// selected for issuing orders is currently the same, so the selection
 	// and target being desynced can easily cause confusion when issuing orders.)
-	Ship *flagship = Flagship();
 	if(!matched && !hasShift && flagship && flagship->GetTargetShip() && flagship->GetTargetShip()->IsYours())
 		flagship->SetTargetShip(nullptr);
 	return matched;
