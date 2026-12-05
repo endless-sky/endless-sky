@@ -73,10 +73,10 @@ namespace {
 	bool ShouldCancelAutopilot(const Ship &flagship, const Command &activeCommands)
 	{
 		// If the player issues any of these commands, then any autopilot actions for the player get canceled.
-		static const Command CANCELLERS(Command::LAND | Command::JUMP | Command::FLEET_JUMP | Command::BOARD
+		static const Command CANCELERS(Command::LAND | Command::JUMP | Command::FLEET_JUMP | Command::BOARD
 			| Command::BACK | Command::FORWARD | Command::LEFT | Command::RIGHT
 			| Command::AUTOSTEER | Command::STOP);
-		if(activeCommands.Has(CANCELLERS))
+		if(activeCommands.Has(CANCELERS))
 			return true;
 		// The afterburner command should only cancel the autopilot
 		// if the player actually has an afterburner installed.
@@ -585,7 +585,7 @@ void AI::UpdateKeys(PlayerInfo &player, const Command &activeCommands)
 		Messages::Add(*GameData::Messages().Get("coming to a stop"));
 
 	autoPilot |= activeCommands.And(AutopilotCommands());
-	if(ShouldCancelAutopilot(*flagship, activeCommands) || (autoPilot && flagshipFollowingOrders))
+	if(ShouldCancelAutopilot(*flagship, activeCommands))
 	{
 		bool canceled = (autoPilot.Has(Command::JUMP) && !activeCommands.Has(Command::JUMP | Command::FLEET_JUMP));
 		canceled |= (autoPilot.Has(Command::STOP) && !activeCommands.Has(Command::STOP));
@@ -853,11 +853,8 @@ void AI::Step(Command &activeCommands)
 				MovePlayer(ship, activeCommands, command);
 				// If the player's flagship is being controlled like an escort,
 				// determine if any escort orders have been given to the flagship.
-				if(Preferences::Has(Preferences::CONTROL_FLAGSHIP_WITH_ORDERS))
-				{
-					if(FollowOrders(ship, command, true))
-						UpdateOrders(ship);
-				}
+				if(Preferences::Has(Preferences::CONTROL_FLAGSHIP_WITH_ORDERS) && FollowOrders(ship, command, true))
+					UpdateOrders(ship);
 				ship.SetCommands(command);
 				ship.SetCommands(firingCommands);
 			}
