@@ -259,6 +259,8 @@ private:
 
 	// Command applied by the player's "autopilot."
 	Command autoPilot;
+	// If true, the autopilot is currently moving the flagship to follow an order that was issued to it.
+	bool flagshipFollowingOrders = false;
 	// Position of the cursor, for when the player is using mouse turning or manual turret aiming.
 	Point mousePosition;
 	// General firing command for ships. This is a data member to avoid

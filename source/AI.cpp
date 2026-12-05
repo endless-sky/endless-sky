@@ -62,13 +62,21 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 using namespace std;
 
 namespace {
+	// Commands which get retained by the player flagship's autopilot.
+	const Command &AutopilotCommands()
+	{
+		static const Command AUTOPILOT = Command::LAND | Command::JUMP | Command::FLEET_JUMP | Command::BOARD
+			| Command::STOP;
+		return AUTOPILOT;
+	}
+
 	bool ShouldCancelAutopilot(const Ship &flagship, const Command &activeCommands)
 	{
-		// If the player issues any of those commands, then any autopilot actions for the player get canceled.
-		static const Command cancelers(Command::LAND | Command::JUMP | Command::FLEET_JUMP | Command::BOARD
+		// If the player issues any of these commands, then any autopilot actions for the player get canceled.
+		static const Command CANCELLERS(Command::LAND | Command::JUMP | Command::FLEET_JUMP | Command::BOARD
 			| Command::BACK | Command::FORWARD | Command::LEFT | Command::RIGHT
 			| Command::AUTOSTEER | Command::STOP);
-		if(activeCommands.Has(cancelers))
+		if(activeCommands.Has(CANCELLERS))
 			return true;
 		// The afterburner command should only cancel the autopilot
 		// if the player actually has an afterburner installed.
@@ -193,13 +201,14 @@ namespace {
 		// Figure out what ships we are giving orders to.
 		vector<Ship *> targetShips;
 		auto &selectedShips = player.SelectedEscorts();
+		const Ship *flagship = player.Flagship();
 		// If selectedShips is empty, this applies to the whole fleet.
 		if(selectedShips.empty())
 		{
 			auto &playerShips = player.Ships();
 			targetShips.reserve(playerShips.size() - 1);
 			for(const shared_ptr<Ship> &it : player.Ships())
-				if(it.get() != player.Flagship() && !it->IsParked()
+				if(it.get() != flagship && !it->IsParked()
 						&& !it->IsDestroyed() && !it->IsDisabled())
 					targetShips.push_back(it.get());
 		}
@@ -209,7 +218,7 @@ namespace {
 			for(const weak_ptr<Ship> &it : selectedShips)
 			{
 				shared_ptr<Ship> ship = it.lock();
-				if(ship)
+				if(ship && ship.get() != flagship)
 					targetShips.push_back(ship.get());
 			}
 		}
@@ -575,16 +584,14 @@ void AI::UpdateKeys(PlayerInfo &player, const Command &activeCommands)
 			&& flagship->Velocity().Length() > Ship::VELOCITY_ZERO)
 		Messages::Add(*GameData::Messages().Get("coming to a stop"));
 
-	autoPilot |= activeCommands;
-	if(ShouldCancelAutopilot(*flagship, activeCommands))
+	autoPilot |= activeCommands.And(AutopilotCommands());
+	if(ShouldCancelAutopilot(*flagship, activeCommands) || (autoPilot && flagshipFollowingOrders))
 	{
 		bool canceled = (autoPilot.Has(Command::JUMP) && !activeCommands.Has(Command::JUMP | Command::FLEET_JUMP));
 		canceled |= (autoPilot.Has(Command::STOP) && !activeCommands.Has(Command::STOP));
 		canceled |= (autoPilot.Has(Command::LAND) && !activeCommands.Has(Command::LAND));
 		canceled |= (autoPilot.Has(Command::BOARD) && !activeCommands.Has(Command::BOARD));
-		// Moving while having any order that isn't HOLD_FIRE cancels the orders.
-		auto it = orders.find(flagship);
-		canceled |= it != orders.end() && !it->second.AnyExcept(Orders::Types::HOLD_FIRE);
+		canceled |= flagshipFollowingOrders;
 		DisengageAutopilot(canceled);
 	}
 
@@ -844,9 +851,9 @@ void AI::Step(Command &activeCommands)
 			if(!ship.IsLanding())
 			{
 				MovePlayer(ship, activeCommands, command);
-				// If the player's flagship is being controlled like an escort and no commands were issued
-				// by MovePlayer, determine if any escort orders have been given to the flagship.
-				if(Preferences::Has(Preferences::CONTROL_FLAGSHIP_WITH_ORDERS) && !command)
+				// If the player's flagship is being controlled like an escort,
+				// determine if any escort orders have been given to the flagship.
+				if(Preferences::Has(Preferences::CONTROL_FLAGSHIP_WITH_ORDERS))
 				{
 					if(FollowOrders(ship, command, true))
 						UpdateOrders(ship);
@@ -5137,7 +5144,7 @@ void AI::MovePlayer(Ship &ship, Command &activeCommands, Command &command)
 		if(ShouldCancelAutopilot(ship, activeCommands))
 		{
 			DisengageAutopilot(false);
-			autoPilot = activeCommands;
+			autoPilot = activeCommands.And(AutopilotCommands());
 		}
 	}
 	bool shouldAutoAim = false;
@@ -5279,6 +5286,7 @@ void AI::DisengageAutopilot(bool sendMessage)
 	if(sendMessage)
 		Messages::Add(*GameData::Messages().Get("disengaging autopilot"));
 	autoPilot.Clear();
+	flagshipFollowingOrders = false;
 
 	const Ship *flagship = player.Flagship();
 	auto it = orders.find(flagship);
@@ -5504,12 +5512,6 @@ void AI::IssueOrder(const OrderSingle &newOrder, const string &description)
 				GameData::MessageCategories().Get("normal")});
 		return;
 	}
-	// If the flagship's autopilot is controlling it and then an
-	// order is issued to the flagship that would cause it to
-	// move, cancel the autopilot so that the order can be
-	// followed.
-	if(autoPilot && newOrder.type != Orders::Types::HOLD_FIRE && ranges::find(ships, flagship) != ships.end())
-		autoPilot.Clear();
 
 	Point centerOfGravity;
 	bool isMoveOrder = newOrder.type == Orders::Types::MOVE_TO;
@@ -5541,6 +5543,7 @@ void AI::IssueOrder(const OrderSingle &newOrder, const string &description)
 	// toggle is a move command; it always counts as a new command.
 	bool hasMismatch = isMoveOrder;
 	bool gaveOrder = false;
+	bool gaveFlagshipOrder = false;
 	bool alreadyHarvesting = false;
 	if(isValidTarget)
 	{
@@ -5552,6 +5555,8 @@ void AI::IssueOrder(const OrderSingle &newOrder, const string &description)
 
 			gaveOrder = true;
 			hasMismatch |= !orders.contains(ship);
+			if(ship == flagship)
+				gaveFlagshipOrder = true;
 
 			OrderSet &existing = orders[ship];
 			existing.Add(newOrder, &hasMismatch, &alreadyHarvesting);
@@ -5581,7 +5586,19 @@ void AI::IssueOrder(const OrderSingle &newOrder, const string &description)
 	if(alreadyHarvesting)
 		return;
 	else if(hasMismatch)
+	{
 		Messages::Add({who + description, GameData::MessageCategories().Get("normal")});
+
+		// If the flagship's autopilot is controlling it and then an
+		// order is issued to the flagship that would cause it to
+		// move, cancel the autopilot so that the order can be
+		// followed.
+		if(newOrder.type != Orders::Types::HOLD_FIRE && gaveFlagshipOrder)
+		{
+			flagshipFollowingOrders = true;
+			autoPilot.Clear();
+		}
+	}
 	else
 	{
 		if(!isValidTarget)
@@ -5596,6 +5613,14 @@ void AI::IssueOrder(const OrderSingle &newOrder, const string &description)
 			auto it = orders.find(ship);
 			if(it != orders.end() && it->second.Empty())
 				orders.erase(it);
+		}
+
+		// Determine if the flagship is no longer following any order that isn't HOLD_FIRE.
+		if(flagshipFollowingOrders)
+		{
+			auto it = orders.find(flagship);
+			if(it != orders.end() && it->second.AnyExcept(Orders::Types::HOLD_FIRE))
+				flagshipFollowingOrders = false;
 		}
 	}
 }
