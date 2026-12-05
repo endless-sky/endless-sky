@@ -282,8 +282,8 @@ private:
 		bool crossfireFighterDisabledOnly = true;
 		CrossfireImmunity crossfireReceiving = CrossfireImmunity::NONE;
 		CrossfireImmunity crossfireFighterReceiving = CrossfireImmunity::ALL_SHIPS;
-		CrossfireImmunity crossfireCreating = CrossfireImmunity::PLAYER_SHIPS;
-		CrossfireImmunity crossfireFighterCreating = CrossfireImmunity::PLAYER_SHIPS;
+		CrossfireImmunity crossfireCreating = CrossfireImmunity::NONE;
+		CrossfireImmunity crossfireFighterCreating = CrossfireImmunity::NONE;
 		double systemDepartureMin = 0.;
 		std::optional<double> systemArrivalMin;
 		bool habitableBasedArrivalDistance = true;
