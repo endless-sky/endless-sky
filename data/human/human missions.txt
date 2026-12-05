@@ -7308,7 +7308,7 @@ mission "FW Refugees to Humanika"
 	minor
 	source
 		attributes "dirt belt" "rim" "south"
-		not government Quarg
+		not government "Pirate" "Quarg"
 		not near Tarazed 1
 	destination Humanika
 	to offer
