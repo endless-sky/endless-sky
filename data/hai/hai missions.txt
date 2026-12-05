@@ -1492,6 +1492,10 @@ mission "Nanachi 2"
 	on visit
 		dialog `You have reached <planet>, but you left Nanachi's ship behind! Better depart and wait for her to arrive in this star system.`
 	on complete
+		# The next mission is a spaceport mission. In case the player leaves Hai-home but needs the clearance to land,
+		# grant them persistent clearance now. This persistent clearance will be immediately revoked after starting
+		# the next mission.
+		clearance grant "Hai-home" full "You contact the spaceport authorities and let them know that you're here to meet Nanachi, a Hai native. After being left on hold for a while, they get back to you to let you know that they've confirmed your story with Nanachi and have been cleared for landing."
 		conversation
 			`You help the family gather all their luggage and bid them farewell, but right as they disappear into a hallway Nanachi lets out a heavy sigh. "I bit off more than I could chew. Those kids kept wanting to play with the ship's controls, and one of them tried to go up the air vent in a game of hide-and-seek. I couldn't get any rest since I had to keep making sure they weren't about to dump their own bags into the void by accident."`
 			`	"Do you want to get some sleep before trying to find another mission?" you ask, hoping she won't try to overwork herself.`
@@ -1509,6 +1513,7 @@ mission "Nanachi 3"
 	to offer
 		has "Nanachi 2: done"
 	on offer
+		clearance revoke "Hai-home"
 		conversation
 			`You send a message to Nanachi and you two meet up in the spaceport. You're still walking toward the job board, when she asks: "Back home I heard stories about how humans have a much larger population than the Hai, and that their home planet has even more people than Hai-home. Is it true that there are many other human worlds with spaceports this large?" You name her a few human planets that are extremely populous, and how even some planets with fewer people than this world have incredibly large spaceports.`
 			`	While you tell her stories of many different planets you've visited, she seems to be particularly interested in Earth. "I've seen a bit of human architecture in videos of planets like Allhome, but I can't even imagine what your capital must look like. Tens of thousands of years of another species' history, it sounds even more exciting than what I heard about our landmarks on Hai-home. Captain, do you think that someday, when we no longer need to be kept hidden from humanity, that I'll be able to visit Earth, and see the beauty of your capital?" Seeing how little she knows about humanity, it's not surprising that she is unaware of the state that Earth is in.`

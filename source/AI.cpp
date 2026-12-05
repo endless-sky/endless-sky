@@ -62,13 +62,21 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 using namespace std;
 
 namespace {
+	// Commands which get retained by the player flagship's autopilot.
+	const Command &AutopilotCommands()
+	{
+		static const Command AUTOPILOT = Command::LAND | Command::JUMP | Command::FLEET_JUMP | Command::BOARD
+			| Command::STOP;
+		return AUTOPILOT;
+	}
+
 	bool ShouldCancelAutopilot(const Ship &flagship, const Command &activeCommands)
 	{
-		// If the player issues any of those commands, then any autopilot actions for the player get canceled.
-		static const Command cancelers(Command::LAND | Command::JUMP | Command::FLEET_JUMP | Command::BOARD
+		// If the player issues any of these commands, then any autopilot actions for the player get canceled.
+		static const Command CANCELERS(Command::LAND | Command::JUMP | Command::FLEET_JUMP | Command::BOARD
 			| Command::BACK | Command::FORWARD | Command::LEFT | Command::RIGHT
 			| Command::AUTOSTEER | Command::STOP);
-		if(activeCommands.Has(cancelers))
+		if(activeCommands.Has(CANCELERS))
 			return true;
 		// The afterburner command should only cancel the autopilot
 		// if the player actually has an afterburner installed.
@@ -193,13 +201,14 @@ namespace {
 		// Figure out what ships we are giving orders to.
 		vector<Ship *> targetShips;
 		auto &selectedShips = player.SelectedEscorts();
+		const Ship *flagship = player.Flagship();
 		// If selectedShips is empty, this applies to the whole fleet.
 		if(selectedShips.empty())
 		{
 			auto &playerShips = player.Ships();
 			targetShips.reserve(playerShips.size() - 1);
 			for(const shared_ptr<Ship> &it : player.Ships())
-				if(it.get() != player.Flagship() && !it->IsParked()
+				if(it.get() != flagship && !it->IsParked()
 						&& !it->IsDestroyed() && !it->IsDisabled())
 					targetShips.push_back(it.get());
 		}
@@ -209,7 +218,7 @@ namespace {
 			for(const weak_ptr<Ship> &it : selectedShips)
 			{
 				shared_ptr<Ship> ship = it.lock();
-				if(ship)
+				if(ship && ship.get() != flagship)
 					targetShips.push_back(ship.get());
 			}
 		}
@@ -576,16 +585,15 @@ void AI::UpdateKeys(PlayerInfo &player, const Command &activeCommands)
 			&& flagship->Velocity().Length() > Ship::VELOCITY_ZERO)
 		Messages::Add(*GameData::Messages().Get("coming to a stop"));
 
-	autoPilot |= activeCommands;
+	autoPilot |= activeCommands.And(AutopilotCommands());
 	if(ShouldCancelAutopilot(*flagship, activeCommands))
 	{
 		bool canceled = (autoPilot.Has(Command::JUMP) && !activeCommands.Has(Command::JUMP | Command::FLEET_JUMP));
 		canceled |= (autoPilot.Has(Command::STOP) && !activeCommands.Has(Command::STOP));
 		canceled |= (autoPilot.Has(Command::LAND) && !activeCommands.Has(Command::LAND));
 		canceled |= (autoPilot.Has(Command::BOARD) && !activeCommands.Has(Command::BOARD));
-		if(canceled)
-			Messages::Add(*GameData::Messages().Get("disengaging autopilot"));
-		autoPilot.Clear();
+		canceled |= flagshipFollowingOrders;
+		DisengageAutopilot(canceled);
 	}
 
 	// Only toggle the "cloak" command if one of your ships has a cloaking device.
@@ -619,8 +627,9 @@ void AI::UpdateKeys(PlayerInfo &player, const Command &activeCommands)
 	if(activeCommands.Has(Command::SELECT))
 		player.SelectNextSecondary();
 
-	// The commands below here only apply if you have escorts or fighters.
-	if(player.Ships().size() < 2)
+	// The commands below here only apply if you have escorts or fighters,
+	// or if your flagship can accept escort commands.
+	if(player.Ships().size() < 2 && !Preferences::Has(Preferences::CONTROL_FLAGSHIP_WITH_ORDERS))
 		return;
 
 	// Toggle the "deploy" command for the fleet or selected ships.
@@ -758,6 +767,24 @@ void AI::ClearOrders()
 
 
 
+void AI::ClearFlagshipTargetOrders()
+{
+	const Ship *flagship = player.Flagship();
+	if(!flagship)
+		return;
+
+	auto it = orders.find(flagship);
+	if(it == orders.end())
+		return;
+
+	const OrderSet &shipOrders = it->second;
+	if(shipOrders.Has(Orders::Types::MINE) || shipOrders.Has(Orders::Types::ATTACK)
+			|| shipOrders.Has(Orders::Types::FINISH_OFF) || shipOrders.Has(Orders::Types::SCAN))
+		DisengageAutopilot();
+}
+
+
+
 void AI::Step(Command &activeCommands)
 {
 	// First, figure out the comparative strengths of the present governments.
@@ -817,11 +844,21 @@ void AI::Step(Command &activeCommands)
 		if(!it->GetSystem())
 			continue;
 
+		Command command;
 		if(it.get() == flagship)
 		{
+			Ship &ship = *it;
 			// Player cannot do anything if the flagship is landing.
-			if(!flagship->IsLanding())
-				MovePlayer(*it, activeCommands);
+			if(!ship.IsLanding())
+			{
+				MovePlayer(ship, activeCommands, command);
+				// If the player's flagship is being controlled like an escort,
+				// determine if any escort orders have been given to the flagship.
+				if(Preferences::Has(Preferences::CONTROL_FLAGSHIP_WITH_ORDERS) && FollowOrders(ship, command, true))
+					UpdateOrders(ship);
+				ship.SetCommands(command);
+				ship.SetCommands(firingCommands);
+			}
 			continue;
 		}
 
@@ -859,7 +896,6 @@ void AI::Step(Command &activeCommands)
 		if(it->IsOverheated())
 			continue;
 
-		Command command;
 		firingCommands.SetHardpoints(it->Weapons().size(), it->Decorations().size());
 		if(it->IsYours())
 		{
@@ -1304,7 +1340,7 @@ void AI::Step(Command &activeCommands)
 			// targets present, fight them. Otherwise, repair your parent.
 			if(target)
 				MoveIndependent(*it, command);
-			else if(!parent->GetPersonality().IsDerelict())
+			else if(!parent->GetPersonality().IsDerelict() && !it->IsLocked())
 				it->SetShipToAssist(parent);
 			else
 				CircleAround(*it, command, *parent);
@@ -1546,10 +1582,10 @@ bool AI::CanHelp(const Ship &ship, const Ship &helper, bool needsFuel, bool need
 	if(helperList.contains(&helper))
 		return false;
 
-	// Fighters, drones, and disabled / absent ships can't offer assistance.
+	// Fighters, drones, and disabled / absent / locked ships can't offer assistance.
 	if(helper.CanBeCarried() || helper.GetSystem() != ship.GetSystem() ||
 			(helper.GetGovernment() != ship.GetGovernment() && helper.CannotAct(Ship::ActionType::COMMUNICATION))
-			|| helper.IsOverheated() || helper.IsHyperspacing())
+			|| helper.IsOverheated() || helper.IsHyperspacing() || helper.IsLocked())
 		return false;
 
 	// An enemy cannot provide assistance, and only ships of the same government will repair disabled ships.
@@ -1890,7 +1926,7 @@ vector<Ship *> AI::GetShipsList(const Ship &ship, bool targetEnemies, double max
 
 
 // TODO: This should be const when ships are not added and removed from formations in MoveInFormation
-bool AI::FollowOrders(Ship &ship, Command &command)
+bool AI::FollowOrders(Ship &ship, Command &command, bool isFlagship)
 {
 	auto it = orders.find(&ship);
 	if(it == orders.end())
@@ -1898,9 +1934,10 @@ bool AI::FollowOrders(Ship &ship, Command &command)
 
 	const OrderSet &shipOrders = it->second;
 
-	// Ships without an (alive) parent don't follow orders.
+	// Ships without an (alive) parent don't follow orders,
+	// unless this is the player's flagship.
 	shared_ptr<Ship> parent = ship.GetParent();
-	if(!parent)
+	if(!parent && !isFlagship)
 		return false;
 	// If your parent is jumping or absent, that overrides your orders unless
 	// your orders are to hold position.
@@ -2146,6 +2183,12 @@ void AI::MoveIndependent(Ship &ship, Command &command)
 	// Ships should choose a random system/planet for travel if they do not
 	// already have a system/planet in mind, and are free to move about.
 	const System *origin = ship.GetSystem();
+	// Determine which objects in the system are valid targets. The object must have
+	// a sprite and be within the system fence.
+	vector<const StellarObject *> validTargets;
+	for(const StellarObject &object : origin->Objects())
+		if(object.HasSprite() && object.Position().Length() < invisibleFenceRadius)
+			validTargets.push_back(&object);
 	if(!ship.GetTargetSystem() && !ship.GetTargetStellar() && !shouldStay)
 	{
 		// TODO: This should probably be changed, because JumpsRemaining
@@ -2182,20 +2225,20 @@ void AI::MoveIndependent(Ship &ship, Command &command)
 		// Anywhere you can land that has a port has the same weight. Ships will
 		// not land anywhere without a port.
 		vector<const StellarObject *> planets;
-		for(const StellarObject &object : origin->Objects())
-			if(object.HasSprite() && object.HasValidPlanet() && object.GetPlanet()->HasServices(ship.IsYours())
-					&& object.GetPlanet()->CanLand(ship))
+		for(const StellarObject *object : validTargets)
+			if(object->HasValidPlanet() && object->GetPlanet()->HasServices(ship.IsYours())
+				&& object->GetPlanet()->CanLand(ship))
 			{
-				planets.push_back(&object);
+				planets.push_back(object);
 				totalWeight += planetWeight;
 			}
 		// If there are no ports to land on and this ship cannot jump, consider
 		// landing on uninhabited planets.
 		if(!totalWeight)
-			for(const StellarObject &object : origin->Objects())
-				if(object.HasSprite() && object.HasValidPlanet() && object.GetPlanet()->CanLand(ship))
+			for(const StellarObject *object : validTargets)
+				if(object->HasValidPlanet() && object->GetPlanet()->CanLand(ship))
 				{
-					planets.push_back(&object);
+					planets.push_back(object);
 					totalWeight += planetWeight;
 				}
 		if(!totalWeight)
@@ -2266,11 +2309,8 @@ void AI::MoveIndependent(Ship &ship, Command &command)
 		else if(ship.Position().Distance(ship.GetTargetStellar()->Position()) < 100.)
 			ship.SetTargetStellar(nullptr);
 	}
-	else if(shouldStay && !ship.GetSystem()->Objects().empty())
-	{
-		unsigned i = Random::Int(origin->Objects().size());
-		ship.SetTargetStellar(&origin->Objects()[i]);
-	}
+	else if(shouldStay && !validTargets.empty())
+		ship.SetTargetStellar(validTargets[Random::Int(validTargets.size())]);
 	// Nowhere to go, and nothing to do, so stay near the system center.
 	else if(shouldStay)
 		MoveTo(ship, command, Point(), Point(), 40, 0.8);
@@ -4578,9 +4618,8 @@ bool AI::PlayerTargetMinable(Ship &flagship) const
 
 
 
-void AI::MovePlayer(Ship &ship, Command &activeCommands)
+void AI::MovePlayer(Ship &ship, Command &activeCommands, Command &command)
 {
-	Command command;
 	firingCommands.SetHardpoints(ship.Weapons().size(), ship.Decorations().size());
 
 	bool shift = activeCommands.Has(Command::SHIFT);
@@ -5055,7 +5094,8 @@ void AI::MovePlayer(Ship &ship, Command &activeCommands)
 	if(Preferences::GetAutoFire() != Preferences::AutoFire::OFF && !ship.IsBoarding()
 			&& !(autoPilot | activeCommands).Has(Command::LAND | Command::JUMP | Command::FLEET_JUMP | Command::BOARD)
 			&& (!target || target->GetGovernment()->IsEnemy()))
-		AutoFire(ship, firingCommands, false, true, &player.SelectedSecondaryWeapons());
+		AutoFire(ship, firingCommands, Preferences::Has(Preferences::CONTROL_FLAGSHIP_WITH_ORDERS), true,
+			&player.SelectedSecondaryWeapons());
 
 	const bool mouseTurning = activeCommands.Has(Command::MOUSE_TURNING_HOLD);
 	if(mouseTurning && !ship.IsBoarding() && (!ship.IsReversing() || ship.ReverseThrust()))
@@ -5100,7 +5140,10 @@ void AI::MovePlayer(Ship &ship, Command &activeCommands)
 			command |= Command::AFTERBURNER;
 
 		if(ShouldCancelAutopilot(ship, activeCommands))
-			autoPilot = activeCommands;
+		{
+			DisengageAutopilot(false);
+			autoPilot = activeCommands.And(AutopilotCommands());
+		}
 	}
 	bool shouldAutoAim = false;
 	bool isFiring = activeCommands.Has(Command::PRIMARY) || activeCommands.Has(Command::SECONDARY);
@@ -5232,9 +5275,6 @@ void AI::MovePlayer(Ship &ship, Command &activeCommands)
 	}
 	if(player.IsCloaking())
 		command |= Command::CLOAK;
-
-	ship.SetCommands(command);
-	ship.SetCommands(firingCommands);
 }
 
 
@@ -5244,6 +5284,21 @@ void AI::DisengageAutopilot(bool sendMessage)
 	if(sendMessage)
 		Messages::Add(*GameData::Messages().Get("disengaging autopilot"));
 	autoPilot.Clear();
+	flagshipFollowingOrders = false;
+
+	const Ship *flagship = player.Flagship();
+	auto it = orders.find(flagship);
+	if(it != orders.end())
+	{
+		// Maintain any hold fire orders.
+		bool holdFire = it->second.Has(Orders::Types::HOLD_FIRE);
+		orders.erase(it);
+		if(holdFire)
+		{
+			OrderSingle newOrder{Orders::Types::HOLD_FIRE};
+			orders[flagship].Add(newOrder);
+		}
+	}
 }
 
 
@@ -5414,13 +5469,16 @@ void AI::IssueOrder(const OrderSingle &newOrder, const string &description)
 	vector<const Ship *> ships;
 	size_t destroyedCount = 0;
 	// A "hold fire" order can be used on the flagship to temporarily block autofire.
-	// Other orders can be issued only to escorts.
-	bool includeFlagship = newOrder.type == Orders::Types::HOLD_FIRE;
+	// Other orders can be issued only to escorts, unless the flagship is being treated
+	// like an escort.
+	const Ship *flagship = player.Flagship();
+	bool includeFlagship = newOrder.type == Orders::Types::HOLD_FIRE
+		|| Preferences::Has(Preferences::CONTROL_FLAGSHIP_WITH_ORDERS);
 	const vector<weak_ptr<Ship>> &selected = player.SelectedEscorts();
 	if(selected.empty())
 	{
 		for(const shared_ptr<Ship> &it : player.Ships())
-			if((includeFlagship || it.get() != player.Flagship()) && !it->IsParked())
+			if((includeFlagship || it.get() != flagship) && !it->IsParked())
 			{
 				if(it->IsDestroyed())
 					++destroyedCount;
@@ -5471,7 +5529,6 @@ void AI::IssueOrder(const OrderSingle &newOrder, const string &description)
 	// enough that each ship takes up no more than about 30,000 square pixels.
 	double maxSquadOffset = sqrt(10000. * squadCount);
 
-	const Ship *flagship = player.Flagship();
 	const Ship *newTargetShip = newOrder.GetTargetShip().get();
 	// A target is valid if we have no target, or when the target is in the
 	// same system as the flagship.
@@ -5484,6 +5541,7 @@ void AI::IssueOrder(const OrderSingle &newOrder, const string &description)
 	// toggle is a move command; it always counts as a new command.
 	bool hasMismatch = isMoveOrder;
 	bool gaveOrder = false;
+	bool gaveFlagshipOrder = false;
 	bool alreadyHarvesting = false;
 	if(isValidTarget)
 	{
@@ -5495,6 +5553,8 @@ void AI::IssueOrder(const OrderSingle &newOrder, const string &description)
 
 			gaveOrder = true;
 			hasMismatch |= !orders.contains(ship);
+			if(ship == flagship)
+				gaveFlagshipOrder = true;
 
 			OrderSet &existing = orders[ship];
 			existing.Add(newOrder, &hasMismatch, &alreadyHarvesting);
@@ -5524,7 +5584,19 @@ void AI::IssueOrder(const OrderSingle &newOrder, const string &description)
 	if(alreadyHarvesting)
 		return;
 	else if(hasMismatch)
+	{
 		Messages::Add({who + description, GameData::MessageCategories().Get("normal")});
+
+		// If the flagship's autopilot is controlling it and then an
+		// order is issued to the flagship that would cause it to
+		// move, cancel the autopilot so that the order can be
+		// followed.
+		if(newOrder.type != Orders::Types::HOLD_FIRE && gaveFlagshipOrder)
+		{
+			flagshipFollowingOrders = true;
+			autoPilot.Clear();
+		}
+	}
 	else
 	{
 		if(!isValidTarget)
@@ -5539,6 +5611,14 @@ void AI::IssueOrder(const OrderSingle &newOrder, const string &description)
 			auto it = orders.find(ship);
 			if(it != orders.end() && it->second.Empty())
 				orders.erase(it);
+		}
+
+		// Determine if the flagship is no longer following any order that isn't HOLD_FIRE.
+		if(flagshipFollowingOrders)
+		{
+			auto it = orders.find(flagship);
+			if(it != orders.end() && it->second.AnyExcept(Orders::Types::HOLD_FIRE))
+				flagshipFollowingOrders = false;
 		}
 	}
 }

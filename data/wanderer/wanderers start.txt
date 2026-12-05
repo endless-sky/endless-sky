@@ -165,7 +165,6 @@ mission "Wanderers: Hai Diplomat"
 		not planet "Hai-home"
 		attributes "hai"
 	destination "Hai-home"
-	clearance
 	to offer
 		has "First Contact: Wanderer: offered"
 		has "First Contact: Hai: offered"
@@ -180,6 +179,7 @@ mission "Wanderers: Hai Diplomat"
 			`	You manage to contact the local governor's office, but when you speak with the governor he says, "First contact? Human, this is not a task for just any Hai. You must go to our home world, where an official ambassador can join you. I will contact them and tell them to expect you."`
 				accept
 	on accept
+		clearance grant "Hai-home" full "You hail the spaceport authorities and inform them that you're here to meet an ambassador, and that the governor of <origin> should have let them know you're coming. You very quickly receive a response that you're clear for landing."
 		"reputation: Hai" >?= 20
 		"reputation: Hai (Wormhole Access)" >?= 20
 		"reputation: Hai Merchant" >?= 20
@@ -201,9 +201,11 @@ mission "Wanderers: Diplomacy"
 	destination "Vara K'chrai"
 	clearance
 	passengers 1
+	blocked "You'll need at least one bunk available to bring the ambassador with you to meet the Wanderers. Return when you have space."
 	to offer
 		has "First Contact: Wanderer: offered"
 	on offer
+		clearance revoke "Hai-home"
 		log "People" "Sayari" `Ambassador Sayari, a Hai, served as their envoy to the human government a century ago (although no public records of this exist in human space). She has now been assigned by the Hai to be their diplomat to the Wanderers, and to serve as a translator as well.`
 		conversation
 			`As you are approaching Hai-home, you contact the Hai government and ask if they would be willing to provide an ambassador to help you communicate with the aliens to the north, who seem to speak the Hai language. They immediately direct you to a private government hangar, where a diplomat meets you. She holds out a paw to greet you, and says, "My name is Sayari. I was the envoy to the human government, a century ago."`
