@@ -2538,7 +2538,7 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 	// object. If the asteroid turns out to be closer than the ship, it
 	// shields the ship (unless the projectile has a blast radius).
 	vector<Collision> collisions;
-	shared_ptr<const Ship> shooter = projectile.ParentShip().lock();
+	const Ship *shooter = projectile.ParentShip().lock().get();
 	const Government *gov = projectile.GetGovernment();
 	const Weapon &weapon = projectile.GetWeapon();
 
@@ -2574,7 +2574,7 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 				// Cloaked ships and ships that aren't valid for collisions unless directly targeted are skipped over.
 				const Ship *ship = static_cast<const Ship *>(body);
 				if(body == projectile.Target() || ((!gov || gov->IsEnemy(body->GetGovernment()))
-					&& !ship->IsCloaked() && HitHelper::IsValid(*ship, shooter.get(), &weapon)))
+					&& !ship->IsCloaked() && HitHelper::IsValid(*ship, shooter, &weapon)))
 				{
 					collisions.emplace_back(nullptr, CollisionType::EXPLOSION, 0.);
 					break;
@@ -2612,7 +2612,7 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 			shipHit = static_cast<Ship *>(hit)->shared_from_this();
 
 		// If this collision was on an untargeted ship, ignore it if it has crossfire immunity.
-		if(shipHit && !targetedHit && !HitHelper::IsValid(*shipHit, shooter.get(), &weapon))
+		if(shipHit && !targetedHit && !HitHelper::IsValid(*shipHit, shooter, &weapon))
 			continue;
 
 		// If the ship is cloaked, and phasing, then skip this ship (during this step).
