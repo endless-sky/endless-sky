@@ -295,6 +295,31 @@ bool CargoHold::IsEmpty() const
 
 
 
+double CargoHold::SmallestItem() const
+{
+	double smallest = numeric_limits<double>::infinity();
+	// All commodities and mission cargo are divisible into 1 ton units.
+	for(const auto &count : missionCargo | views::values)
+		if(count > 0)
+		{
+			smallest = 1.;
+			break;
+		}
+	for(const auto &count : commodities | views::values)
+		if(count > 0)
+		{
+			smallest = 1.;
+			break;
+		}
+	// Outfits may be smaller than that.
+	for(const auto &[outfit, count] : outfits)
+		if(count > 0 && outfit->Mass() < smallest)
+			smallest = outfit->Mass();
+	return smallest;
+}
+
+
+
 // Set the number of free bunks for passengers.
 void CargoHold::SetBunks(int count)
 {
