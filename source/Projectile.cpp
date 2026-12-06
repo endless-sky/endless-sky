@@ -449,7 +449,7 @@ bool Projectile::ShouldBreakTarget(const Entity *target) const
 		return true;
 	// The target has become disabled and this projectile shouldn't hit disabled targets.
 	shared_ptr<const Ship> parent = parentShip.lock();
-	if(target->EntityType() == Entity::Type::SHIP && !targetDisabled
+	if(target->EntityType() == Entity::Type::SHIP && !targetDisabled && target->IsDisabled()
 			&& !HitHelper::IsValid(*static_cast<const Ship *>(target), parent.get(), weapon))
 		return true;
 	return false;

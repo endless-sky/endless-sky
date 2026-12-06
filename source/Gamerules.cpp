@@ -1762,13 +1762,6 @@ bool Gamerules::DepreciationCargoIsPlunder() const
 
 
 
-bool Gamerules::CrossfireReceivingDisabledOnly() const
-{
-	return storage.crossfireDisabledOnly;
-}
-
-
-
 bool Gamerules::CrossfireDisabledOnly(bool isCarried) const
 {
 	return isCarried ? storage.crossfireFighterDisabledOnly : storage.crossfireDisabledOnly;

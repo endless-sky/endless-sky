@@ -2611,9 +2611,7 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 		if(hit && collisionType == CollisionType::SHIP)
 			shipHit = static_cast<Ship *>(hit)->shared_from_this();
 
-		// If this collision was on an untargeted disabled ship, ignore it if
-		// the weapon can't hit disabled targets or the hit is on a fighter with
-		// the disabled fighter collision dodging gamerule enabled.
+		// If this collision was on an untargeted ship, ignore it has crossfire immunity.
 		if(shipHit && !targetedHit && !HitHelper::IsValid(*shipHit, shooter.get(), &weapon))
 			continue;
 

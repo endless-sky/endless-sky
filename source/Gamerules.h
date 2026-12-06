@@ -208,7 +208,6 @@ public:
 	int DepreciationGracePeriod() const;
 	int DepreciationMaxAge() const;
 	bool DepreciationCargoIsPlunder() const;
-	bool CrossfireReceivingDisabledOnly() const;
 	bool CrossfireDisabledOnly(bool isCarried) const;
 	CrossfireImmunity CrossfireReceivingImmunity(bool isCarried) const;
 	CrossfireImmunity CrossfireCreatingImmunity(bool isCarried) const;
