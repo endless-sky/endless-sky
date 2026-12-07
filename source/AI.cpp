@@ -2628,14 +2628,13 @@ bool AI::ShouldDock(const Ship &ship, const Ship &parent, const System *playerSy
 		// If an out-of-combat carried ship is carrying a significant cargo
 		// load and can transfer some of it to the parent, it should do so.
 		bool hasEnemy = ship.GetTargetShip() && ship.GetTargetShip()->GetGovernment()->IsEnemy(ship.GetGovernment());
-		if(!hasEnemy && parent.Cargo().Free())
-		{
-			const CargoHold &cargo = ship.Cargo();
-			// Mining ships only mine while they have 5 or more free space. While mining, carried ships
-			// do not consider docking unless their parent is far from a targetable asteroid.
-			if(!cargo.IsEmpty() && cargo.Size() && cargo.Free() < 5)
-				return true;
-		}
+		// Mining ships only mine while they have 5 or more free space. While mining, carried ships
+		// do not consider docking unless their parent is far from a targetable asteroid.
+		// Cargo can only be transferred if the smallest item in this fighter's
+		// cargo hold is small enough to fit in the carrier's cargo.
+		const CargoHold &cargo = ship.Cargo();
+		if(!hasEnemy && cargo.Free() < 5 && parent.Cargo().FreePrecise() >= cargo.SmallestItem())
+			return true;
 	}
 
 	return false;
