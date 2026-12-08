@@ -199,7 +199,6 @@ mission "Wanderers: Diplomacy"
 	description "Travel to the Wanderer homeworld with a Hai ambassador who can help communicate with them."
 	source "Hai-home"
 	destination "Vara K'chrai"
-	blocked ""
 	clearance
 	passengers 1
 	blocked "You'll need at least one bunk available to bring the ambassador with you to meet the Wanderers. Return when you have space."
