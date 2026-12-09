@@ -3612,7 +3612,7 @@ ship "Scrapper"
 	sprite "ship/pirate scrapper"
 	thumbnail "thumbnail/pirate scrapper"
 	"administrative cost" 1
-	"rewiring multiplier" .25
+	"never locked"
 	attributes
 		category "Interceptor"
 		"cost" 60000
