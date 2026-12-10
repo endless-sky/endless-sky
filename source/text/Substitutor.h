@@ -15,6 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
+#include <functional>
 #include <map>
 #include <string>
 
@@ -27,24 +28,49 @@ class PlayerInfo;
 // replacements/substitutions can be populated within a given text.
 class Substitutor {
 public:
+	// Function to retrieve a condition's value. Receives a string that contains
+	// the condition name, and the start & size of the substring with the condition
+	// name.
+	using ConditionGetter = std::function<int64_t(const std::string &name)>;
+
+
+public:
+	// Replace a set of "keys," which must be strings in the form "<name>", with
+	// a new set of strings, and return the result.
+	static std::string Replace(const std::string &text, const std::map<std::string, std::string> &substitutions);
+	// Recursively expand substitutions in all key/value pairs. Will detect
+	// infinite recursion; offending substitutions will not be expanded.
+	static void Expand(std::map<std::string, std::string> &keys);
+	// Replace all occurrences ${phrase name} with the expanded phrase from GameData::Phrases()
+	static std::string ExpandPhrases(const std::string &source);
+	// Finds &[condition] and &[format@condition] in strings and expands them
+	static std::string ExpandConditions(const std::string &source, const ConditionGetter &getter);
+	// Replace all occurrences of "target" with "replacement" in-place.
+	static void ReplaceAll(std::string &text, const std::string &target, const std::string &replacement);
+
+
+public:
 	explicit Substitutor(const PlayerInfo *player = nullptr);
 	explicit Substitutor(const std::map<std::string, std::string> &subs, const PlayerInfo *player = nullptr);
 
-	// Store substitutions in this substitutor.
-	void AddSubstitutions(const std::map<std::string, std::string> &add);
-	void AddSubstitution(const std::string &from, const std::string &to);
-	// Clear any stored substitutions.
+	// Use the player for future calls to expand text from this substitutor.
+	void AddPlayer(const PlayerInfo *player);
+	// Store substitutions.
+	void Add(const std::map<std::string, std::string> &add);
+	void Add(const std::string &from, const std::string &to);
+	// Get a stored substitution. Returns an empty string for substitutions that don't exist.
+	const std::string &Get(const std::string &sub) const;
+	// Checked if a stored substitution is present.
+	bool Has(const std::string &sub) const;
+	// Clear any stored substitutions and associations to the player.
 	void Clear();
 
-	// Apply all substitutions to the given text. If the player is provided,
-	// then player-level substitutions and condition substitutions will be made.
-	// If expanding instantiation text, the player should not be provided, as
-	// player substitutions should only be made at the time that the text is displayed.
+	// Apply all substitutions to the given text.
+	// If a piece of text is instantiated and displayed at separate times, it should
+	// be expanded at instantiation time without the player and then be expanded again
+	// at display time with the player, as player-based substitutions may have different
+	// values at display time.
 	std::string Expand(const std::string &text) const;
-	// Expand only the player and stored substitutions. Used for strings that expanded
-	// everything except for the player substitutions at instantiation time, and now
-	// need the player substitutions at display time.
-	std::string ExpandDisplay(const std::string &text) const;
 
 
 private:

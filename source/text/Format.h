@@ -19,7 +19,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <cstdint>
 #include <filesystem>
 #include <functional>
-#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -28,13 +27,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 // Collection of functions for formatting strings for display.
 class Format {
-public:
-	// Function to retrieve a condition's value. Receives a string that contains
-	// the condition name, and the start & size of the substring with the condition
-	// name.
-	using ConditionGetter = std::function<int64_t(const std::string &name)>;
-
-
 public:
 	// Convert the given number into abbreviated format with a suffix like
 	// "M" for million, "B" for billion, or "T" for trillion. Any number
@@ -92,14 +84,6 @@ public:
 	// Convert a string into a number. As with the output of Number(), the
 	// string can have suffixes like "M", "B", etc.
 	static double Parse(const std::string &str);
-	// Replace a set of "keys," which must be strings in the form "<name>", with
-	// a new set of strings, and return the result.
-	static std::string Replace(const std::string &source, const std::map<std::string, std::string> &keys);
-	// Recursively expand substitutions in all key/value pairs. Will detect
-	// infinite recursion; offending substitutions will not be expanded.
-	static void Expand(std::map<std::string, std::string> &keys);
-	// Replace all occurrences of "target" with "replacement" in-place.
-	static void ReplaceAll(std::string &text, const std::string &target, const std::string &replacement);
 
 	// Convert a string to title caps or to lower case.
 	static std::string Capitalize(const std::string &str);
@@ -107,9 +91,6 @@ public:
 
 	// Split a single string into substrings with the given separator.
 	static std::vector<std::string> Split(const std::string &str, const std::string &separator);
-
-	// Finds &[condition] and &[format@condition] in strings and expands them
-	static std::string ExpandConditions(const std::string &source, const ConditionGetter &getter);
 
 	// Function for the "find" dialogs:
 	static int Search(const std::string &str, const std::string &sub);

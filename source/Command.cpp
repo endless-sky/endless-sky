@@ -174,8 +174,6 @@ void Command::SetKey(Command command, int keycode)
 
 
 
-// In the given text, replace any instances of command names (in angle brackets)
-// with key names (in quotes).
 void Command::AddSubstitutions(map<string, string> &subs)
 {
 	for(const auto &[command, description] : descriptions)
