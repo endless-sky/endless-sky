@@ -19,12 +19,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "../text/Format.h"
 #include "../Phrase.h"
 #include "../Ship.h"
+#include "../text/Substitutor.h"
 
 #include <list>
 #include <memory>
 #include <vector>
-
-#include "../text/Substitutor.h"
 
 class ConditionsStore;
 class DataNode;
