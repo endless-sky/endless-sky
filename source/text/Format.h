@@ -32,7 +32,7 @@ public:
 	// Function to retrieve a condition's value. Receives a string that contains
 	// the condition name, and the start & size of the substring with the condition
 	// name.
-	using ConditionGetter = std::function<int64_t(const std::string &source, size_t start, size_t size)>;
+	using ConditionGetter = std::function<int64_t(const std::string &name)>;
 
 
 public:

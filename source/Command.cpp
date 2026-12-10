@@ -25,7 +25,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <algorithm>
 #include <cassert>
 #include <cmath>
-#include <map>
 
 using namespace std;
 
@@ -177,13 +176,10 @@ void Command::SetKey(Command command, int keycode)
 
 // In the given text, replace any instances of command names (in angle brackets)
 // with key names (in quotes).
-string Command::ReplaceNamesWithKeys(const string &text)
+void Command::AddSubstitutions(map<string, string> &subs)
 {
-	map<string, string> subs;
 	for(const auto &[command, description] : descriptions)
 		subs['<' + description + '>'] = '"' + keyName[command] + '"';
-
-	return Format::Replace(text, subs);
 }
 
 

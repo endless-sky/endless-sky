@@ -284,7 +284,7 @@ namespace {
 	void AppendCondition(string &result, const string &source, const Format::ConditionGetter &getter,
 		size_t formatStart, size_t formatSize, size_t conditionStart, size_t conditionSize)
 	{
-		int64_t value = getter(source, conditionStart, conditionSize);
+		int64_t value = getter(source.substr(conditionStart, conditionSize));
 
 		auto IsFormat = [&source, formatStart, formatSize](const char *format)
 		{

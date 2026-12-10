@@ -399,9 +399,9 @@ bool ConversationPanel::Hover(int x, int y)
 void ConversationPanel::Goto(int index, int selectedChoice)
 {
 	const ConditionsStore &conditions = player.Conditions();
-	Format::ConditionGetter getter = [&conditions](const string &str, size_t start, size_t length) -> int64_t
+	Format::ConditionGetter getter = [&conditions](const string &name) -> int64_t
 	{
-		return conditions.Get(str.substr(start, length));
+		return conditions.Get(name);
 	};
 
 	if(index)

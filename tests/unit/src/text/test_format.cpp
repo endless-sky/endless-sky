@@ -45,9 +45,9 @@ namespace { // test namespace
 		{ "balanced at [[@]]", 33104 }, // "33,104"
 		{ "@", 38 } // "38"
 	};
-	Format::ConditionGetter getter = [](const std::string &string, size_t start, size_t size)
+	Format::ConditionGetter getter = [](const std::string &name)
 	{
-		auto found = conditions.find(string.substr(start, size));
+		auto found = conditions.find(name);
 		return found == conditions.end() ? 0 : found->second;
 	};
 
