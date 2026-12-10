@@ -32,6 +32,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Preferences.h"
 #include "Ship.h"
 #include "StellarObject.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "TextArea.h"
 #include "UI.h"
@@ -139,7 +140,10 @@ HailPanel::HailPanel(PlayerInfo &player, const shared_ptr<Ship> &ship, function<
 	}
 
 	if(!message)
-		SetMessage(ship->GetHail(player.GetSubstitutions()));
+	{
+		Substitutor substitutor = CreateSubstitutor(player);
+		SetMessage(ship->GetHail(substitutor));
+	}
 }
 
 
@@ -159,6 +163,7 @@ HailPanel::HailPanel(PlayerInfo &player, const StellarObject *object)
 	// If the player is hailing a planet, determine if they have clearance to land before checking
 	// if they have a language that matches the planet's government. This allows mission clearance
 	// to bypass language barriers.
+	Substitutor substitutor = CreateSubstitutor(player);
 	if(planet && player.Flagship())
 	{
 		optional<pair<bool, string>> clearance = player.HasClearance(planet);
@@ -433,8 +438,31 @@ void HailPanel::SetMessage(const string &text)
 		message->SetRect(GameData::Interfaces().Get("hail panel")->GetBox("message"));
 		AddChild(message);
 	}
-	message->SetText(text);
-	if(!text.empty())
-		Messages::Add({"(Response to your hail) " + header + " " + text,
+	Substitutor substitutor = CreateSubstitutor(player);
+	string display = substitutor.Expand(text);
+	message->SetText(display);
+	if(!display.empty())
+		Messages::Add({"(Response to your hail) " + header + " " + display,
 			GameData::MessageCategories().Get("log only")});
+}
+
+
+
+Substitutor HailPanel::CreateSubstitutor(const PlayerInfo &player) const
+{
+	Substitutor substitutor(&player);
+	if(planet)
+	{
+		substitutor.Add("<planet>", planet->DisplayName());
+		if(planet->GetGovernment())
+			substitutor.Add("<government>", planet->GetGovernment()->DisplayName());
+	}
+	else if(ship)
+	{
+		substitutor.Add("<ship>", ship->GivenName());
+		substitutor.Add("<model>", ship->DisplayModelName());
+		if(ship->GetGovernment())
+			substitutor.Add("<government>", ship->GetGovernment()->DisplayName());
+	}
+	return substitutor;
 }

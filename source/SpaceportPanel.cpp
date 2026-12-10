@@ -25,6 +25,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Preferences.h"
 #include "Random.h"
 #include "Screen.h"
+#include "text/Substitutor.h"
 #include "TextArea.h"
 #include "UI.h"
 
@@ -62,10 +63,8 @@ void SpaceportPanel::UpdateNews()
 	hasPortrait = portrait;
 	newsInfo.SetSprite("portrait", portrait);
 	newsInfo.SetString("name", news->SpeakerName() + ':');
-	map<string, string> subs;
-	GameData::GetTextReplacements().Substitutions(subs);
-	player.AddPlayerSubstitutions(subs);
-	newsMessage->SetText(Format::Replace(news->Message(), subs));
+	Substitutor substitutor(&player);
+	newsMessage->SetText(substitutor.Expand(news->Message()));
 }
 
 
@@ -95,7 +94,8 @@ void SpaceportPanel::Draw()
 
 	// The description text needs to be updated, because player conditions can be changed
 	// in the meantime, for example if the player accepts a mission on the Job Board.
-	description->SetText(port.Description().ToString());
+	Substitutor substitutor(&player);
+	description->SetText(substitutor.Expand(port.Description().ToString()));
 
 	if(port.Landscape())
 	{

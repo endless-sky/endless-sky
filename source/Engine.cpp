@@ -65,6 +65,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"
 #include "shader/StarField.h"
+#include "text/Substitutor.h"
 #include "StellarObject.h"
 #include "System.h"
 #include "SystemEntry.h"
@@ -2252,7 +2253,8 @@ void Engine::SendHails() const
 	shared_ptr<const Ship> source = canSend[i];
 
 	// Generate a random hail message.
-	SendMessage(source, source->GetHail(player.GetSubstitutions()));
+	Substitutor substitutor(&player);
+	SendMessage(source, source->GetHail(substitutor));
 }
 
 

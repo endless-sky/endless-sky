@@ -51,6 +51,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "image/SpriteLoadManager.h"
 #include "StartConditions.h"
 #include "StellarObject.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "UI.h"
 #include "Weapon.h"
@@ -2216,8 +2217,9 @@ const map<Date, BookEntry> &PlayerInfo::Logbook() const
 
 void PlayerInfo::AddLogEntry(const BookEntry &logbookEntry)
 {
+	Substitutor substitutor(this);
 	BookEntry &dateEntry = logbook[date];
-	dateEntry.Add(logbookEntry);
+	dateEntry.Add(logbookEntry, substitutor);
 	// If this entry doesn't already have a source system, give it one.
 	if(!dateEntry.SourceSystem())
 		dateEntry.SetSourceSystem(system);
@@ -2234,7 +2236,8 @@ const map<string, map<string, BookEntry>> &PlayerInfo::SpecialLogs() const
 
 void PlayerInfo::AddSpecialLog(const string &category, const string &heading, const BookEntry &logbookEntry)
 {
-	specialLogs[category][heading].Add(logbookEntry);
+	Substitutor substitutor(this);
+	specialLogs[category][heading].Add(logbookEntry, substitutor);
 }
 
 
@@ -2975,16 +2978,6 @@ const map<string, EsUuid> &PlayerInfo::GiftedShips() const
 
 
 
-map<string, string> PlayerInfo::GetSubstitutions() const
-{
-	map<string, string> subs;
-	GameData::GetTextReplacements().Substitutions(subs);
-	AddPlayerSubstitutions(subs);
-	return subs;
-}
-
-
-
 void PlayerInfo::AddPlayerSubstitutions(map<string, string> &subs) const
 {
 	subs["<first>"] = firstName;
@@ -2994,8 +2987,12 @@ void PlayerInfo::AddPlayerSubstitutions(map<string, string> &subs) const
 	const Ship *flag = Flagship();
 	if(flag)
 	{
-		subs["<ship>"] = flag->GivenName();
-		subs["<model>"] = flag->DisplayModelName();
+		// The ship and model substitutions only use the player's flagship
+		// if they haven't already been populated by another ship.
+		if(!subs.contains("<ship>"))
+			subs["<ship>"] = flag->GivenName();
+		if(!subs.contains("<model>"))
+			subs["<model>"] = flag->DisplayModelName();
 		subs["<flagship>"] = flag->GivenName();
 		subs["<flagship model>"] = flag->DisplayModelName();
 	}
@@ -4984,28 +4981,8 @@ void PlayerInfo::StepMissions(UI &ui)
 	// Check missions for status changes from landing.
 	string visitText;
 	int missionVisits = 0;
-	auto substitutions = map<string, string>{
-		{"<first>", firstName},
-		{"<last>", lastName},
-		{"<original first>", originalFirstName},
-		{"<original last>", originalLastName},
-	};
-	const Ship *flag = Flagship();
-	if(flag)
-	{
-		substitutions["<ship>"] = flag->GivenName();
-		substitutions["<model>"] = flag->DisplayModelName();
-		substitutions["<flagship>"] = flag->GivenName();
-		substitutions["<flagship model>"] = flag->DisplayModelName();
-	}
-	substitutions["<current system>"] = system->DisplayName();
-	if(planet)
-		substitutions["<current planet>"] = planet->DisplayName();
-	if(previousSystem)
-		substitutions["<previous system>"] = previousSystem->DisplayName();
-	if(previousPlanet)
-		substitutions["<previous planet>"] = previousPlanet->DisplayName();
 
+	Substitutor substitutor(this);
 	auto mit = missions.begin();
 	while(mit != missions.end())
 	{
@@ -5032,7 +5009,7 @@ void PlayerInfo::StepMissions(UI &ui)
 			{
 				string text = mission.GetAction(Mission::VISIT).DialogText();
 				if(!text.empty())
-					visitText = Format::Replace(text, substitutions);
+					visitText = substitutor.Expand(text);
 			}
 			++missionVisits;
 		}

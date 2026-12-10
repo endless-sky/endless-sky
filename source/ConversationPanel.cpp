@@ -26,7 +26,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "shader/FillShader.h"
 #include "text/Font.h"
 #include "text/FontSet.h"
-#include "text/Format.h"
 #include "GameData.h"
 #include "Government.h"
 #include "MapDetailPanel.h"
@@ -40,9 +39,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "image/SpriteLoadManager.h"
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"
+#include "text/Substitutor.h"
 #include "UI.h"
 
-#include <array>
 #include <iterator>
 #include <ranges>
 
@@ -64,21 +63,7 @@ ConversationPanel::ConversationPanel(PlayerInfo &player, const Conversation &con
 	scroll(0.), system(system), ship(ship)
 {
 	Audio::Pause();
-	// These substitutions need to be applied on the fly as each paragraph of
-	// text is prepared for display. Some substitutions already in the map
-	// should not be overwritten.
-	static const array<string, 3> subsToSave = {"<system>", "<date>", "<day>"};
-	map<string, string> savedSubs;
-	for(const auto &sub : subsToSave)
-	{
-		const auto it = subs.find(sub);
-		if(it != subs.end() && !it->second.empty())
-			savedSubs.emplace(*it);
-	}
-	player.AddPlayerSubstitutions(subs);
-	// Restore substitutions that need to be preserved.
-	for(auto &[from, to] : savedSubs)
-		subs[from].swap(to);
+
 	if(ship)
 	{
 		subs["<ship>"] = ship->GivenName();
@@ -321,8 +306,6 @@ bool ConversationPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comm
 			text.emplace_back("\t\tName: " + firstName + " " + lastName + ".\n");
 
 			player.SetName(firstName, lastName);
-			subs["<first>"] = player.FirstName();
-			subs["<last>"] = player.LastName();
 
 			Goto(node + 1);
 		}
@@ -398,12 +381,7 @@ bool ConversationPanel::Hover(int x, int y)
 // The player just selected the given choice.
 void ConversationPanel::Goto(int index, int selectedChoice)
 {
-	const ConditionsStore &conditions = player.Conditions();
-	Format::ConditionGetter getter = [&conditions](const string &name) -> int64_t
-	{
-		return conditions.Get(name);
-	};
-
+	Substitutor substitutor(subs, &player);
 	if(index)
 	{
 		// Add the chosen option to the text.
@@ -452,8 +430,7 @@ void ConversationPanel::Goto(int index, int selectedChoice)
 		{
 			// This is an ordinary conversation node which should be displayed.
 			// Perform any necessary text replacement, and add the text to the display.
-			string altered = Format::ExpandConditions(Format::Replace(conversation.Text(node), subs), getter);
-			text.emplace_back(altered, conversation.Scene(node), text.empty());
+			text.emplace_back(substitutor.Expand(conversation.Text(node)), conversation.Scene(node), text.empty());
 		}
 		else
 		{
@@ -467,15 +444,10 @@ void ConversationPanel::Goto(int index, int selectedChoice)
 	// Display whatever choices are being offered to the player.
 	for(int i = 0; i < conversation.Choices(node); ++i)
 		if(conversation.ShouldDisplayNode(node, i))
-		{
-			string altered = Format::ExpandConditions(Format::Replace(conversation.Text(node, i), subs), getter);
-			choices.emplace_back(Paragraph(altered), i);
-		}
+			choices.emplace_back(Paragraph(substitutor.Expand(conversation.Text(node, i))), i);
 	// This is a safeguard in case of logic errors, to ensure we don't set the player name.
 	if(choices.empty() && conversation.Choices(node) != 0)
-	{
 		node = Endpoint::DECLINE;
-	}
 	this->choice = 0;
 }
 

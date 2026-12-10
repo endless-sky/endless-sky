@@ -17,6 +17,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "DataWriter.h"
 #include "GameData.h"
+#include "text/Substitutor.h"
 
 #include <mutex>
 #include <ranges>
@@ -36,12 +37,14 @@ namespace {
 
 
 // Add a message to the list along with its level of importance.
-void Messages::Add(const Message &message)
+void Messages::Add(const Message &message, const Substitutor *substitutor)
 {
 	const Message::Category *category = message.GetCategory();
 	if(!category)
 		return;
 	string text = message.Text();
+	if(substitutor)
+		text = substitutor->Expand(text);
 
 	if(category->AllowsLogDuplicates() || logged.empty() || text != logged.front().first)
 	{

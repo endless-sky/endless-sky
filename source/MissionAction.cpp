@@ -22,13 +22,12 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DataWriter.h"
 #include "DialogPanel.h"
 #include "Endpoint.h"
-#include "text/Format.h"
 #include "GameData.h"
 #include "GameEvent.h"
 #include "Outfit.h"
 #include "PlayerInfo.h"
 #include "Ship.h"
-#include "TextReplacements.h"
+#include "text/Substitutor.h"
 #include "UI.h"
 
 #include <ranges>
@@ -335,10 +334,8 @@ void MissionAction::Do(PlayerInfo &player, UI *ui, const Mission *caller, const 
 		}
 		else if(!dialog.IsEmpty())
 		{
-			map<string, string> subs;
-			GameData::GetTextReplacements().Substitutions(subs);
-			player.AddPlayerSubstitutions(subs);
-			string text = Format::Replace(dialog.Text(), subs);
+			Substitutor substitutor(&player);
+			string text = substitutor.Expand(dialog.Text());
 
 			// Don't push the dialog text if this is a visit action on a nonunique
 			// mission; on visit, nonunique dialogs are handled by PlayerInfo as to
@@ -360,7 +357,7 @@ void MissionAction::Do(PlayerInfo &player, UI *ui, const Mission *caller, const 
 
 
 // Convert this validated template into a populated action.
-MissionAction MissionAction::Instantiate(map<string, string> &subs, const System *origin,
+MissionAction MissionAction::Instantiate(Substitutor &substitutor, const System *origin,
 	int jumps, int64_t payload) const
 {
 	MissionAction result;
@@ -372,22 +369,22 @@ MissionAction MissionAction::Instantiate(map<string, string> &subs, const System
 
 	result.requiredOutfits = requiredOutfits;
 
-	string previousPayment = subs["<payment>"];
-	string previousFine = subs["<fine>"];
-	result.action = action.Instantiate(subs, jumps, payload);
+	string previousPayment = substitutor.Get("<payment>");
+	string previousFine = substitutor.Get("<fine>");
+	result.action = action.Instantiate(substitutor, jumps, payload);
 
 	// Create any associated dialog text from phrases, or use the directly specified text.
-	result.dialog = dialog.Instantiate(subs);
+	result.dialog = dialog.Instantiate(substitutor);
 
 	if(conversation && !conversation->IsEmpty())
-		result.conversation = ExclusiveItem<Conversation>(conversation->Instantiate(subs, jumps, payload));
+		result.conversation = ExclusiveItem<Conversation>(conversation->Instantiate(substitutor, jumps, payload));
 
 	// Restore the "<payment>" and "<fine>" values from the "on complete" condition, for
 	// use in other parts of this mission.
 	if(result.Payment() && (trigger != "complete" || !previousPayment.empty()))
-		subs["<payment>"] = previousPayment;
+		substitutor.Add("<payment>", previousPayment);
 	if(result.action.Fine() && trigger != "complete")
-		subs["<fine>"] = previousFine;
+		substitutor.Add("<fine>", previousFine);
 
 	return result;
 }

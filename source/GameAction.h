@@ -36,6 +36,7 @@ class Outfit;
 class Planet;
 class PlayerInfo;
 class Ship;
+class Substitutor;
 class System;
 class UI;
 
@@ -75,7 +76,7 @@ public:
 
 	// "Instantiate" this action by filling in the wildcard data for the actual
 	// payment, event delay, etc.
-	GameAction Instantiate(std::map<std::string, std::string> &subs, int jumps, int payload) const;
+	GameAction Instantiate(Substitutor &substitutor, int jumps, int payload) const;
 
 
 private:

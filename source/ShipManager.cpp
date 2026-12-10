@@ -24,6 +24,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Phrase.h"
 #include "PlayerInfo.h"
 #include "Ship.h"
+#include "text/Substitutor.h"
 
 using namespace std;
 
@@ -133,10 +134,10 @@ void ShipManager::Do(PlayerInfo &player) const
 
 
 // Expands phrases and substitutions in the ship name, into a new copy of this ShipManager
-ShipManager ShipManager::Instantiate(const map<string, string> &subs) const
+ShipManager ShipManager::Instantiate(const Substitutor &substitutor) const
 {
 	ShipManager result = *this;
-	result.name = Format::Replace(Phrase::ExpandPhrases(name), subs);
+	result.name = substitutor.Expand(name);
 	return result;
 }
 

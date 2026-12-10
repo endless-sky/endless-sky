@@ -239,7 +239,10 @@ void PlanetPanel::Draw()
 	// The description text needs to be updated because player conditions can be changed
 	// after the panel's creation, such as the player accepting a mission on the Job Board.
 	if(!selectedPanel)
-		description->SetText(planet.Description().ToString());
+	{
+		Substitutor substitutor(&player);
+		description->SetText(substitutor.Expand(planet.Description().ToString()));
+	}
 }
 
 

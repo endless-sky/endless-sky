@@ -45,6 +45,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "audio/Sound.h"
 #include "image/Sprite.h"
 #include "StellarObject.h"
+#include "text/Substitutor.h"
 #include "Swizzle.h"
 #include "System.h"
 #include "Visual.h"
@@ -2094,15 +2095,15 @@ void Ship::SetHailPhrase(const Phrase &phrase)
 
 
 
-string Ship::GetHail(map<string, string> &&subs) const
+string Ship::GetHail(Substitutor &substitutor) const
 {
 	string hailStr = hail ? hail->Get() : government ? government->GetHail(isDisabled) : "";
 
 	if(hailStr.empty())
 		return hailStr;
 
-	subs["<npc>"] = GivenName();
-	return Format::Replace(hailStr, subs);
+	substitutor.Add("<npc>", GivenName());
+	return substitutor.Expand(hailStr);
 }
 
 
