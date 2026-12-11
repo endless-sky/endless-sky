@@ -455,6 +455,8 @@ Substitutor HailPanel::CreateSubstitutor(const PlayerInfo &player) const
 		substitutor.Add("<planet>", planet->DisplayName());
 		if(planet->GetGovernment())
 			substitutor.Add("<government>", planet->GetGovernment()->DisplayName());
+		if(planet->TributePayment())
+			substitutor.Add("<credits>", Format::CreditString(planet->TributePayment()));
 	}
 	else if(ship)
 	{

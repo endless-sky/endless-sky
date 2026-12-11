@@ -17,7 +17,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "DataNode.h"
 #include "Fleet.h"
-#include "text/Format.h"
 #include "GameData.h"
 #include "Government.h"
 #include "Logger.h"
@@ -27,7 +26,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Ship.h"
 #include "ShipEvent.h"
 #include "image/SpriteSet.h"
-#include "text/Substitutor.h"
 #include "System.h"
 #include "Wormhole.h"
 
@@ -833,103 +831,84 @@ void Planet::Bribe(bool fullAccess) const
 // Demand tribute, and get the planet's response.
 string Planet::DemandTribute(PlayerInfo &player) const
 {
-	Substitutor substitutor(&player);
-	substitutor.Add("<planet>", DisplayName());
-	if(tribute)
-		substitutor.Add("<credits>", Format::CreditString(tribute));
-
-	string message;
 	const Government *government = GetGovernment();
 	if(!government)
-		message = "Somehow, this planet does not have a government.";
-	else
+		return "Somehow, this planet does not have a government.";
+	if(player.GetTribute().contains(this))
 	{
-		substitutor.Add("<government>", government->DisplayName());
-
-		const auto &playerTribute = player.GetTribute();
-		if(playerTribute.contains(this))
-		{
-			if(tributeAlreadyPaying)
-				message = tributeAlreadyPaying->Get();
-			else if(government->TributeAlreadyPaying())
-				message = government->TributeAlreadyPaying()->Get();
-			else
-				message = "We are already paying you as much as we can afford.";
-		}
-		else if(!tribute || defenseFleets.empty())
-		{
-			if(tributeUndefined)
-				message = tributeUndefined->Get();
-			else if(government->TributeUndefined())
-				message = government->TributeUndefined()->Get();
-			else
-				message = "Please don't joke about that sort of thing.";
-		}
-		else if(player.Conditions().Get("combat rating") < defenseThreshold)
-		{
-			if(tributeUnworthy)
-				message = tributeUnworthy->Get();
-			else if(government->TributeUnworthy())
-				message = government->TributeUnworthy()->Get();
-			else
-				message = "You're not worthy of our time.";
-		}
-		// The player is scary enough for this planet to take notice. Check whether
-		// this is the first demand for tribute, or not.
-		else if(!isDefending)
-		{
-			isDefending = true;
-			set<const Government *> toProvoke;
-			for(const auto &fleet : defenseFleets)
-				toProvoke.insert(fleet->GetGovernment());
-			for(const auto &gov : toProvoke)
-				if(gov)
-					gov->Offend(ShipEvent::PROVOKE);
-			// Terrorizing a planet is not taken lightly by it or its allies.
-			// TODO: Use a distinct event type for the domination system and
-			// expose syntax for controlling its impact on the targeted government
-			// and those that know it.
-			government->Offend(ShipEvent::ATROCITY);
-			if(tributeFleetLaunching)
-				message = tributeFleetLaunching->Get();
-			else if(government->TributeFleetLaunching())
-				message = government->TributeFleetLaunching()->Get();
-			else
-				message = "Our defense fleet will make short work of you.";
-		}
-		else
-		{
-			// The player has already demanded tribute. Have they defeated the entire defense fleet?
-			bool isDefeated = (defenseDeployed == defenseFleets.size());
-			for(const shared_ptr<Ship> &ship : defenders)
-				if(!ship->IsDisabled() && !ship->IsYours())
-				{
-					isDefeated = false;
-					break;
-				}
-
-			if(!isDefeated)
-			{
-				if(tributeFleetUndefeated)
-					message = tributeFleetUndefeated->Get();
-				else if(government->TributeFleetUndefeated())
-					message = government->TributeFleetUndefeated()->Get();
-				else
-					message = "We're not ready to surrender yet.";
-			}
-			else
-			{
-				player.SetTribute(this, tribute);
-				if(tributeSurrendered)
-					message = tributeSurrendered->Get();
-				else if(government->TributeSurrendered())
-					message = government->TributeSurrendered()->Get();
-				else
-					message = "We surrender. We will pay you <credits> per day to leave us alone.";
-			}
-		}
+		if(tributeAlreadyPaying)
+			return tributeAlreadyPaying->Get();
+		if(government->TributeAlreadyPaying())
+			return government->TributeAlreadyPaying()->Get();
+		return "We are already paying you as much as we can afford.";
 	}
-	return substitutor.Expand(message);
+	if(!tribute || defenseFleets.empty())
+	{
+		if(tributeUndefined)
+			return tributeUndefined->Get();
+		else if(government->TributeUndefined())
+			return government->TributeUndefined()->Get();
+		return "Please don't joke about that sort of thing.";
+	}
+	if(player.Conditions().Get("combat rating") < defenseThreshold)
+	{
+		if(tributeUnworthy)
+			return tributeUnworthy->Get();
+		else if(government->TributeUnworthy())
+			return government->TributeUnworthy()->Get();
+		return "You're not worthy of our time.";
+	}
+
+	// The player is scary enough for this planet to take notice. Check whether
+	// this is the first demand for tribute, or not.
+	if(!isDefending)
+	{
+		isDefending = true;
+		set<const Government *> toProvoke;
+		for(const auto &fleet : defenseFleets)
+			toProvoke.insert(fleet->GetGovernment());
+		for(const auto &gov : toProvoke)
+			if(gov)
+				gov->Offend(ShipEvent::PROVOKE);
+		// Terrorizing a planet is not taken lightly by it or its allies.
+		// TODO: Use a distinct event type for the domination system and
+		// expose syntax for controlling its impact on the targeted government
+		// and those that know it.
+		government->Offend(ShipEvent::ATROCITY);
+		if(tributeFleetLaunching)
+			return tributeFleetLaunching->Get();
+		else if(government->TributeFleetLaunching())
+			return government->TributeFleetLaunching()->Get();
+		return "Our defense fleet will make short work of you.";
+	}
+
+	// The player has already demanded tribute. Have they defeated the entire defense fleet?
+	bool isDefeated = (defenseDeployed == defenseFleets.size());
+	for(const shared_ptr<Ship> &ship : defenders)
+		if(!ship->IsDisabled() && !ship->IsYours())
+		{
+			isDefeated = false;
+			break;
+		}
+
+	if(!isDefeated)
+	{
+		if(tributeFleetUndefeated)
+			return tributeFleetUndefeated->Get();
+		else if(government->TributeFleetUndefeated())
+			return government->TributeFleetUndefeated()->Get();
+		return "We're not ready to surrender yet.";
+	}
+
+	player.SetTribute(this, tribute);
+	string surrenderMessage;
+	if(tributeSurrendered)
+		surrenderMessage = tributeSurrendered->Get();
+	else if(government->TributeSurrendered())
+		surrenderMessage = government->TributeSurrendered()->Get();
+	else
+		surrenderMessage = "We surrender. We will pay you <credits> per day to leave us alone.";
+	return surrenderMessage;
 }
 
 
@@ -976,6 +955,13 @@ void Planet::ResetDefense() const
 bool Planet::IsDefending() const
 {
 	return isDefending;
+}
+
+
+
+int Planet::TributePayment() const
+{
+	return tribute;
 }
 
 
