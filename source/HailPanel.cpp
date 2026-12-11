@@ -434,17 +434,6 @@ void HailPanel::SetMessage(const string &text)
 		message->SetRect(GameData::Interfaces().Get("hail panel")->GetBox("message"));
 		AddChild(message);
 	}
-	string display = CreateSubstitutor(player).Expand(text);
-	message->SetText(display);
-	if(!display.empty())
-		Messages::Add({"(Response to your hail) " + header + " " + display,
-			GameData::MessageCategories().Get("log only")});
-}
-
-
-
-Substitutor HailPanel::CreateSubstitutor(const PlayerInfo &player) const
-{
 	Substitutor substitutor(&player);
 	if(planet)
 	{
@@ -461,5 +450,9 @@ Substitutor HailPanel::CreateSubstitutor(const PlayerInfo &player) const
 		if(ship->GetGovernment())
 			substitutor.Add("<government>", ship->GetGovernment()->DisplayName());
 	}
-	return substitutor;
+	string display = substitutor.Expand(text);
+	message->SetText(display);
+	if(!display.empty())
+		Messages::Add({"(Response to your hail) " + header + " " + display,
+			GameData::MessageCategories().Get("log only")});
 }

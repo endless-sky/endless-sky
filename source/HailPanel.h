@@ -56,7 +56,6 @@ protected:
 private:
 	void SetBribe(double scale);
 	void SetMessage(const std::string &text);
-	Substitutor CreateSubstitutor(const PlayerInfo &player) const;
 
 
 private:
