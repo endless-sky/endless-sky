@@ -27,13 +27,11 @@ using namespace std;
 // Load a substitutions node.
 void TextReplacements::Load(const DataNode &node, const ConditionsStore *playerConditions)
 {
-	// Check for reserved keys. Only some hardcoded replacement keys are
-	// reserved, as these ones are done on the fly after all other replacements
-	// have been done.
+	// Check for reserved keys. A substitution is reserved if it is populated by Player::AddPlayerSubstitutions.
 	const set<string> reserved = {
 		"<first>", "<last>", "<original first>", "<original last>",
-		"<ship>", "<model>",
-		"<flagship>", "<flagship model>",
+		"<day>", "<date>", "<current day>", "<current date>",
+		"<ship>", "<model>", "<flagship>", "<flagship model>",
 		"<previous system>", "<previous planet>", "<current system>", "<current planet>",
 		"<start planet>", "<start system>",
 		"<start date>", "<start long date>",

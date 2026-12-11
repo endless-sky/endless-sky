@@ -40,7 +40,7 @@ HiringPanel::HiringPanel(PlayerInfo &player)
 
 void HiringPanel::Step()
 {
-	DoHelp("hiring");
+	DoHelp("hiring", player);
 }
 
 
@@ -113,7 +113,7 @@ bool HiringPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, b
 {
 	if(command.Has(Command::HELP))
 	{
-		DoHelp("hiring", true);
+		DoHelp("hiring", player, true);
 		return true;
 	}
 

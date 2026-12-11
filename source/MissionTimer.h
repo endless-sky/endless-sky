@@ -30,6 +30,7 @@ class MissionAction;
 class Planet;
 class PlayerInfo;
 class Ship;
+class Substitutor;
 class System;
 class UI;
 
@@ -58,8 +59,7 @@ public:
 	void Save(DataWriter &out) const;
 
 	// Calculate the total time to wait, including any random value.
-	MissionTimer Instantiate(std::map<std::string, std::string> &subs, const System *origin,
-		int jumps, int64_t payload) const;
+	MissionTimer Instantiate(Substitutor &substitutor, const System *origin, int jumps, int64_t payload) const;
 
 	// Get whether the timer is optional to complete.
 	bool IsOptional() const;

@@ -494,6 +494,8 @@ target_sources(EndlessSkyLib PRIVATE
 	text/Format.cpp
 	text/Format.h
 	text/Layout.h
+	text/Substitutor.cpp
+	text/Substitutor.h
 	text/Table.cpp
 	text/Table.h
 	text/Truncate.h

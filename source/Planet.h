@@ -169,6 +169,7 @@ public:
 	void DeployDefense(std::list<std::shared_ptr<Ship>> &ships) const;
 	void ResetDefense() const;
 	bool IsDefending() const;
+	int TributePayment() const;
 	// The amount of reputation with this planet's government that is lost
 	// daily if the player has dominated this planet.
 	double DailyTributePenalty() const;

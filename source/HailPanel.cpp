@@ -32,6 +32,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Preferences.h"
 #include "Ship.h"
 #include "StellarObject.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "TextArea.h"
 #include "UI.h"
@@ -139,7 +140,7 @@ HailPanel::HailPanel(PlayerInfo &player, const shared_ptr<Ship> &ship, function<
 	}
 
 	if(!message)
-		SetMessage(ship->GetHail(player.GetSubstitutions()));
+		SetMessage(ship->GetHail());
 }
 
 
@@ -433,8 +434,25 @@ void HailPanel::SetMessage(const string &text)
 		message->SetRect(GameData::Interfaces().Get("hail panel")->GetBox("message"));
 		AddChild(message);
 	}
-	message->SetText(text);
-	if(!text.empty())
-		Messages::Add({"(Response to your hail) " + header + " " + text,
+	Substitutor substitutor(&player);
+	if(planet)
+	{
+		substitutor.Add("<planet>", planet->DisplayName());
+		if(planet->GetGovernment())
+			substitutor.Add("<government>", planet->GetGovernment()->DisplayName());
+		if(planet->TributePayment())
+			substitutor.Add("<credits>", Format::CreditString(planet->TributePayment()));
+	}
+	else if(ship)
+	{
+		substitutor.Add("<npc>", ship->GivenName());
+		substitutor.Add("<npc model>", ship->DisplayModelName());
+		if(ship->GetGovernment())
+			substitutor.Add("<government>", ship->GetGovernment()->DisplayName());
+	}
+	string display = substitutor.Expand(text);
+	message->SetText(display);
+	if(!display.empty())
+		Messages::Add({"(Response to your hail) " + header + " " + display,
 			GameData::MessageCategories().Get("log only")});
 }

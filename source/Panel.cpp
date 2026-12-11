@@ -26,6 +26,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Screen.h"
 #include "image/Sprite.h"
 #include "shader/SpriteShader.h"
+#include "text/Substitutor.h"
 #include "UI.h"
 
 #include <cassert>
@@ -412,7 +413,7 @@ bool Panel::DoKey(SDL_Keycode key, Uint16 mod)
 
 
 
-bool Panel::DoHelp(const string &name, bool force) const
+bool Panel::DoHelp(const string &name, const PlayerInfo &player, bool force) const
 {
 	string help = "help: " + name;
 	if(!force && Preferences::HelpShown(help))
@@ -423,7 +424,7 @@ bool Panel::DoHelp(const string &name, bool force) const
 		return false;
 
 	Preferences::SetHelp(help);
-	ui->Push(DialogPanel::Info(Format::Capitalize(name) + ":\n\n" + message));
+	ui->Push(DialogPanel::Info(Format::Capitalize(name) + ":\n\n" + Substitutor(&player).Expand(message)));
 
 	return true;
 }
