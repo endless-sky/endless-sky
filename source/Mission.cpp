@@ -1229,8 +1229,7 @@ string Mission::BlockedMessage(const PlayerInfo &player)
 		out << "no additional space";
 	subs["<capacity>"] = out.str();
 
-	Substitutor substitutor(subs, &player);
-	string message = substitutor.Expand(blocked);
+	string message = Substitutor(subs, &player).Expand(blocked);
 	// This function will only be called on an instantiated mission. By clearing the blocked message, we prevent
 	// it from being repeatedly displayed. If the player doesn't accept this mission, then the mission instance is
 	// destroyed, and future instances will be instantiated with a fresh blocked message.

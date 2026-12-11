@@ -424,8 +424,7 @@ bool Panel::DoHelp(const string &name, const PlayerInfo &player, bool force) con
 		return false;
 
 	Preferences::SetHelp(help);
-	Substitutor substitutor(&player);
-	ui->Push(DialogPanel::Info(Format::Capitalize(name) + ":\n\n" + substitutor.Expand(message)));
+	ui->Push(DialogPanel::Info(Format::Capitalize(name) + ":\n\n" + Substitutor(&player).Expand(message)));
 
 	return true;
 }

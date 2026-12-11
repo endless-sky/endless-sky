@@ -715,8 +715,7 @@ void MainPanel::StepEvents()
 				string message = actor->Fine(player, event.Type(), &*event.Target()).second;
 				if(!message.empty())
 				{
-					Substitutor substitutor(&player);
-					GetUI().Push(DialogPanel::Info(substitutor.Expand(message)));
+					GetUI().Push(DialogPanel::Info(Substitutor(&player).Expand(message)));
 					isActive = false;
 				}
 			}

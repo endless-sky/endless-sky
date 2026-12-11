@@ -437,8 +437,7 @@ void HailPanel::SetMessage(const string &text)
 		message->SetRect(GameData::Interfaces().Get("hail panel")->GetBox("message"));
 		AddChild(message);
 	}
-	Substitutor substitutor = CreateSubstitutor(player);
-	string display = substitutor.Expand(text);
+	string display = CreateSubstitutor(player).Expand(text);
 	message->SetText(display);
 	if(!display.empty())
 		Messages::Add({"(Response to your hail) " + header + " " + display,

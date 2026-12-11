@@ -5027,8 +5027,7 @@ void PlayerInfo::StepMissions(UI &ui)
 		if(missionVisits > 1)
 			visitText += "\n\t(You have " + Format::Number(missionVisits - 1) + " other unfinished "
 				+ ((missionVisits > 2) ? "missions" : "mission") + " at this location.)";
-		Substitutor substitutor(this);
-		ui.Push(DialogPanel::Info(substitutor.Expand(visitText)));
+		ui.Push(DialogPanel::Info(Substitutor(this).Expand(visitText)));
 	}
 	// One mission's actions may influence another mission, so loop through one
 	// more time to see if any mission is now completed or failed due to a change

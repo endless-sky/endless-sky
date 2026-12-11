@@ -99,6 +99,9 @@ void SpaceportPanel::Draw()
 	// The description text needs to be updated, because player conditions can be changed
 	// in the meantime, for example if the player accepts a mission on the Job Board.
 	Substitutor substitutor(&player);
+	substitutor.Add("<planet>", planet.DisplayName());
+	if(planet.GetGovernment())
+		substitutor.Add("<government>", planet.GetGovernment()->DisplayName());
 	description->SetText(substitutor.Expand(port.Description().ToString()));
 
 	if(port.Landscape())
