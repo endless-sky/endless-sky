@@ -22,7 +22,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Logger.h"
 #include "PlayerInfo.h"
 #include "image/SpriteSet.h"
-#include "text/Substitutor.h"
 #include "TaskQueue.h"
 
 #include <algorithm>
@@ -916,7 +915,7 @@ const Set<Hazard> &UniverseObjects::Hazards() const
 string UniverseObjects::HelpMessage(const string &name) const
 {
 	auto it = helpMessages.find(name);
-	return Substitutor().Expand(it == helpMessages.end() ? "" : it->second.ToString());
+	return it == helpMessages.end() ? "" : it->second.ToString();
 }
 
 

@@ -84,7 +84,7 @@ TradingPanel::~TradingPanel()
 
 void TradingPanel::Step()
 {
-	DoHelp("trading");
+	DoHelp("trading", player);
 }
 
 
@@ -222,7 +222,7 @@ bool TradingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, 
 {
 	bool shift = mod & KMOD_SHIFT;
 	if(command.Has(Command::HELP))
-		DoHelp("trading", true);
+		DoHelp("trading", player, true);
 	else if(key == SDLK_UP)
 		player.SetMapColoring(max(0, player.MapColoring() - 1));
 	else if(key == SDLK_DOWN)

@@ -203,8 +203,8 @@ void MissionPanel::Step()
 		GetUI().Pop(this);
 
 	if(GetUI().IsTop(this) && player.GetPlanet() && player.GetDate() >= player.StartData().GetDate() + 12)
-		DoHelp("map advanced");
-	DoHelp("jobs");
+		DoHelp("map advanced", player);
+	DoHelp("jobs", player);
 
 	if(GetUI().IsTop(this) && !fromMission)
 	{
@@ -323,8 +323,8 @@ bool MissionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, 
 	if(command.Has(Command::HELP))
 	{
 		sound = UI::UISound::NONE;
-		DoHelp("jobs", true);
-		DoHelp("map advanced", true);
+		DoHelp("jobs", player, true);
+		DoHelp("map advanced", player, true);
 	}
 	else if(key == 'a' && CanAccept())
 	{

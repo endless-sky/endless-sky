@@ -96,7 +96,7 @@ ShipInfoPanel::~ShipInfoPanel()
 
 void ShipInfoPanel::Step()
 {
-	DoHelp("ship info");
+	DoHelp("ship info", player);
 }
 
 
@@ -158,7 +158,7 @@ bool ShipInfoPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 	if(key == 'd' || key == SDLK_ESCAPE || (key == 'w' && control))
 		GetUI().Pop(this);
 	else if(command.Has(Command::HELP))
-		DoHelp("ship info", true);
+		DoHelp("ship info", player, true);
 	else if(!player.Ships().empty() && ((key == 'p' && !shift) || key == SDLK_LEFT || key == SDLK_UP))
 	{
 		if(shipIt == panelState.Ships().begin())
