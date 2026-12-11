@@ -132,44 +132,44 @@ tip "ship: drone bays:"
 
 
 ## Ship heat and energy summary fields:
-tip "ship: idle:"
+tip "ship: table: idle:"
 	`Energy and heat generated per second when this ship is idle, i.e. not firing weapons, moving, or using any other systems.`
 
-tip "ship: moving:"
+tip "ship: table: moving:"
 	`Energy consumed and heat generated per second when this ship is turning and thrusting. Includes the cost of using an afterburner if one is installed, or uses the cost of using reverse thrust if that is greater than the cost of forward thrust. This is in addition to the "idle" amount.`
 
-tip "ship: thrusting:"
+tip "ship: table: thrusting:"
 	`Energy consumed and heat generated per second when this ship is thrusting. This is in addition to the "idle" amount.`
 
-tip "ship: reversing:"
+tip "ship: table: reversing:"
 	`Energy consumed and heat generated per second when this ship is using reverse thrusters. This is in addition to the "idle" amount.`
 
-tip "ship: afterburner:"
+tip "ship: table: afterburner:"
 	`Energy consumed and heat generated per second when this ship is using its afterburner. This is in addition to the "idle" amount.`
 
-tip "ship: turning:"
+tip "ship: table: turning:"
 	`Energy consumed and heat generated per second when this ship is turning. This is in addition to the "idle" amount.`
 
-tip "ship: firing:"
+tip "ship: table: firing:"
 	`Energy consumed and heat generated per second when this ship is firing all its weapons. This is in addition to the "idle" amount. Note that weapons may consume or generate more energy or heat than this at the moment they fire, and this is the average value over time.`
 
-tip "ship: shields / hull:"
+tip "ship: table: shields / hull:"
 	`Energy consumed and heat generated per second when this ship is recharging shields and repairing its hull at the same time. This is in addition to the "idle" amount.`
 
-tip "ship: repairing hull:"
+tip "ship: table: repairing hull:"
 	`Energy consumed and heat generated per second when this ship is repairing its hull. This is in addition to the "idle" amount.`
 
-tip "ship: charging shields:"
+tip "ship: table: charging shields:"
 	`Energy consumed and heat generated per second when this ship is recharging its shields. This is in addition to the "idle" amount.`
 
-tip "ship: net change:"
+tip "ship: table: net change:"
 	`The sum of the energy consumed and heat generated per second from the above energy and heat values. Represents the worst case scenario when all possible systems are active at once.`
 
-tip "ship: capacity:"
+tip "ship: table: capacity:"
 	`Energy capacity allows a ship to temporarily draw more energy than it produces, and can be increased by installing batteries.`
 	`Heat capacity is the highest your heat generation can be without eventually causing your ship to overheat, and is influenced by the mass of the ship. If the "net change" value for heat is greater than this value, then the ship can overheat itself. Weapons with high firing heat per shot can cause you to become overheated even if "net change" is below heat capacity.`
 
-tip "ship: surge:"
+tip "ship: table: surge:"
 	`This ship lacks energy storage. Therefore, this is the greatest amount of energy that can be drawn by any of this ship's systems in a single instant, such as the energy required for a single shot of a weapon. Systems that require more than this amount of energy to activate will be unusable.`
 
 
