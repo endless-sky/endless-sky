@@ -2095,18 +2095,9 @@ void Ship::SetHailPhrase(const Phrase &phrase)
 
 
 
-string Ship::GetHail(Substitutor &substitutor) const
+string Ship::GetHail() const
 {
-	string hailStr = hail ? hail->Get() : government ? government->GetHail(isDisabled) : "";
-
-	if(hailStr.empty())
-		return hailStr;
-
-	substitutor.Add("<npc>", GivenName());
-	substitutor.Add("<npc model>", DisplayModelName());
-	if(government)
-		substitutor.Add("<government>", government->DisplayName());
-	return substitutor.Expand(hailStr);
+	return hail ? hail->Get() : government ? government->GetHail(isDisabled) : "";
 }
 
 

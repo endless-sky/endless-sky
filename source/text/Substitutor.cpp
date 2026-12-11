@@ -169,7 +169,7 @@ string Substitutor::Replace(const string &text, const map<string, string> &subst
 
 
 
-void Substitutor::Expand(map<string, string> &keys)
+void Substitutor::ExpandSubs(map<string, string> &keys)
 {
 	map<string, string> newKeys;
 	unordered_set<string> keysBeingExpanded;
@@ -434,7 +434,7 @@ string Substitutor::Expand(const string &text) const
 	for(const auto &[from, to] : subs)
 		subs[from] = Substitutor::ExpandPhrases(to);
 	// Expand nested substitutions.
-	Substitutor::Expand(subs);
+	Substitutor::ExpandSubs(subs);
 
 	// Expand all phrases, substitutions, and conditions within the given message.
 	// Phrases are done first since they could contain nested substitutions.

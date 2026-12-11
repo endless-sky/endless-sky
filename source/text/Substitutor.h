@@ -39,7 +39,7 @@ public:
 	static std::string Replace(const std::string &text, const std::map<std::string, std::string> &substitutions);
 	// Recursively expand substitutions in all key/value pairs. Will detect
 	// infinite recursion; offending substitutions will not be expanded.
-	static void Expand(std::map<std::string, std::string> &keys);
+	static void ExpandSubs(std::map<std::string, std::string> &keys);
 	// Replace all occurrences ${phrase name} with the expanded phrase from GameData::Phrases().
 	static std::string ExpandPhrases(const std::string &source);
 	// Finds &[condition] and &[format@condition] in strings and expands them.

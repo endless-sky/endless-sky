@@ -140,10 +140,7 @@ HailPanel::HailPanel(PlayerInfo &player, const shared_ptr<Ship> &ship, function<
 	}
 
 	if(!message)
-	{
-		Substitutor substitutor = CreateSubstitutor(player);
-		SetMessage(ship->GetHail(substitutor));
-	}
+		SetMessage(ship->GetHail());
 }
 
 

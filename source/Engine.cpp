@@ -2254,7 +2254,11 @@ void Engine::SendHails() const
 
 	// Generate a random hail message.
 	Substitutor substitutor(&player);
-	SendMessage(source, source->GetHail(substitutor));
+	substitutor.Add("<npc>", source->GivenName());
+	substitutor.Add("<npc model>", source->DisplayModelName());
+	if(source->GetGovernment())
+		substitutor.Add("<government>", source->GetGovernment()->DisplayName());
+	SendMessage(source, source->GetHail());
 }
 
 
