@@ -27,6 +27,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/Format.h"
 #include "GameData.h"
 #include "Gamerules.h"
+#include "Government.h"
 #include "HiringPanel.h"
 #include "Interface.h"
 #include "MapDetailPanel.h"
@@ -241,6 +242,9 @@ void PlanetPanel::Draw()
 	if(!selectedPanel)
 	{
 		Substitutor substitutor(&player);
+		substitutor.Add("<planet>", planet.DisplayName());
+		if(planet.GetGovernment())
+			substitutor.Add("<government>", planet.GetGovernment()->DisplayName());
 		description->SetText(substitutor.Expand(planet.Description().ToString()));
 	}
 }

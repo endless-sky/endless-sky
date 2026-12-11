@@ -2980,6 +2980,7 @@ const map<string, EsUuid> &PlayerInfo::GiftedShips() const
 
 void PlayerInfo::AddPlayerSubstitutions(map<string, string> &subs) const
 {
+	// Note that all substitutions added here must be marked as reserved by TextReplacements::Load.
 	subs["<first>"] = firstName;
 	subs["<last>"] = lastName;
 	subs["<original first>"] = originalFirstName;
@@ -3005,8 +3006,16 @@ void PlayerInfo::AddPlayerSubstitutions(map<string, string> &subs) const
 		subs["<previous system>"] = previousSystem->DisplayName();
 	if(previousPlanet)
 		subs["<previous planet>"] = previousPlanet->DisplayName();
-	subs["<date>"] = GetDate().ToString();
-	subs["<day>"] = GetDate().LongString();
+
+	subs["<current date>"] = GetDate().ToString();
+	subs["<current day>"] = GetDate().LongString();
+	// The date and day substitutions only use the current date
+	// if they haven't already been populated by another source,
+	// such as a mission's deadline.
+	if(!subs.contains("<date>"))
+		subs["<date>"] = subs["<current date>"];
+	if(!subs.contains("<day>"))
+		subs["<day>"] = subs["<current day>"];
 
 	// Information about how the player started the game.
 	subs["<start planet>"] = startData.GetPlanet().DisplayName();
