@@ -29,9 +29,7 @@ class PlayerInfo;
 // replacements/substitutions can be populated within a given text.
 class Substitutor {
 public:
-	// Function to retrieve a condition's value. Receives a string that contains
-	// the condition name, and the start & size of the substring with the condition
-	// name.
+	// Function to retrieve a condition's value.
 	using ConditionGetter = std::function<int64_t(const std::string &name)>;
 
 
@@ -42,9 +40,9 @@ public:
 	// Recursively expand substitutions in all key/value pairs. Will detect
 	// infinite recursion; offending substitutions will not be expanded.
 	static void Expand(std::map<std::string, std::string> &keys);
-	// Replace all occurrences ${phrase name} with the expanded phrase from GameData::Phrases()
+	// Replace all occurrences ${phrase name} with the expanded phrase from GameData::Phrases().
 	static std::string ExpandPhrases(const std::string &source);
-	// Finds &[condition] and &[format@condition] in strings and expands them
+	// Finds &[condition] and &[format@condition] in strings and expands them.
 	static std::string ExpandConditions(const std::string &source, const ConditionGetter &getter);
 	// Replace all occurrences of "target" with "replacement" in-place.
 	static void ReplaceAll(std::string &text, const std::string &target, const std::string &replacement);
