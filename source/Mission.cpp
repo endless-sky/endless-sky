@@ -1741,8 +1741,13 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 	for(const MissionAction &action : genericOnLand)
 		result.genericOnLand.emplace_back(action.Instantiate(substitutor, sourceSystem, jumps, payload));
 
-	// Perform substitution in the name and description.
+	// The name of a mission shouldn't change while it's active, so update
+	// any references to player substitutions now.
+	substitutor.AddPlayer(&player);
 	result.displayName = substitutor.Expand(displayName);
+	substitutor.AddPlayer(nullptr);
+	// Description, clearance, blocked, and fine messages will have the
+	// player's substitutions applied when they are displayed.
 	result.description = substitutor.Expand(description);
 	result.clearance = substitutor.Expand(clearance);
 	result.blocked = substitutor.Expand(blocked);

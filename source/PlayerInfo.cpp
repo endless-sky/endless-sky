@@ -4982,7 +4982,6 @@ void PlayerInfo::StepMissions(UI &ui)
 	string visitText;
 	int missionVisits = 0;
 
-	Substitutor substitutor(this);
 	auto mit = missions.begin();
 	while(mit != missions.end())
 	{
@@ -5009,7 +5008,7 @@ void PlayerInfo::StepMissions(UI &ui)
 			{
 				string text = mission.GetAction(Mission::VISIT).DialogText();
 				if(!text.empty())
-					visitText = substitutor.Expand(text);
+					visitText = text;
 			}
 			++missionVisits;
 		}
@@ -5019,7 +5018,8 @@ void PlayerInfo::StepMissions(UI &ui)
 		if(missionVisits > 1)
 			visitText += "\n\t(You have " + Format::Number(missionVisits - 1) + " other unfinished "
 				+ ((missionVisits > 2) ? "missions" : "mission") + " at this location.)";
-		ui.Push(DialogPanel::Info(visitText));
+		Substitutor substitutor(this);
+		ui.Push(DialogPanel::Info(substitutor.Expand(visitText)));
 	}
 	// One mission's actions may influence another mission, so loop through one
 	// more time to see if any mission is now completed or failed due to a change

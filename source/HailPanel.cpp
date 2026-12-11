@@ -163,7 +163,6 @@ HailPanel::HailPanel(PlayerInfo &player, const StellarObject *object)
 	// If the player is hailing a planet, determine if they have clearance to land before checking
 	// if they have a language that matches the planet's government. This allows mission clearance
 	// to bypass language barriers.
-	Substitutor substitutor = CreateSubstitutor(player);
 	if(planet && player.Flagship())
 	{
 		optional<pair<bool, string>> clearance = player.HasClearance(planet);
@@ -459,8 +458,8 @@ Substitutor HailPanel::CreateSubstitutor(const PlayerInfo &player) const
 	}
 	else if(ship)
 	{
-		substitutor.Add("<ship>", ship->GivenName());
-		substitutor.Add("<model>", ship->DisplayModelName());
+		substitutor.Add("<npc>", ship->GivenName());
+		substitutor.Add("<npc model>", ship->DisplayModelName());
 		if(ship->GetGovernment())
 			substitutor.Add("<government>", ship->GetGovernment()->DisplayName());
 	}

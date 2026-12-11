@@ -951,6 +951,7 @@ void MissionPanel::DrawMissionInfo()
 	missionInterface->Draw(info, this);
 
 	// If a mission is selected, draw its descriptive text.
+	Substitutor substitutor(&player);
 	if(availableIt != available.end())
 	{
 		if(!descriptionVisible)
@@ -958,7 +959,7 @@ void MissionPanel::DrawMissionInfo()
 			AddChild(description);
 			descriptionVisible = true;
 		}
-		description->SetText(availableIt->Description());
+		description->SetText(substitutor.Expand(availableIt->Description()));
 	}
 	else if(acceptedIt != accepted.end())
 	{
@@ -967,7 +968,7 @@ void MissionPanel::DrawMissionInfo()
 			AddChild(description);
 			descriptionVisible = true;
 		}
-		description->SetText(acceptedIt->Description());
+		description->SetText(substitutor.Expand(acceptedIt->Description()));
 	}
 	else if(descriptionVisible)
 	{

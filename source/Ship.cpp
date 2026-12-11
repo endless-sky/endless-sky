@@ -2103,6 +2103,7 @@ string Ship::GetHail(Substitutor &substitutor) const
 		return hailStr;
 
 	substitutor.Add("<npc>", GivenName());
+	substitutor.Add("<npc model>", DisplayModelName());
 	return substitutor.Expand(hailStr);
 }
 

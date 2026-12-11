@@ -335,6 +335,11 @@ void MissionAction::Do(PlayerInfo &player, UI *ui, const Mission *caller, const 
 		else if(!dialog.IsEmpty())
 		{
 			Substitutor substitutor(&player);
+			if(ship)
+			{
+				substitutor.Add("<ship>", ship->GivenName());
+				substitutor.Add("<model>", ship->DisplayModelName());
+			}
 			string text = substitutor.Expand(dialog.Text());
 
 			// Don't push the dialog text if this is a visit action on a nonunique

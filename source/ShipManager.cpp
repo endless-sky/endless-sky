@@ -114,8 +114,9 @@ void ShipManager::Do(PlayerInfo &player) const
 	string shipName;
 	if(Giving())
 	{
+		Substitutor substitutor(&player);
 		for(int i = 0; i < count; ++i)
-			shipName = player.GiftShip(model, name, id)->GivenName();
+			shipName = player.GiftShip(model, substitutor.Expand(name), id)->GivenName();
 	}
 	else
 	{
