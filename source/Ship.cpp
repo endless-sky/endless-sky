@@ -2104,6 +2104,8 @@ string Ship::GetHail(Substitutor &substitutor) const
 
 	substitutor.Add("<npc>", GivenName());
 	substitutor.Add("<npc model>", DisplayModelName());
+	if(government)
+		substitutor.Add("<government>", government->DisplayName());
 	return substitutor.Expand(hailStr);
 }
 
