@@ -117,6 +117,9 @@ NPCAction NPCAction::Instantiate(map<string, string> &subs, const System *origin
 {
 	NPCAction result;
 	result.trigger = trigger;
+	result.markForDespawn = markForDespawn;
+	result.unmarkForDespawn = markForDespawn;
+	result.personality = personality;
 	result.action = action.Instantiate(subs, origin, jumps, payload);
 	return result;
 }

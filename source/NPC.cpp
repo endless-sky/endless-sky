@@ -63,6 +63,8 @@ namespace {
 				return "on kill";
 			case NPC::Trigger::ENCOUNTER:
 				return "on encounter";
+			case NPC::Trigger::BRIBE:
+				return "on bribe";
 			default:
 				return "unknown trigger";
 		}
