@@ -464,10 +464,27 @@ void NPC::SetPersonality(const Personality &personality)
 
 
 
+void NPC::SetGovernment(const Government *government)
+{
+	this->government = government;
+	for(shared_ptr<Ship> &ship : ships)
+		ship->SetGovernment(government);
+}
+
+
+
 // Get the ships associated with this set of NPCs.
 const list<shared_ptr<Ship>> &NPC::Ships() const
 {
 	return ships;
+}
+
+
+
+void NPC::SelfDestruct()
+{
+	for(shared_ptr<Ship> &ship : ships)
+		ship->SelfDestruct();
 }
 
 

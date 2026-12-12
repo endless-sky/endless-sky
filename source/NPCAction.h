@@ -66,11 +66,14 @@ private:
 	std::string trigger;
 	bool triggered = false;
 
-	// Mark or unmark the NPC for despawning after this action is triggered.
+	// Mark or unmark the NPC for despawning.
 	bool markForDespawn = false;
 	bool unmarkForDespawn = false;
-	// Update the NPC's personality to this after the action has been triggered.
+	// Update the NPC's personality or government.
 	std::optional<Personality> personality;
+	const Government *government = nullptr;
+	// Cause the ships in this NPC to self destruct.
+	bool selfDestruct = false;
 
 	// Generic tasks this NPC action performs, such as modifying accounts, inventory, or conditions.
 	MissionAction action;
