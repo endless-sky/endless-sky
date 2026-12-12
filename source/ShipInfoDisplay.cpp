@@ -126,7 +126,7 @@ void ShipInfoDisplay::DrawAttributes(const Point &topLeft, bool sale) const
 
 	for(unsigned i = 0; i < tableLabels.size(); ++i)
 	{
-		CheckHover(table, tableLabels[i]);
+		CheckHover(table, "table: " + tableLabels[i]);
 		table.Draw(tableLabels[i], labelColor);
 		table.Draw(energyTable[i], valueColor);
 		table.Draw(heatTable[i], valueColor);
