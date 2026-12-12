@@ -98,9 +98,15 @@ public:
 	// Return true if this NPC should be spawned right now.
 	bool UpdateSpawning();
 	bool ShouldSpawn() const;
+	// Mark or unmark an NPC for despawning. When unmarking,
+	// does not override `to despawn` conditions that have been met.
+	void MarkForDespawn();
+	void UnmarkForDespawn();
 
 	// Get the personality that dictates the behavior of the ships associated with this set of NPCs.
 	const Personality &GetPersonality() const;
+	// Update the ships in this NPC to use the new given personality behavior.
+	void SetPersonality(const Personality &personality);
 	// Get the ships associated with this set of NPCs.
 	const std::list<std::shared_ptr<Ship>> &Ships() const;
 

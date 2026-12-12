@@ -432,9 +432,31 @@ bool NPC::ShouldSpawn() const
 
 
 
+void NPC::MarkForDespawn()
+{
+	passedDespawnConditions = true;
+}
+
+
+
+void NPC::UnmarkForDespawn()
+{
+	passedDespawnConditions = !toDespawn.IsEmpty() && toDespawn.Test();
+}
+
+
+
 const Personality &NPC::GetPersonality() const
 {
 	return personality;
+}
+
+
+
+void NPC::SetPersonality(const Personality &personality)
+{
+	for(shared_ptr<Ship> &ship : ships)
+		ship->SetPersonality(personality);
 }
 
 
@@ -800,7 +822,7 @@ void NPC::DoActions(const ShipEvent &event, bool newEvent, PlayerInfo &player, U
 					return sit != shipEvents.end() && (sit->second & requiredEvents) && !(sit->second & excludedEvents);
 				}))
 		{
-			it->second.Do(player, ui, caller, event.Target());
+			it->second.Do(player, *this, ui, caller, event.Target());
 		}
 	}
 }
