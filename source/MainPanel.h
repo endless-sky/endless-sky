@@ -43,7 +43,7 @@ public:
 	// The planet panel calls this when it closes.
 	void OnCallback();
 	// The hail panel calls this when it closes.
-	void OnBribeCallback(const Government *bribed);
+	void OnBribeCallback(const Government *bribed, std::shared_ptr<Ship> &ship);
 
 	// The main panel allows fast-forward.
 	bool AllowsFastForward() const noexcept final;
