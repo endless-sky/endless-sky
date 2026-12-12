@@ -44,7 +44,8 @@ using namespace std;
 
 
 
-HailPanel::HailPanel(PlayerInfo &player, const shared_ptr<Ship> &ship, function<void(const Government *)> bribeCallback)
+HailPanel::HailPanel(PlayerInfo &player, const shared_ptr<Ship> &ship,
+	function<void(const Government *, shared_ptr<Ship> &)> bribeCallback)
 	: player(player), ship(ship), bribeCallback(std::move(bribeCallback)), facing(ship->Facing())
 {
 	Audio::Pause();
@@ -277,7 +278,7 @@ bool HailPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 	if(key == 'd' || key == SDLK_ESCAPE || key == SDLK_RETURN || (key == 'w' && (mod & (KMOD_CTRL | KMOD_GUI))))
 	{
 		if(bribeCallback && bribed)
-			bribeCallback(bribed);
+			bribeCallback(bribed, ship);
 		GetUI().Pop(this);
 		sound = UI::UISound::SOFT;
 	}

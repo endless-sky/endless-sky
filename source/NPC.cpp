@@ -63,6 +63,8 @@ namespace {
 				return "on kill";
 			case NPC::Trigger::ENCOUNTER:
 				return "on encounter";
+			case NPC::Trigger::BRIBE:
+				return "on bribe";
 			default:
 				return "unknown trigger";
 		}
@@ -189,6 +191,7 @@ void NPC::Load(const DataNode &node, const ConditionsStore *playerConditions,
 				{"destroy", Trigger::DESTROY},
 				{"kill", Trigger::KILL},
 				{"encounter", Trigger::ENCOUNTER},
+				{"bribe", Trigger::BRIBE},
 			};
 			auto it = trigger.find(child.Token(1));
 			if(it != trigger.end())
@@ -431,9 +434,41 @@ bool NPC::ShouldSpawn() const
 
 
 
+void NPC::MarkForDespawn()
+{
+	passedDespawnConditions = true;
+}
+
+
+
+void NPC::UnmarkForDespawn()
+{
+	passedDespawnConditions = !toDespawn.IsEmpty() && toDespawn.Test();
+}
+
+
+
 const Personality &NPC::GetPersonality() const
 {
 	return personality;
+}
+
+
+
+void NPC::SetPersonality(const Personality &personality)
+{
+	this->personality = personality;
+	for(shared_ptr<Ship> &ship : ships)
+		ship->SetPersonality(personality);
+}
+
+
+
+void NPC::SetGovernment(const Government *government)
+{
+	this->government = government;
+	for(shared_ptr<Ship> &ship : ships)
+		ship->SetGovernment(government);
 }
 
 
@@ -442,6 +477,14 @@ const Personality &NPC::GetPersonality() const
 const list<shared_ptr<Ship>> &NPC::Ships() const
 {
 	return ships;
+}
+
+
+
+void NPC::SelfDestruct()
+{
+	for(shared_ptr<Ship> &ship : ships)
+		ship->SelfDestruct();
 }
 
 
@@ -731,7 +774,7 @@ NPC NPC::Instantiate(const PlayerInfo &player, map<string, string> &subs, const 
 void NPC::DoActions(const ShipEvent &event, bool newEvent, PlayerInfo &player, UI &ui, const Mission *caller)
 {
 	// Map the ShipEvent that was received to the Triggers it could flip.
-	static const map<int, vector<Trigger>> eventTriggers = {
+	static const map<int, vector<Trigger>> EVENT_TO_TRIGGERS = {
 		{ShipEvent::ASSIST, {Trigger::ASSIST}},
 		{ShipEvent::SCAN_CARGO, {Trigger::SCAN_CARGO}},
 		{ShipEvent::SCAN_OUTFITS, {Trigger::SCAN_OUTFITS}},
@@ -741,6 +784,7 @@ void NPC::DoActions(const ShipEvent &event, bool newEvent, PlayerInfo &player, U
 		{ShipEvent::CAPTURE, {Trigger::CAPTURE, Trigger::KILL}},
 		{ShipEvent::DESTROY, {Trigger::DESTROY, Trigger::KILL}},
 		{ShipEvent::ENCOUNTER, {Trigger::ENCOUNTER}},
+		{ShipEvent::BRIBE, {Trigger::BRIBE}},
 	};
 
 	int type = event.Type();
@@ -753,7 +797,7 @@ void NPC::DoActions(const ShipEvent &event, bool newEvent, PlayerInfo &player, U
 
 	// Get the actions for the Triggers that could potentially run.
 	set<Trigger> triggers;
-	for(const auto &[eventType, triggerActions] : eventTriggers)
+	for(const auto &[eventType, triggerActions] : EVENT_TO_TRIGGERS)
 		if(type & eventType)
 			triggers.insert(triggerActions.begin(), triggerActions.end());
 
@@ -763,7 +807,7 @@ void NPC::DoActions(const ShipEvent &event, bool newEvent, PlayerInfo &player, U
 		if(it == npcActions.end())
 			continue;
 
-		static const map<Trigger, int> triggerRequirements = {
+		static const map<Trigger, int> TRIGGER_REQUIREMENTS = {
 			{Trigger::ASSIST, ShipEvent::ASSIST},
 			{Trigger::SCAN_CARGO, ShipEvent::SCAN_CARGO},
 			{Trigger::SCAN_OUTFITS, ShipEvent::SCAN_OUTFITS},
@@ -774,30 +818,31 @@ void NPC::DoActions(const ShipEvent &event, bool newEvent, PlayerInfo &player, U
 			{Trigger::DESTROY, ShipEvent::DESTROY},
 			{Trigger::KILL, ShipEvent::CAPTURE | ShipEvent::DESTROY},
 			{Trigger::ENCOUNTER, ShipEvent::ENCOUNTER},
+			{Trigger::BRIBE, ShipEvent::BRIBE},
 		};
 
 		// Some Triggers cannot be met if any of the ships in this NPC have certain events.
 		// If any of the ships were captured, the DESTROY trigger will not run.
-		static const map<Trigger, int> triggerExclusions = {
+		static const map<Trigger, int> TRIGGER_EXCLUSIONS = {
 			{Trigger::DESTROY, ShipEvent::CAPTURE}
 		};
 
-		const auto requiredIt = triggerRequirements.find(trigger);
-		const int requiredEvents = requiredIt == triggerRequirements.end() ? 0 : requiredIt->second;
-		const auto excludedIt = triggerExclusions.find(trigger);
-		const int excludedEvents = excludedIt == triggerExclusions.end() ? 0 : excludedIt->second;
+		const auto requiredIt = TRIGGER_REQUIREMENTS.find(trigger);
+		const int requiredEvents = requiredIt == TRIGGER_REQUIREMENTS.end() ? 0 : requiredIt->second;
+		const auto excludedIt = TRIGGER_EXCLUSIONS.find(trigger);
+		const int excludedEvents = excludedIt == TRIGGER_EXCLUSIONS.end() ? 0 : excludedIt->second;
 
-		// The PROVOKE and ENCOUNTER Triggers only requires a single ship to receive the
-		// event in order to run. All other Triggers require that all ships
-		// be affected.
-		if(trigger == Trigger::ENCOUNTER || trigger == Trigger::PROVOKE || ranges::all_of(ships,
+		// Trigger can run if either a single ship in the NPC has received an event,
+		// or every ship has received the event.
+		static const set<Trigger> SINGLE_SHIP = {Trigger::ENCOUNTER, Trigger::PROVOKE, Trigger::BRIBE};
+		if(SINGLE_SHIP.contains(trigger) || ranges::all_of(ships,
 				[&](const shared_ptr<Ship> &ship) -> bool
 				{
 					auto sit = shipEvents.find(ship.get());
 					return sit != shipEvents.end() && (sit->second & requiredEvents) && !(sit->second & excludedEvents);
 				}))
 		{
-			it->second.Do(player, ui, caller, event.Target());
+			it->second.Do(player, *this, ui, caller, event.Target());
 		}
 	}
 }

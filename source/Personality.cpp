@@ -134,6 +134,13 @@ Personality::Personality() noexcept
 
 
 
+Personality::Personality(const DataNode &node)
+{
+	Load(node);
+}
+
+
+
 void Personality::Load(const DataNode &node)
 {
 	bool add = (node.Token(0) == "add");
