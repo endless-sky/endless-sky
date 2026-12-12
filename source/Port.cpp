@@ -177,6 +177,16 @@ void Port::Load(const DataNode &node, const ConditionsStore *playerConditions)
 			else
 				child.PrintTrace("Skipping unrecognized attribute:");
 		}
+		else if(key == "landing payment" && hasValue)
+		{
+			const string &value = child.Token(1);
+			if(value == "bribe")
+				landingPaymentIsBribe = true;
+			else if(value == "fee")
+				landingPaymentIsBribe = false;
+			else
+				child.PrintTrace("Skipping unrecognized landing payment type:");
+		}
 		else
 			child.PrintTrace("Skipping unrecognized attribute:");
 	}
@@ -249,6 +259,13 @@ bool Port::RequiresBribe() const
 bool Port::CanAccess() const
 {
 	return toAccess.Test();
+}
+
+
+
+bool Port::LandingPaymentIsBribe() const
+{
+	return landingPaymentIsBribe;
 }
 
 
