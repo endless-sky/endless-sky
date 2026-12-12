@@ -65,6 +65,7 @@ public:
 		ENCOUNTER,
 		// Can be triggered by either the CAPTURE or DESTROY events.
 		KILL,
+		BRIBE,
 	};
 
 
