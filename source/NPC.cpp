@@ -457,6 +457,7 @@ const Personality &NPC::GetPersonality() const
 
 void NPC::SetPersonality(const Personality &personality)
 {
+	this->personality = personality;
 	for(shared_ptr<Ship> &ship : ships)
 		ship->SetPersonality(personality);
 }
