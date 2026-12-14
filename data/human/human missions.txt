@@ -651,29 +651,16 @@ mission "Smuggler's Den, Part 1"
 
 
 
-mission "Smuggler's Den, Part 1 alt"
-	transition
-	name "Refugees to <planet>"
-	description "Although Joe and Maria have asked for transportation to Arabia, reaching that planet would be difficult due to the Navy patrols in the Dirt Belt. You've suggested bringing them to <destination> instead."
-	destination "Zug"
-	to offer
-		has "smuggler's den: suggested alternative"
-	to fail
-		not "Smuggler's Den, Part 1: active"
-	on complete
-		fail "Smuggler's Den, Part 1"
-		event "smuggler's den: payment" 365
-		log `Helped two teens named Joe and Maria and their daughter Jesse to escape their pirate captain. Dropped them off on Zug where they'll start a new life.`
-		conversation
-			`As soon as you have landed, you accompany Joe to the Southbound Shipyards office in the spaceport. "Captain <last>," one of the workers there greets you with a salute. "How can I help you?" You explain to him how you helped Joe, Maria, and their daughter Jesse escape from Smuggler's Den, and how Joe is now looking for work to support his family.`
-			`	"I'm sure I can find you something," the worker says. He takes a brief moment to look through job openings on the computer. "You know how to weld?"`
-			`	"No," Joe responds.`
-			`	"Are you willing to learn?"`
-			`	"Of course!"`
-			`	You help Joe finalize some of the details of his paperwork, then return to the ship to give Maria the good news. "Captain <last>, I don't know how to thank you," she says, "but I promise you that once we've got steady jobs, we'll save up and pay you our fare for transporting us here."`
-			`	You wish them the best of luck, and return to your ship.`
-
-
+condition "millrace is friendly"
+	or
+		not "event: joined the free worlds"
+		has "event: fwc peace with the navy"
+		and
+			has "event: fw at war with Syndicate"
+			not "event: fw syndicate welcoming"
+		and
+			has "event: pug invasion 2"
+			not "event: pug territory liberated"
 
 mission "Smuggler's Den, Part 2"
 	landing
@@ -683,6 +670,21 @@ mission "Smuggler's Den, Part 2"
 	passengers 2
 	to offer
 		has "Smuggler's Den, Part 1: done"
+	substitutions
+		# Why would Millrace be a bad idea to visit?
+		`<territory>` `<planet> is even deeper into hostile territory for me than here. We'd have a high chance of being blasted out of the sky by the Navy.`
+		`<territory>` `<planet> would take us right past Sol. We'd have a high chance of being blasted out of the sky by the Navy.`
+			has "event: fw expanded and cut"
+		`<territory>` `<planet> probably isn't a good place to visit right now.`
+			or
+				has "event: fw at war with Syndicate"
+				and
+					has "event: pug invasion 2"
+					not "event: pug territory liberated"
+		# Have you suggested going to Zug before?
+		`<suggestion>` `How about I take you to Zug instead? The shipyards there have been hiring non-stop since the war started. There should be plenty of work for you there.`
+		`<suggestion>` `We really should go to Zug.`
+			has "smuggler's den: suggested alternative"
 	on offer
 		conversation
 			`As soon as you have landed, Joe finds a computer terminal and tries to look up his cousin who works here, but with no success. You go with him to the company office, where after a short wait you are ushered in to meet with a foreman. After Joe introduces himself, the man says, "I'm really sorry to tell you this, but Leroy died in a refinery fire several months ago."`
@@ -690,19 +692,58 @@ mission "Smuggler's Den, Part 2"
 			`	"I'm sorry," says the foreman, "but we've had a ton of immigrants recently. The waiting list for new jobs is about five months long. They could stay here and hope for the best, but if they need work right away, they would be better off going to one of the Syndicate worlds, like <planet>."`
 			choice
 				`	(Volunteer to take them to <planet>.)`
+					goto end
+					to display
+						has "millrace is friendly"
+				`	(Volunteer to take them to somewhere else.)`
+					to display
+						not "millrace is friendly"
 				`	(Leave them here and hope for the best.)`
 					decline
 			
+			action
+				set "smuggler's den: suggested alternative"
+			`	"<territory> <suggestion>"`
+			
+			label end
 			`	Despite his shock and grief, Joe is quite grateful. "You know we can't pay you, right?"`
 			`	"Don't worry about it," you say. You return to your ship and tell the bad news to Maria.`
 				accept
+	on decline
+		fail "Smuggler's Den alt"
+	on fail
+		fail "Smuggler's Den alt"
 	on visit
 		dialog `You land on <planet> and look for Joe and Maria, but you realize that they were in one of your escorts that has not yet entered the system. Better depart and wait for them.`
 	on complete
+		fail "Smuggler's Den alt"
 		event "smuggler's den: payment" 365
 		log `Helped two teens named Joe and Maria and their daughter Jesse to escape their pirate captain. Dropped them off on Millrace where they'll start a new life.`
 		conversation
 			`You help Joe and Maria, and their daughter Jesse, to carry their few belongings down to the immigration desk, where a clerk lists the job openings available and asks them each to fill out a skill survey. Maria says, "Captain <last>, I don't know how to thank you, but I promise you that once we've got steady jobs, we'll save up and pay you our fare for transporting us here."`
+			`	You wish them the best of luck, and return to your ship.`
+
+
+
+mission "Smuggler's Den alt"
+	transition
+	name "Refugees to <planet>"
+	description "Reaching the planet that Joe and Maria want to go to would be difficult due to the Navy patrols. You've suggested bringing them to <destination> instead."
+	destination "Zug"
+	to offer
+		has "smuggler's den: suggested alternative"
+	on complete
+		fail "Smuggler's Den, Part 1"
+		fail "Smuggler's Den, part 2"
+		event "smuggler's den: payment" 365
+		log `Helped two teens named Joe and Maria and their daughter Jesse to escape their pirate captain. Dropped them off on Zug where they'll start a new life.`
+		conversation
+			`As soon as you have landed, you accompany Joe to the Southbound Shipyards office in the spaceport. "Captain <last>," one of the workers there greets you with a salute. "How can I help you?" You explain to him how you helped Joe, Maria, and their daughter Jesse escape from Smuggler's Den, and how Joe is now looking for work to support his family.`
+			`	"I'm sure I can find you something," the worker says. He takes a brief moment to look through job openings on the computer. "You know how to weld?"`
+			`	"No," Joe responds.`
+			`	"Are you willing to learn?"`
+			`	"Of course!"`
+			`	You help Joe finalize some of the details of his paperwork, then return to the ship to give Maria the good news. "Captain <last>, I don't know how to thank you," she says, "but I promise you that once we've got steady jobs, we'll save up and pay you our fare for transporting us here."`
 			`	You wish them the best of luck, and return to your ship.`
 
 event "smuggler's den: payment"
@@ -719,7 +760,7 @@ mission "Smuggler's Den: Payment"
 	substitutions
 		`<dropoff>` `Millrace`
 		`<dropoff>` `Zug`
-			has "Smuggler's Den, Part 1 alt: done"
+			has "Smuggler's Den alt: done"
 	
 	on offer
 		payment 35000
