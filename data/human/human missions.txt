@@ -734,7 +734,7 @@ mission "Smuggler's Den alt"
 		has "smuggler's den: suggested alternative"
 	on complete
 		fail "Smuggler's Den, Part 1"
-		fail "Smuggler's Den, part 2"
+		fail "Smuggler's Den, Part 2"
 		event "smuggler's den: payment" 365
 		log `Helped two teens named Joe and Maria and their daughter Jesse to escape their pirate captain. Dropped them off on Zug where they'll start a new life.`
 		conversation
