@@ -732,6 +732,9 @@ mission "Smuggler's Den alt"
 	destination "Zug"
 	to offer
 		has "smuggler's den: suggested alternative"
+		or
+			has "Smuggler's Den, Part 1: active"
+			has "Smuggler's Den, Part 2: active"
 	on complete
 		fail "Smuggler's Den, Part 1"
 		fail "Smuggler's Den, Part 2"
