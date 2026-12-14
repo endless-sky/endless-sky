@@ -597,8 +597,6 @@ mission "Smuggler's Den, Part 1"
 					to display
 						has "event: joined the free worlds"
 						not "event: fw expanded and cut"
-						not "event: fw armistice"
-						not "event: fwc peace with the navy"
 			
 			action
 				set "smuggler's den: suggested alternative"
