@@ -565,12 +565,14 @@ mission "Pookie, Part 5"
 
 
 mission "Smuggler's Den, Part 1"
-	name "Refugees to <planet>"
-	description "Joe and Maria, a young couple with a newborn baby, want to escape slavery and start a new life on <destination>."
 	minor
+	name "Refugees to <planet>"
+	description "Joe and Maria, a young couple with a newborn baby, want to escape slavery and start a new life. They've requested transportation to <destination>."
 	source "Smuggler's Den"
 	destination "Arabia"
 	passengers 2
+	to offer
+		not "event: Thule becomes independent"
 	on offer
 		conversation
 			`You wander into one of several dimly lit, smoke-filled bars near your docking bay. Soon after you sit down, a pair of hooded figures stand up and begin moving toward you. They aren't carrying any visible weapons, but on a station like this one there's a good chance that everyone you meet has a concealed gun. One of them is carrying a bundle wrapped in cloth. You can't see their faces.`
@@ -585,12 +587,24 @@ mission "Smuggler's Den, Part 1"
 			label meet
 			`	The hooded figures turn out to be a boy and a girl, both perhaps thirteen or fourteen years old. The bundle in the girl's arms is a baby. "Are you a captain?" the boy asks.`
 			`	"Yes," you say.`
-			`	"We're looking for passage off-world," he says. "My cousin works in the refineries on Arabia, and I'm hoping he can get me a job there."`
+			`	"We're looking for passage off-world," he says. "My cousin works in the refineries on <planet>, and I'm hoping he can get me a job there."`
 			choice
 				`	"I don't want to be involved in anything illegal. Are you in some sort of trouble with the law?"`
 					goto legal
 				`	"Well, how much would you be able to pay me?"`
 					goto payment
+				`	"I don't know if you've noticed, but there's a war going on right now. <planet> is hostile territory for me."`
+					to display
+						has "event: joined the free worlds"
+						not "event: fw expanded and cut"
+						not "event: fw armistice"
+						not "event: fwc peace with the navy"
+			
+			action
+				set "smuggler's den: suggested alternative"
+			`	The boy and girl give each other an unsure look. The boy then looks back to you with determination on his face. "As long as you can bring me somewhere I can find work."`
+			`	"How about Zug?" you suggest. "The shipyards there have been hiring non-stop since the war started. There should be plenty of work for you there."`
+				goto search
 			
 			label legal
 			`	The boy grins. "No, not at all. I mean, aside from the fact that we're pirates."`
@@ -639,6 +653,30 @@ mission "Smuggler's Den, Part 1"
 
 
 
+mission "Smuggler's Den, Part 1 alt"
+	transition
+	name "Refugees to <planet>"
+	description "Although Joe and Maria have asked for transporation to Arabia, reaching that planet would be difficult due to the Navy patrols in the Dirt Belt. You've suggested bringing them to <destination> instead."
+	destination "Zug"
+	to offer
+		has "smuggler's den: suggested alternative"
+	to fail
+		not "Smuggler's Den, Part 1: active"
+	on complete
+		fail "Smuggler's Den, Part 1"
+		event "smuggler's den: payment" 365
+		log `Helped two teens named Joe and Maria and their daughter Jesse to escape their pirate captain. Dropped them off on Zug where they'll start a new life.`
+		conversation
+			`As soon as you have landed, you accompany Joe to the Southbound Shipyards office in the spaceport. "Captain <last>," one of the workers there greets you with a salute. "How can I help you?" You explain to him how you helped Joe, Maria, and their daughter Jesse escape from Smuggler's Den, and how Joe is now looking for work to support his family.`
+			`	"I'm sure I can find you something," the worker says. He takes a brief moment to look through job openings on the computer. "You know how to weld?"`
+			`	"No," Joe responds.`
+			`	"Are you willing to learn?"`
+			`	"Of course!"`
+			`	You help Joe finalize some of the details of his paperwork, then return to the ship to give Maria the good news. "Captain <last>, I don't know how to thank you," she says, "but I promise you that once we've got steady jobs, we'll save up and pay you our fare for transporting us here."`
+			`	You wish them the best of luck, and return to your ship.`
+
+
+
 mission "Smuggler's Den, Part 2"
 	landing
 	name "Refugees to <planet>"
@@ -680,11 +718,15 @@ mission "Smuggler's Den: Payment"
 		near Sol 100
 	to offer
 		has "event: smuggler's den: payment"
+	substitution
+		`<dropoff>` `Millrace`
+		`<dropoff>` `Zug`
+			has "Smuggler's Den, Part 1 alt: done"
 	
 	on offer
 		payment 35000
 		conversation
-			`When you land, you are surprised to find a message waiting for you from Joe and Maria, the young couple you transported from Smuggler's Den to Millrace a year ago to help them and their baby escape their lives as pirate crew members. "Dear Captain <last>," they write, "we promised you we would save up enough money to pay you back for transporting us. Attached is <payment>. Thank you for giving us a chance at a new life." They've also enclosed a picture of themselves and their baby Jesse, who is now more than a year old.`
+			`When you land, you are surprised to find a message waiting for you from Joe and Maria, the young couple you transported from Smuggler's Den to <dropoff> a year ago to help them and their baby escape their lives as pirate crew members. "Dear Captain <last>," they write, "we promised you we would save up enough money to pay you back for transporting us. Attached is <payment>. Thank you for giving us a chance at a new life." They've also enclosed a picture of themselves and their baby Jesse, who is now more than a year old.`
 				decline
 
 
