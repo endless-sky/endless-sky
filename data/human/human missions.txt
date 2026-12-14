@@ -656,7 +656,7 @@ mission "Smuggler's Den, Part 1"
 mission "Smuggler's Den, Part 1 alt"
 	transition
 	name "Refugees to <planet>"
-	description "Although Joe and Maria have asked for transporation to Arabia, reaching that planet would be difficult due to the Navy patrols in the Dirt Belt. You've suggested bringing them to <destination> instead."
+	description "Although Joe and Maria have asked for transportation to Arabia, reaching that planet would be difficult due to the Navy patrols in the Dirt Belt. You've suggested bringing them to <destination> instead."
 	destination "Zug"
 	to offer
 		has "smuggler's den: suggested alternative"
@@ -718,7 +718,7 @@ mission "Smuggler's Den: Payment"
 		near Sol 100
 	to offer
 		has "event: smuggler's den: payment"
-	substitution
+	substitutions
 		`<dropoff>` `Millrace`
 		`<dropoff>` `Zug`
 			has "Smuggler's Den, Part 1 alt: done"
