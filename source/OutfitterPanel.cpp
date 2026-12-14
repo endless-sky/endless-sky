@@ -74,9 +74,8 @@ namespace {
 		// within the fleet. Since a particular ammunition outfit is not bound to
 		// any particular weapon (i.e. one weapon may consume it, while another may
 		// only require it be installed), we always want to restock these outfits.
-		for(auto &&it : ship.Outfits())
+		for(const Outfit *outfit : ship.Outfits() | views::keys)
 		{
-			const Outfit *outfit = it.first;
 			const set<const Outfit *> &ammo = outfit->AmmoStored();
 			if(!outfit->GetWeapon() && !ammo.empty())
 				toRefill.insert(ammo.begin(), ammo.end());
@@ -117,11 +116,11 @@ namespace {
 OutfitterPanel::OutfitterPanel(PlayerInfo &player, const Sale<Outfit> &stock)
 	: ShopPanel(player, true), outfitter(stock)
 {
-	for(const pair<const string, Outfit> &it : GameData::Outfits())
-		catalog[it.second.Category()].push_back(it.first);
+	for(const auto &[name, outfit] : GameData::Outfits())
+		catalog[outfit.Category()].push_back(name);
 
-	for(pair<const string, vector<string>> &it : catalog)
-		sort(it.second.begin(), it.second.end(), BySeriesAndIndex<Outfit>());
+	for(auto &names : catalog | views::values)
+		ranges::sort(names, BySeriesAndIndex<Outfit>());
 
 	for(auto &ship : player.Ships())
 		if(ship->GetPlanet() == planet)
@@ -411,9 +410,10 @@ ShopPanel::TransactionResult OutfitterPanel::CanMoveOutfit(OutfitLocation fromLo
 		{
 			if(!playerShip)
 				return "No ship selected.";
+			if(selectedOutfit->GetPrecise("unremovable"))
+				return "This outfit can't be removed after it has been installed.";
 
 			vector<pair<string, vector<string>>> dependentOutfitErrors;
-			vector<string> errorDetails;
 			bool foundOutfit = false;
 			for(const Ship *ship : playerShips)
 			{
@@ -427,7 +427,8 @@ ShopPanel::TransactionResult OutfitterPanel::CanMoveOutfit(OutfitLocation fromLo
 						if(ship->OutfitCount(linked))
 							attributes.Add(*linked, -ship->OutfitCount(linked));
 					// Linked outfits are not a factor (now), check whether this ship can uninstall this outfit.
-					canSource = attributes.CanAdd(*selectedOutfit, -1);
+					auto [canAdd, failureReasons] = attributes.CanAddWithReasons(*selectedOutfit, -1);
+					canSource = canAdd;
 
 					// If we have an outfit that can be sourced, break out, otherwise return an appropriate error.
 					if(canSource)
@@ -437,21 +438,41 @@ ShopPanel::TransactionResult OutfitterPanel::CanMoveOutfit(OutfitLocation fromLo
 					// Create a complete summary of reasons why none of this outfit were able to be <verb>'d:
 					// Looping over each ship which has the selected outfit, identify the reasons why it cannot be
 					// <verb>'d. Make a list of ship to errors to assemble into a string afterward.
-					// TODO: when there are multiples of the same better verbiage could be used rather than restating.
-					for(const auto &[name, value] : selectedOutfit->Precise())
-						if(attributes.GetPrecise(name) < value)
-						{
-							for(const auto &outfit : ship->Outfits() | views::keys)
-								if(outfit->GetPrecise(name) < 0)
-									errorDetails.emplace_back(string("the \"") + outfit->DisplayName() + "\" "
-										"depends on this outfit and must be uninstalled first");
-							if(errorDetails.empty())
-								errorDetails.emplace_back(
-									string("\"") + name + "\" value would be reduced to less than zero");
-						}
+					vector<string> offendingOutfits;
+					for(const auto &outfit : ship->Outfits() | views::keys)
+						for(const string &reason : failureReasons)
+							if(outfit->GetPrecise(reason) < 0)
+							{
+								offendingOutfits.push_back('"' + outfit->DisplayName() + '"');
+								break;
+							}
+					vector<string> errorDetails;
+					if(offendingOutfits.size() == 1)
+					{
+						errorDetails.emplace_back("the " + offendingOutfits.back() + " depends on this outfit and "
+							"must be uninstalled first");
+					}
+					else if(offendingOutfits.size() > 1)
+					{
+						errorDetails.emplace_back(Format::List(offendingOutfits) + " depend on this outfit and at "
+							"least one of them must be uninstalled first");
+					}
+					// If there is no offending outfit, then the attribute is directly on the ship.
+					else if(failureReasons.size() == 1)
+					{
+						errorDetails.emplace_back("the value of \"" + failureReasons.back() + "\" would "
+							"be reduced to less than its minimum allowed amount");
+					}
+					else
+					{
+						auto ListFunc = [](const string &reason) -> string {
+							return '"' + reason + "'";
+						};
+						errorDetails.emplace_back("the values of " + Format::List(failureReasons, ListFunc)
+							+ " would be reduced to less than its minimum allowed amount");
+					}
 
-					if(!errorDetails.empty())
-						dependentOutfitErrors.emplace_back(ship->GivenName(), std::move(errorDetails));
+					dependentOutfitErrors.emplace_back(ship->GivenName(), std::move(errorDetails));
 				}
 			}
 
@@ -567,6 +588,9 @@ ShopPanel::TransactionResult OutfitterPanel::CanMoveOutfit(OutfitLocation fromLo
 			if(!playerShip)
 				return "No ship selected.";
 
+			if(selectedOutfit->GetPrecise("uninstallable"))
+				return "This item is not an outfit that can be installed in a ship.";
+
 			// Find if any ship can install the outfit.
 			for(const Ship *ship : playerShips)
 				if(ShipCanAdd(ship, selectedOutfit))
@@ -618,9 +642,6 @@ ShopPanel::TransactionResult OutfitterPanel::CanMoveOutfit(OutfitLocation fromLo
 					errors.emplace_back("This weapon is designed to be installed in a gun port, "
 						"but your ship does not have any unused gun ports available.");
 
-				if(selectedOutfit->Get("installable") < 0.)
-					errors.emplace_back("This item is not an outfit that can be installed in a ship.");
-
 				// If the outfit category is ammo, the problem wasn't one of the above attributes, and this outfit
 				// could never have its installation limited by usual means, then assume that the issue is a lack
 				// of ammo storage.
@@ -636,30 +657,27 @@ ShopPanel::TransactionResult OutfitterPanel::CanMoveOutfit(OutfitLocation fromLo
 				// Handle other attributes more generically, if none of the above are the problem.
 				if(errors.empty())
 				{
-					for(const auto &[name, value] : *selectedOutfit)
+					vector<string> reasons = playerShip->Attributes().CanAddWithReasons(*selectedOutfit, 1).second;
+					bool isAutomaton = playerShip->Attributes().GetPrecise("automaton")
+						|| selectedOutfit->GetPrecise("automaton");
+					string error = "You cannot install this outfit, because it requires:\n";
+					for(const string &reason : reasons)
 					{
-						// Positive attributes can't be the cause of attribute errors.
-						if(value >= 0.)
-							continue;
-						optional<double> minimum = Outfit::LowerLimit(name);
-						// Nor can attributes with no lower limit.
-						if(!minimum.has_value())
-							continue;
-						// If playerShip has fewer of this attribute available than required by the selectedOutfit, add
-						// this attribute to the list of deficiencies.
-						double shipAvailable = playerShip->Attributes().Get(name) - minimum.value();
-						double outfitRequires = -value;
-						if(shipAvailable < outfitRequires)
-							errors.push_back("You cannot install this outfit, because it requires "
-								+ OutfitInfoDisplay::FormatAttribute(name, outfitRequires) + " \"" + name + '"'
-								+ " and this ship has " + OutfitInfoDisplay::FormatAttribute(name, shipAvailable)
-								+ " free.");
+						// This attribute will have a lower limit, as otherwise it couldn't have been the reason
+						// the outfit couldn't be installed.
+						optional<double> minimum = Outfit::LowerLimit(reason, isAutomaton);
+						double shipAvailable = playerShip->Attributes().Get(reason) - minimum.value();
+						double outfitRequires = -selectedOutfit->Get(reason);
+						error += "\t- " + OutfitInfoDisplay::FormatAttribute(reason, outfitRequires) + " \"" + reason
+							+ "\" and this ship only has " + OutfitInfoDisplay::FormatAttribute(reason, shipAvailable)
+							+ " free";
 					}
+					errors.push_back(error);
 				}
 
 				// For unhandled outfit requirements, show a catch-all error message.
 				if(errors.empty())
-					errors.push_back("You cannot install this outfit in your ship.");
+					errors.emplace_back("You cannot install this outfit in your ship.");
 
 				// Return the errors in the appropriate format.
 				if(errors.size() == 1)
@@ -890,13 +908,15 @@ ShopPanel::TransactionResult OutfitterPanel::MoveOutfit(OutfitLocation fromLocat
 					const Outfit &attributes = ship->Attributes();
 					// Iterate over the attributes of the linked outfit instead of the attributes of the ship,
 					// since an outfit can never impact attributes it doesn't have.
+					bool isAutomaton = ship->Attributes().GetPrecise("automaton")
+						|| linked->GetPrecise("automaton");
 					for(const auto &[name, linkedValue] : linked->Precise())
 					{
 						int64_t value = attributes.GetPrecise(name);
 						// Only values on the ship that are below their allowed minimum need rectified.
 						// Only attributes on this linked outfit that are negative can bring the attribute
 						// above the minimum when removed.
-						optional<int64_t> limit = Outfit::LowerLimitPrecise(name);
+						optional<int64_t> limit = Outfit::LowerLimitPrecise(name, isAutomaton);
 						if(!limit.has_value() || value >= limit.value() || linkedValue >= 0)
 							continue;
 
@@ -989,7 +1009,7 @@ ShopPanel::TransactionResult OutfitterPanel::MoveOutfit(OutfitLocation fromLocat
 
 
 
-bool OutfitterPanel::ButtonActive(char key, bool shipRelatedOnly)
+bool OutfitterPanel::ButtonActive(char key, bool shipRelatedOnly) const
 {
 	if(key == 'b')
 		return static_cast<bool>(CanMoveOutfit(OutfitLocation::Shop, OutfitLocation::Ship));
@@ -1215,13 +1235,13 @@ void OutfitterPanel::CheckRefill()
 	}
 
 	int64_t cost = 0;
-	for(auto &it : needed)
+	for(auto &[outfit, count] : needed)
 	{
 		// Don't count cost of anything installed from cargo or storage.
-		it.second = max(0, it.second - player.Cargo().Get(it.first) - player.Storage().Get(it.first));
-		if(!outfitter.Has(it.first))
-			it.second = min(it.second, max(0, player.Stock(it.first)));
-		cost += player.StockDepreciation().Value(it.first, day, it.second);
+		count = max(0, count - player.Cargo().Get(outfit) - player.Storage().Get(outfit));
+		if(!outfitter.Has(outfit))
+			count = min(count, max(0, player.Stock(outfit)));
+		cost += player.StockDepreciation().Value(outfit, day, count);
 	}
 	if(!needed.empty() && cost < player.Accounts().Credits())
 	{
@@ -1278,7 +1298,7 @@ void OutfitterPanel::Refill()
 
 // Determine which ships of the selected ships should be referenced in this
 // iteration of Buy / Sell.
-const vector<Ship *> OutfitterPanel::GetShipsToOutfit(bool isInstall) const
+vector<Ship *> OutfitterPanel::GetShipsToOutfit(bool isInstall) const
 {
 	vector<Ship *> shipsToOutfit;
 	int compareValue = isInstall ? numeric_limits<int>::max() : 0;
@@ -1340,9 +1360,9 @@ void OutfitterPanel::DrawButtons()
 	//  [ Buy  ] [  Install  ] [  Cargo  ]
 	//  [ Sell ] [ Uninstall ] [ Storage ]
 	//   Quantity [Dropdown]   [  Leave  ]
-	const double rowOffsetY = BUTTON_HEIGHT + BUTTON_ROW_PAD;
+	constexpr double rowOffsetY = BUTTON_HEIGHT + BUTTON_ROW_PAD;
 	const double rowBaseY = Screen::BottomRight().Y() - 2 * rowOffsetY - .5 * BUTTON_HEIGHT - BUTTON_ROW_START_PAD;
-	const double buttonOffsetX = BUTTON_WIDTH + BUTTON_COL_PAD;
+	constexpr double buttonOffsetX = BUTTON_WIDTH + BUTTON_COL_PAD;
 	const double buttonCenterX = Screen::Right() - SIDEBAR_WIDTH / 2 - 1.;
 	const Point buttonSize{BUTTON_WIDTH, BUTTON_HEIGHT};
 

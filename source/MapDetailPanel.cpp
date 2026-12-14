@@ -63,8 +63,8 @@ using namespace std;
 
 namespace {
 	// Commodity comparison arrow min/max sizes
-	const double MIN_ARROW = 4;
-	const double MAX_ARROW = 14;
+	constexpr double MIN_ARROW = 4;
+	constexpr double MAX_ARROW = 14;
 
 	// Convert the angle between two vectors into a sortable angle, i.e. an angle
 	// plus a length that is used as a tie-breaker.
@@ -425,17 +425,22 @@ bool MapDetailPanel::Click(int x, int y, MouseButton button, int clicks)
 	// Check the planet cards.
 	const Interface *planetCardInterface = GameData::Interfaces().Get("map planet card");
 	const double planetCardWidth = planetCardInterface->GetValue("width");
-	const Interface *mapInterface = GameData::Interfaces().Get("map detail panel");
-	const double arrowOffset = mapInterface->GetValue("arrow x offset");
-	if(y <= Screen::Top() + planetPanelHeight + 30 && x <= Screen::Left() + planetCardWidth + arrowOffset + 10)
+	if(y <= Screen::Top() + planetPanelHeight + 30 && x <= Screen::Left() + planetCardWidth)
 	{
 		for(auto &card : planetCards)
 		{
-			MapPlanetCard::ClickAction clickAction = card.Click(x, y, clicks);
+			// When changing the map mode, explicitly close all child panels (for example, scrollable text boxes).
+			auto removeChildren = [this]()
+			{
+				for(auto &child : GetChildren())
+					RemoveChild(child.get());
+			};
+			MapPlanetCard::ClickAction clickAction = card.Click(clickPoint, clicks);
 			if(clickAction == MapPlanetCard::ClickAction::GOTO_SHIPYARD)
 			{
 				isStars = false;
 				GetUI().Pop(this);
+				removeChildren();
 				GetUI().Push(new MapShipyardPanel(*this, true));
 				break;
 			}
@@ -443,6 +448,7 @@ bool MapDetailPanel::Click(int x, int y, MouseButton button, int clicks)
 			{
 				isStars = false;
 				GetUI().Pop(this);
+				removeChildren();
 				GetUI().Push(new MapOutfitterPanel(*this, true));
 				break;
 			}
@@ -467,13 +473,13 @@ bool MapDetailPanel::Click(int x, int y, MouseButton button, int clicks)
 		selectedPlanet = nullptr;
 		const double planetCardHeight = MapPlanetCard::Height();
 		double distance = numeric_limits<double>::infinity();
-		for(const auto &it : planets)
+		for(const auto &[planet, position] : planets)
 		{
-			double d = click.Distance(it.second);
+			double d = click.Distance(position);
 			if(d < distance)
 			{
 				distance = d;
-				selectedPlanet = it.first;
+				selectedPlanet = planet;
 				int place = 0;
 				for(auto &planetCard : planetCards)
 				{
@@ -554,6 +560,10 @@ void MapDetailPanel::GeneratePlanetCards(const System &system)
 			shown.insert(planet);
 			++number;
 		}
+	// This must be done after all planet cards are generated
+	// so that we know whether the government category is displaying.
+	for(MapPlanetCard &card : planetCards)
+		card.SelectCategory(MapPlanetCard::MapModeToCategory(commodity));
 	shownSystem = &system;
 }
 
@@ -565,6 +575,7 @@ void MapDetailPanel::DrawInfo()
 {
 	const Color &dim = *GameData::Colors().Get("dim");
 	const Color &medium = *GameData::Colors().Get("medium");
+	const Color &highlight = *GameData::Colors().Get("faint");
 
 	const Color &back = *GameData::Colors().Get("map side panel background");
 
@@ -599,7 +610,7 @@ void MapDetailPanel::DrawInfo()
 		{
 			// Fit another planet, if we can, also give scrolling freedom to reach the planets at the end.
 			// This updates the location of the card so it needs to be called before AvailableSpace().
-			card.DrawIfFits(uiPoint);
+			card.DrawIfFits(uiPoint, hoverPoint);
 			uiPoint.Y() += planetCardHeight;
 		}
 		scroll.SetMaxValue(planetCards.size() * planetCardHeight);
@@ -621,12 +632,12 @@ void MapDetailPanel::DrawInfo()
 			const double arrowOffsetX = mapInterface->GetValue("arrow x offset");
 			const double arrowOffsetY = mapInterface->GetValue("arrow y offset");
 
-			Point top(Screen::Left() + planetWidth + arrowOffsetX,
+			Point topScroll(Screen::Left() + planetWidth + arrowOffsetX,
 				Screen::Top() + arrowOffsetY);
-			Point bottom(Screen::Left() + planetWidth + arrowOffsetX,
+			Point bottomScroll(Screen::Left() + planetWidth + arrowOffsetX,
 				Screen::Top() - arrowOffsetY + planetPanelHeight);
 
-			scrollbar.SyncDraw(scroll, top, bottom);
+			scrollbar.SyncDraw(scroll, topScroll, bottomScroll);
 		}
 	}
 
@@ -636,8 +647,7 @@ void MapDetailPanel::DrawInfo()
 	// Draw the information for the government of this system at the top of the trade sprite.
 	SpriteShader::Draw(systemSprite, uiPoint + Point(systemSprite->Width() / 2. - textMargin, 0.));
 
-	// TODO: This one might need split.
-	const Font &font = FontSet::Get(Preferences::GetFontSize());
+	const Font &font = FontSet::Get(14);
 	const Sprite *alertSprite = SpriteSet::Get(commodity == SHOW_DANGER ? "ui/red alert" : "ui/red alert grayed");
 	const float alertScale = min<float>(1.f, min<double>(textMargin,
 		font.Height()) / max(alertSprite->Width(), alertSprite->Height()));
@@ -668,17 +678,25 @@ void MapDetailPanel::DrawInfo()
 	uiPoint.Y() -= (tradeSprite->Height() / 2. - textMargin);
 
 	// Add the danger icon click zone.
-	clickZones.emplace_back(Rectangle::FromCorner(Point(Screen::Left(), governmentY - 30),
-		Point(mapInterface->GetValue("text margin"), 30)), SHOW_DANGER);
+	double margin = mapInterface->GetValue("text margin");
+	clickZones.emplace_back(Rectangle::FromCorner(Point(Screen::Left(), governmentY - 25),
+		Point(margin, 20)), SHOW_DANGER);
+	if(clickZones.back().Contains(hoverPoint))
+		FillShader::Fill(clickZones.back(), highlight);
 
 	// Add the reputation click zone.
 	clickZones.emplace_back(Rectangle::FromCorner(
-		Point(Screen::Left() + mapInterface->GetValue("text margin"), governmentY - 30),
-		Point(160 - mapInterface->GetValue("text margin"), 30)), SHOW_REPUTATION);
+		Point(Screen::Left() + margin, governmentY - 25),
+		Point(160 - margin, 20)), SHOW_REPUTATION);
+	if(clickZones.back().Contains(hoverPoint))
+		FillShader::Fill(clickZones.back(), highlight);
 
 	// Add the government click zone.
-	clickZones.emplace_back(Rectangle::FromCorner(Point(Screen::Left(), governmentY),
-		Point(160, 25)), SHOW_GOVERNMENT);
+	clickZones.emplace_back(Rectangle::FromCorner(
+		Point(Screen::Left() + margin, governmentY - 5),
+		Point(160 - margin, 20)), SHOW_GOVERNMENT);
+	if(clickZones.back().Contains(hoverPoint))
+		FillShader::Fill(clickZones.back(), highlight);
 
 	// Don't "compare" prices if the current system is uninhabited and thus has no prices to compare to.
 	bool noCompare = !player.GetSystem() || !player.GetSystem()->IsInhabited(player.Flagship());
@@ -716,8 +734,9 @@ void MapDetailPanel::DrawInfo()
 
 		// The player clicked on a tradable commodity. Color the map by its price.
 		// Add the click zone for this commodity.
-		clickZones.emplace_back(Rectangle::FromCorner(Point(Screen::Left(), uiPoint.Y()), Point(170, 20)), i);
-
+		clickZones.emplace_back(Rectangle::FromCorner(Point(Screen::Left(), uiPoint.Y() - 2), Point(170, 20)), i);
+		if(clickZones.back().Contains(hoverPoint))
+			FillShader::Fill(clickZones.back(), highlight);
 		font.Draw(commodity.name, uiPoint, color);
 
 		string price;
@@ -731,14 +750,15 @@ void MapDetailPanel::DrawInfo()
 				price = to_string(value);
 			else
 			{
+				bool useParentheses = Preferences::Has(Preferences::MAP_PARENTHESIZE_PROFIT);
 				value -= localValue;
-				if(Preferences::Has("Parenthesize trade profits"))
-					price += "(";
+				if(useParentheses)
+					price += '(';
 				if(value > 0)
 					price += '+';
 				price += to_string(value);
-				if(Preferences::Has("Parenthesize trade profits"))
-					price += ")";
+				if(useParentheses)
+					price += ')';
 			}
 
 			// Draw colored icons when values are displayed.
@@ -817,4 +837,6 @@ void MapDetailPanel::SetCommodity(int index)
 		isStars = false;
 
 	player.SetMapColoring(commodity);
+	for(MapPlanetCard &card : planetCards)
+		card.SelectCategory(MapPlanetCard::MapModeToCategory(index));
 }

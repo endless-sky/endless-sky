@@ -39,6 +39,8 @@ target_sources(EndlessSkyLib PRIVATE
 	Body.h
 	Camera.cpp
 	Camera.h
+	CapacityList.cpp
+	CapacityList.h
 	CaptureOdds.cpp
 	CaptureOdds.h
 	Caret.cpp
@@ -58,6 +60,8 @@ target_sources(EndlessSkyLib PRIVATE
 	Color.h
 	Command.cpp
 	Command.h
+	ConditionAlias.cpp
+	ConditionAlias.h
 	ConditionAssignments.cpp
 	ConditionAssignments.h
 	ConditionEntry.cpp
@@ -120,7 +124,6 @@ target_sources(EndlessSkyLib PRIVATE
 	EscortDisplay.cpp
 	EscortDisplay.h
 	ExclusiveItem.h
-	FighterHitHelper.h
 	Files.cpp
 	Files.h
 	FireCommand.cpp
@@ -129,6 +132,8 @@ target_sources(EndlessSkyLib PRIVATE
 	Fleet.h
 	FleetCargo.cpp
 	FleetCargo.h
+	FleetPlacement.cpp
+	FleetPlacement.h
 	Flotsam.cpp
 	Flotsam.h
 	FormationPattern.cpp
@@ -166,6 +171,7 @@ target_sources(EndlessSkyLib PRIVATE
 	Hazard.h
 	HiringPanel.cpp
 	HiringPanel.h
+	HitHelper.h
 	InfoPanelState.cpp
 	InfoPanelState.h
 	Information.cpp
@@ -234,6 +240,8 @@ target_sources(EndlessSkyLib PRIVATE
 	News.h
 	OptionalInputDialogPanel.cpp
 	OptionalInputDialogPanel.h
+	Orbit.cpp
+	Orbit.h
 	OrderedMap.h
 	Outfit.cpp
 	Outfit.h
@@ -309,6 +317,8 @@ target_sources(EndlessSkyLib PRIVATE
 	ScrollVar.h
 	SDL.h
 	Set.h
+	Setting.cpp
+	Setting.h
 	Ship.cpp
 	Ship.h
 	Shop.h

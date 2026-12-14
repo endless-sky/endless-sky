@@ -37,7 +37,6 @@ class RenderBuffer;
 class PreferencesPanel : public Panel {
 public:
 	explicit PreferencesPanel(PlayerInfo &player);
-	virtual ~PreferencesPanel();
 
 	// Draw this panel.
 	virtual void Draw() override;
@@ -68,9 +67,9 @@ private:
 
 	void DrawTooltips();
 
-	void Exit();
+	void Exit() const;
 
-	void HandleSettingsString(const std::string &str, Point cursorPosition);
+	void HandleSettingsString(const std::string &str);
 
 	void HandleUp();
 	void HandleDown();
@@ -89,13 +88,12 @@ private:
 	int editing = -1;
 	int selected = 0;
 	int hover = -1;
-	int oldSelected;
-	int oldHover;
-	int latest;
+	int oldSelected = 0;
+	int oldHover = 0;
+	int latest = 0;
 	// Which page of the preferences we're on.
 	char page = 'c';
 
-	Point hoverPoint;
 	Tooltip tooltip;
 	std::string selectedItem;
 	std::string hoverItem;

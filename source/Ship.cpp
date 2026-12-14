@@ -55,6 +55,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <cassert>
 #include <cmath>
 #include <limits>
+#include <ranges>
 #include <sstream>
 
 using namespace std;
@@ -71,18 +72,18 @@ namespace {
 	// Scanning takes up to 10 seconds (SCAN_TIME / MIN_SCAN_STEPS)
 	// dependent on the range from the ship (among other factors).
 	// The scan speed uses a gaussian drop-off with the reported scan radius as the standard deviation.
-	const double SCAN_TIME = 600.;
+	constexpr double SCAN_TIME = 600.;
 	// Always gain at least 1 step of scan progress for every frame spent scanning while in range.
 	// This ensures every scan completes within 600 frames (10 seconds) of being in range.
-	const double MIN_SCAN_STEPS = 1.;
+	constexpr double MIN_SCAN_STEPS = 1.;
 	// Exponential dropoff of scan rate starts at scan rate of SCAN_TIME/LINEAR_RATE
 	// with an exponent of SCAN_DROPOFF_EXPONENT.
-	const double LINEAR_RATE = 5.;
-	const double SCAN_DROPOFF_EXPONENT = 5.;
+	constexpr double LINEAR_RATE = 5.;
+	constexpr double SCAN_DROPOFF_EXPONENT = 5.;
 
 	// In Ship::Scan, ships smaller than this are treated as being this size.
-	const double SCAN_MIN_CARGO_SPACE = 40.;
-	const double SCAN_MIN_OUTFIT_SPACE = 200.;
+	constexpr double SCAN_MIN_CARGO_SPACE = 40.;
+	constexpr double SCAN_MIN_OUTFIT_SPACE = 200.;
 
 	// Formula for calculating scan speed tuning factors:
 	// factor = pow(framesToFullScan / (SCAN_TIME * sqrt(scanEfficiency)), -1.5) / referenceSize
@@ -167,12 +168,21 @@ namespace {
 	Point ScaledFlareCurve(const Ship &ship, Ship::ThrustKind kind)
 	{
 		// When a ship lands, its thrusters should scale with it.
+		// If a ship is inertialess, then its forward thrusting flares scale with the throttle.
+		if(kind == Ship::ThrustKind::FORWARD && ship.InertialessMovement())
+		{
+			double scale = ship.InertialessThrottle();
+			scale = sqrt(-scale * (scale - 2));
+			return Point(scale, scale) * ship.Zoom();
+		}
 		return FlareCurve(ship.ThrustHeldFraction(kind)) * ship.Zoom();
 	}
 
 	void DrawFlareSprites(const Ship &ship, DrawList &draw, const vector<Ship::EnginePoint> &enginePoints,
 		const vector<pair<Drawable, int>> &flareSprites, uint8_t side, bool reverse)
 	{
+		if(enginePoints.empty())
+			return;
 		Point thrustScale = ScaledFlareCurve(ship, reverse ? Ship::ThrustKind::REVERSE : Ship::ThrustKind::FORWARD);
 		Point leftTurnScale = ScaledFlareCurve(ship, Ship::ThrustKind::LEFT);
 		Point rightTurnScale = ScaledFlareCurve(ship, Ship::ThrustKind::RIGHT);
@@ -477,13 +487,13 @@ Ship::Ship(const DataNode &node, const ConditionsStore *playerConditions)
 
 void Ship::Load(const DataNode &node, const ConditionsStore *playerConditions)
 {
-	bool add = node.Token(0) == "add";
-	if(node.Size() >= 2 + add)
-		trueModelName = node.Token(1 + add);
-	if(node.Size() >= 3 + add)
+	bool rootAdd = node.Token(0) == "add";
+	if(node.Size() >= 2 + rootAdd)
+		trueModelName = node.Token(1 + rootAdd);
+	if(node.Size() >= 3 + rootAdd)
 	{
 		base = GameData::Ships().Get(trueModelName);
-		variantName = node.Token(2 + add);
+		variantName = node.Token(2 + rootAdd);
 	}
 	isDefined = true;
 	entityType = Entity::Type::SHIP;
@@ -647,8 +657,8 @@ void Ship::Load(const DataNode &node, const ConditionsStore *playerConditions)
 					else if(grandKey == "over")
 						attributes.side = Hardpoint::Side::OVER;
 					else
-						grand.PrintTrace("Child nodes of \"" + key
-							+ "\" tokens can only be \"angle\", \"parallel\", or \"arc\":");
+						grand.PrintTrace(R"(Child nodes of ")" + key
+							+ R"(" tokens can only be "angle", "parallel", or "arc":)");
 
 					if(needToCheckAngles && !defaultBaseAngle && !attributes.isOmnidirectional)
 					{
@@ -672,6 +682,14 @@ void Ship::Load(const DataNode &node, const ConditionsStore *playerConditions)
 			neverDisabled = true;
 		else if(key == "uncapturable")
 			isCapturable = false;
+		else if(key == "cannot unlock")
+			cannotUnlock = true;
+		else if(key == "never locked")
+			neverLocked = true;
+		else if(key == "rewiring multiplier" && hasValue)
+			baseRewiringMultiplier = child.Value(1);
+		else if(key == "locked")
+			locked = true;
 		else if(((key == "fighter" || key == "drone") && child.Size() >= 3) ||
 			(key == "bay" && child.Size() >= 4))
 		{
@@ -800,23 +818,21 @@ void Ship::Load(const DataNode &node, const ConditionsStore *playerConditions)
 		{
 			if(!hasExplode)
 			{
-				explosionEffects.clear();
-				explosionTotal = 0;
+				baseExplosionEffects.clear();
 				hasExplode = true;
 			}
 			int count = (child.Size() >= 3) ? child.Value(2) : 1;
-			explosionEffects[GameData::Effects().Get(child.Token(1))] += count;
-			explosionTotal += count;
+			baseExplosionEffects[GameData::Effects().Get(child.Token(1))] += count;
 		}
 		else if(key == "final explode" && hasValue)
 		{
 			if(!hasFinalExplode)
 			{
-				finalExplosions.clear();
+				baseFinalExplosions.clear();
 				hasFinalExplode = true;
 			}
 			int count = (child.Size() >= 3) ? child.Value(2) : 1;
-			finalExplosions[GameData::Effects().Get(child.Token(1))] += count;
+			baseFinalExplosions[GameData::Effects().Get(child.Token(1))] += count;
 		}
 		else if(key == "outfits")
 		{
@@ -837,10 +853,10 @@ void Ship::Load(const DataNode &node, const ConditionsStore *playerConditions)
 			// Verify we have at least as many installed outfits as were identified as "equipped."
 			// If not (e.g. a variant definition), ensure FinishLoading equips into a blank slate.
 			if(!hasArmament)
-				for(const auto &pair : GetEquipped(Weapons()))
+				for(const auto &[outfit, count] : GetEquipped(Weapons()))
 				{
-					auto it = outfits.find(pair.first);
-					if(it == outfits.end() || it->second < pair.second)
+					auto it = outfits.find(outfit);
+					if(it == outfits.end() || it->second < count)
 					{
 						armament.UninstallAll();
 						break;
@@ -859,6 +875,10 @@ void Ship::Load(const DataNode &node, const ConditionsStore *playerConditions)
 			levels.hull = child.Value(1);
 		else if(key == "position" && child.Size() >= 3)
 			position = Point(child.Value(1), child.Value(2));
+		else if(key == "placed")
+			isPlaced = true;
+		else if(key == "skip recharging")
+			isSkipRecharging = true;
 		else if(key == "system" && hasValue)
 			currentSystem = GameData::Systems().Get(child.Token(1));
 		else if(key == "planet" && hasValue)
@@ -877,7 +897,7 @@ void Ship::Load(const DataNode &node, const ConditionsStore *playerConditions)
 				description.Clear();
 				hasDescription = true;
 			}
-			description.Load(child, playerConditions);
+			description.LoadSingle(child, playerConditions);
 		}
 		else if(key == "formation" && hasValue)
 			formationPattern = GameData::Formations().Get(child.Token(1));
@@ -935,11 +955,12 @@ void Ship::FinishLoading(bool isNewInstance)
 	}
 
 	// If this ship has a base class, copy any attributes not defined here.
-	// Exception: uncapturable and "never disabled" flags don't carry over.
-	if(base && base != this)
+	// Exception: the uncapturable, "never disabled," locked, "always locked,"
+	// and "never locked" flags don't carry over.
+	if(base && base != this && isNewInstance)
 	{
 		if(!GetSprite())
-			static_cast<Body &>(*this) = *base;
+			static_cast<Body &>(*this) = static_cast<Body>(*base);
 		if(!customSwizzle)
 			customSwizzle = base->CustomSwizzle();
 		if(!administrativeCost.has_value())
@@ -954,18 +975,17 @@ void Ship::FinishLoading(bool isNewInstance)
 			reverseEnginePoints = base->reverseEnginePoints;
 		if(steeringEnginePoints.empty())
 			steeringEnginePoints = base->steeringEnginePoints;
-		if(explosionEffects.empty())
-		{
-			explosionEffects = base->explosionEffects;
-			explosionTotal = base->explosionTotal;
-		}
-		if(finalExplosions.empty())
-			finalExplosions = base->finalExplosions;
+		if(baseExplosionEffects.empty())
+			baseExplosionEffects = base->baseExplosionEffects;
+		if(baseFinalExplosions.empty())
+			baseFinalExplosions = base->baseFinalExplosions;
 		const bool inheritsOutfits = outfits.empty();
 		if(inheritsOutfits)
 			outfits = base->outfits;
 		if(description.IsEmpty())
 			description = base->description;
+		if(!baseRewiringMultiplier.has_value())
+			baseRewiringMultiplier = base->baseRewiringMultiplier;
 
 		bool hasHardpoints = false;
 		if(inheritsOutfits && armament.Get().empty())
@@ -1186,8 +1206,8 @@ void Ship::FinishLoading(bool isNewInstance)
 		string message = (!givenName.empty() ? "Ship \"" + givenName + "\" " : "") + "(" + VariantName() + "):\n";
 		ostringstream outfitNames;
 		outfitNames << "has outfits:\n";
-		for(const auto &it : outfits)
-			outfitNames << '\t' << it.second << " " + it.first->TrueName() << endl;
+		for(const auto &[outfit, count] : outfits)
+			outfitNames << '\t' << count << " " + outfit->TrueName() << endl;
 		Logger::Log(message + warning + outfitNames.str(), Logger::Level::WARNING);
 	}
 
@@ -1240,8 +1260,8 @@ void Ship::FinishLoading(bool isNewInstance)
 // Check if this ship (model) and its outfits have been defined.
 bool Ship::IsValid() const
 {
-	for(auto &&outfit : outfits)
-		if(!outfit.first->IsDefined())
+	for(const auto &outfit : outfits | views::keys)
+		if(!outfit->IsDefined())
 			return false;
 
 	return isDefined;
@@ -1252,7 +1272,10 @@ bool Ship::IsValid() const
 // Save a full description of this ship, as currently configured.
 void Ship::Save(DataWriter &out) const
 {
-	out.Write("ship", trueModelName);
+	if(variantName.empty())
+		out.Write("ship", trueModelName);
+	else
+		out.Write("ship", trueModelName, variantName);
 	out.BeginChild();
 	{
 		out.Write("name", givenName);
@@ -1274,6 +1297,15 @@ void Ship::Save(DataWriter &out) const
 		if(administrativeCost.has_value())
 			out.Write("administrative cost", administrativeCost.value());
 
+		if(cannotUnlock)
+			out.Write("cannot unlock");
+		if(neverLocked)
+			out.Write("never locked");
+		if(baseRewiringMultiplier.has_value())
+			out.Write("rewiring multiplier", *baseRewiringMultiplier);
+		if(locked)
+			out.Write("locked");
+
 		out.Write("uuid", uuid.ToString());
 
 		out.Write("attributes");
@@ -1282,53 +1314,53 @@ void Ship::Save(DataWriter &out) const
 			out.Write("category", baseAttributes.Category());
 			out.Write("cost", baseAttributes.Cost());
 			out.Write("mass", baseAttributes.Mass());
-			for(const auto &it : baseAttributes.FlareSprites())
-				for(int i = 0; i < it.second; ++i)
-					it.first.SaveSprite(out, "flare sprite");
-			for(const auto &it : baseAttributes.FlareSounds())
-				for(int i = 0; i < it.second; ++i)
-					out.Write("flare sound", it.first->Name());
-			for(const auto &it : baseAttributes.ReverseFlareSprites())
-				for(int i = 0; i < it.second; ++i)
-					it.first.SaveSprite(out, "reverse flare sprite");
-			for(const auto &it : baseAttributes.ReverseFlareSounds())
-				for(int i = 0; i < it.second; ++i)
-					out.Write("reverse flare sound", it.first->Name());
-			for(const auto &it : baseAttributes.SteeringFlareSprites())
-				for(int i = 0; i < it.second; ++i)
-					it.first.SaveSprite(out, "steering flare sprite");
-			for(const auto &it : baseAttributes.SteeringFlareSounds())
-				for(int i = 0; i < it.second; ++i)
-					out.Write("steering flare sound", it.first->Name());
-			for(const auto &it : baseAttributes.AfterburnerEffects())
-				for(int i = 0; i < it.second; ++i)
-					out.Write("afterburner effect", it.first->TrueName());
+			for(const auto &[sprite, count] : baseAttributes.FlareSprites())
+				for(int i = 0; i < count; ++i)
+					sprite.SaveSprite(out, "flare sprite");
+			for(const auto &[sound, count] : baseAttributes.FlareSounds())
+				for(int i = 0; i < count; ++i)
+					out.Write("flare sound", sound->Name());
+			for(const auto &[sprite, count] : baseAttributes.ReverseFlareSprites())
+				for(int i = 0; i < count; ++i)
+					sprite.SaveSprite(out, "reverse flare sprite");
+			for(const auto &[sound, count] : baseAttributes.ReverseFlareSounds())
+				for(int i = 0; i < count; ++i)
+					out.Write("reverse flare sound", sound->Name());
+			for(const auto &[sprite, count] : baseAttributes.SteeringFlareSprites())
+				for(int i = 0; i < count; ++i)
+					sprite.SaveSprite(out, "steering flare sprite");
+			for(const auto &[sound, count] : baseAttributes.SteeringFlareSounds())
+				for(int i = 0; i < count; ++i)
+					out.Write("steering flare sound", sound->Name());
+			for(const auto &[effect, count] : baseAttributes.AfterburnerEffects())
+				for(int i = 0; i < count; ++i)
+					out.Write("afterburner effect", effect->TrueName());
 			for(const auto &[effect, amount] : baseAttributes.JumpEffects())
 				out.Write("jump effect", effect->TrueName(), amount);
-			for(const auto &it : baseAttributes.JumpSounds())
-				for(int i = 0; i < it.second; ++i)
-					out.Write("jump sound", it.first->Name());
-			for(const auto &it : baseAttributes.JumpInSounds())
-				for(int i = 0; i < it.second; ++i)
-					out.Write("jump in sound", it.first->Name());
-			for(const auto &it : baseAttributes.JumpOutSounds())
-				for(int i = 0; i < it.second; ++i)
-					out.Write("jump out sound", it.first->Name());
-			for(const auto &it : baseAttributes.HyperSounds())
-				for(int i = 0; i < it.second; ++i)
-					out.Write("hyperdrive sound", it.first->Name());
-			for(const auto &it : baseAttributes.HyperInSounds())
-				for(int i = 0; i < it.second; ++i)
-					out.Write("hyperdrive in sound", it.first->Name());
-			for(const auto &it : baseAttributes.HyperOutSounds())
-				for(int i = 0; i < it.second; ++i)
-					out.Write("hyperdrive out sound", it.first->Name());
-			for(const auto &it : baseAttributes.CargoScanSounds())
-				for(int i = 0; i < it.second; ++i)
-					out.Write("cargo scan sound", it.first->Name());
-			for(const auto &it : baseAttributes.OutfitScanSounds())
-				for(int i = 0; i < it.second; ++i)
-					out.Write("outfit scan sound", it.first->Name());
+			for(const auto &[sound, count] : baseAttributes.JumpSounds())
+				for(int i = 0; i < count; ++i)
+					out.Write("jump sound", sound->Name());
+			for(const auto &[sound, count] : baseAttributes.JumpInSounds())
+				for(int i = 0; i < count; ++i)
+					out.Write("jump in sound", sound->Name());
+			for(const auto &[sound, count] : baseAttributes.JumpOutSounds())
+				for(int i = 0; i < count; ++i)
+					out.Write("jump out sound", sound->Name());
+			for(const auto &[sound, count] : baseAttributes.HyperSounds())
+				for(int i = 0; i < count; ++i)
+					out.Write("hyperdrive sound", sound->Name());
+			for(const auto &[sound, count] : baseAttributes.HyperInSounds())
+				for(int i = 0; i < count; ++i)
+					out.Write("hyperdrive in sound", sound->Name());
+			for(const auto &[sound, count] : baseAttributes.HyperOutSounds())
+				for(int i = 0; i < count; ++i)
+					out.Write("hyperdrive out sound", sound->Name());
+			for(const auto &[sound, count] : baseAttributes.CargoScanSounds())
+				for(int i = 0; i < count; ++i)
+					out.Write("cargo scan sound", sound->Name());
+			for(const auto &[sound, count] : baseAttributes.OutfitScanSounds())
+				for(int i = 0; i < count; ++i)
+					out.Write("outfit scan sound", sound->Name());
 			for(const auto &[name, value] : baseAttributes)
 				if(value)
 					out.Write(name, value);
@@ -1358,6 +1390,10 @@ void Ship::Save(DataWriter &out) const
 		out.Write("shields", levels.shields);
 		out.Write("hull", levels.hull);
 		out.Write("position", position.X(), position.Y());
+		if(isPlaced)
+			out.Write("placed");
+		if(isSkipRecharging)
+			out.Write("skip recharging");
 
 		for(const EnginePoint &point : enginePoints)
 		{
@@ -1476,12 +1512,12 @@ void Ship::Save(DataWriter &out) const
 		using EffectElement = pair<const Effect *const, int>;
 		auto effectSort = [](const EffectElement *lhs, const EffectElement *rhs)
 			{ return lhs->first->TrueName() < rhs->first->TrueName(); };
-		WriteSorted(explosionEffects, effectSort, [&out](const EffectElement &it)
+		WriteSorted(baseExplosionEffects, effectSort, [&out](const EffectElement &it)
 		{
 			if(it.second)
 				out.Write("explode", it.first->TrueName(), it.second);
 		});
-		WriteSorted(finalExplosions, effectSort, [&out](const EffectElement &it)
+		WriteSorted(baseFinalExplosions, effectSort, [&out](const EffectElement &it)
 		{
 			if(it.second)
 				out.Write("final explode", it.first->TrueName(), it.second);
@@ -1516,7 +1552,7 @@ const EsUuid &Ship::UUID() const noexcept
 
 
 
-void Ship::SetUUID(const EsUuid &id)
+void Ship::SetUUID(const EsUuid &id) const
 {
 	uuid.Clone(id);
 }
@@ -1633,6 +1669,8 @@ int64_t Ship::Strength() const
 
 double Ship::Attraction() const
 {
+	// You can't access the cargo hold of locked ships, but pirates don't know that,
+	// so locked ships still add to the attraction of your fleet.
 	return attraction;
 }
 
@@ -1640,7 +1678,53 @@ double Ship::Attraction() const
 
 double Ship::Deterrence() const
 {
-	return deterrence;
+	// Locked ships do not provide any deterrence since they can't use their weapons.
+	return locked ? 0. : deterrence;
+}
+
+
+
+bool Ship::CannotUnlock() const
+{
+	return cannotUnlock;
+}
+
+
+
+bool Ship::NeverLocked() const
+{
+	return neverLocked;
+}
+
+
+
+void Ship::SetLock(bool lock)
+{
+	locked = lock;
+}
+
+
+
+bool Ship::IsLocked() const
+{
+	return locked;
+}
+
+
+
+double Ship::RewiringMultiplier() const
+{
+	double rewiringMultiplier = baseRewiringMultiplier.value_or(1.) * GameData::GetGamerules().RewiringCostMultiplier();
+	if(landingPlanet && landingPlanet->GetGovernment())
+		rewiringMultiplier *= landingPlanet->GetGovernment()->RewiringMultiplier();
+	return max(0., rewiringMultiplier);
+}
+
+
+
+int64_t Ship::RewiringCost() const
+{
+	return baseAttributes.Cost() * RewiringMultiplier();
 }
 
 
@@ -1659,11 +1743,11 @@ vector<string> Ship::FlightCheck() const
 	double fuelChange = cache.fuelGeneration - cache.fuelConsumption;
 	double fuelCapacity = MaxFuel();
 	double fuel = fuelCapacity + fuelChange;
-	double thrust = cache.thrust;
-	double reverseThrust = cache.reverseThrust;
+	double thrust = InertialessMovement() ? cache.inertialessThrust : cache.thrust;
+	double reverseThrust = InertialessMovement() ? cache.inertialessBraking : cache.reverseThrust;
 	double afterburner = cache.afterburnerThrust;
-	double thrustEnergy = cache.thrustCost.energy;
-	double thrustHeat = cache.thrustCost.heat;
+	double thrustEnergy = InertialessMovement() ? cache.inertialessFlightCost.energy : cache.thrustCost.energy;
+	double thrustHeat = InertialessMovement() ? cache.inertialessFlightCost.heat : cache.thrustCost.heat;
 	double turn = cache.turn;
 	double turnEnergy = cache.turnCost.energy;
 	double turnHeat = cache.turnCost.heat;
@@ -1688,6 +1772,8 @@ vector<string> Ship::FlightCheck() const
 	// If no errors were found, check all warning conditions:
 	if(checks.empty())
 	{
+		if(locked)
+			checks.emplace_back("locked systems");
 		if(RequiredCrew() > bunks)
 			checks.emplace_back("insufficient bunks?");
 		if(IdleHeat() <= 0. && (thrustHeat < 0. || turnHeat < 0.))
@@ -1715,9 +1801,9 @@ vector<string> Ship::FlightCheck() const
 			if(fuelCapacity < navigation.JumpFuel())
 				checks.emplace_back("no fuel?");
 		}
-		for(const auto &it : outfits)
+		for(const auto &outfit : outfits | views::keys)
 		{
-			const Weapon *weapon = it.first->GetWeapon().get();
+			const Weapon *weapon = outfit->GetWeapon().get();
 			if(weapon && weapon->FiringEnergy() > energy)
 			{
 				checks.emplace_back("insufficient energy to fire?");
@@ -1745,11 +1831,27 @@ void Ship::SetVelocity(Point velocity)
 
 
 
+void Ship::SetFacing(Angle angle)
+{
+	this->angle = Angle();
+	Turn(angle);
+}
+
+
+
 // Instantiate a newly-created ship in-flight.
 void Ship::Place(Point position, Point velocity, Angle angle, bool isDeparting)
 {
 	this->position = position;
-	this->velocity = velocity;
+	// For inertialess flight ships that are placed in space, convert the
+	// velocity to the corresponding throttle that creates that much velocity.
+	if(InertialessMovement() && !isDeparting)
+	{
+		inertialessThrottle = min(1., velocity.Length() / MaxVelocity());
+		negateThrottle = false;
+	}
+	else
+		this->velocity = velocity;
 	this->angle = Angle();
 	Turn(angle);
 
@@ -1776,6 +1878,8 @@ void Ship::Place(Point position, Point velocity, Angle angle, bool isDeparting)
 	forget = 1;
 	targetShip.reset();
 	shipToAssist.reset();
+	explosionEffects.reset();
+	finalExplosions.reset();
 	ResetConfusion();
 	if(isDeparting)
 		lingerSteps = 0;
@@ -1809,7 +1913,7 @@ void Ship::Place(Point position, Point velocity, Angle angle, bool isDeparting)
 			effect.tick += Random::Int(effect.period + effect.random);
 	}
 	Angle syncedAngle = syncedEffects ? Angle(0.) : Angle::Random();
-	for(Decor decor : decorations)
+	for(Decor &decor : decorations)
 	{
 		decor.tick = decor.delay;
 		if(decor.behavior != DecorBehavior::STATIC)
@@ -1855,6 +1959,34 @@ void Ship::SetIsSpecial(bool special)
 bool Ship::IsSpecial() const
 {
 	return isSpecial;
+}
+
+
+
+void Ship::SetIsPlaced(bool placed)
+{
+	isPlaced = placed;
+}
+
+
+
+bool Ship::IsPlaced() const
+{
+	return isPlaced;
+}
+
+
+
+void Ship::SetSkipRecharging(bool skipRecharging)
+{
+	isSkipRecharging = skipRecharging;
+}
+
+
+
+bool Ship::IsSkipRecharging() const
+{
+	return isSkipRecharging;
 }
 
 
@@ -2157,7 +2289,7 @@ void Ship::Draw(DrawList &draw, optional<reference_wrapper<vector<Visual>>> visu
 	bool isDocked = parentCloakState.has_value();
 	double cloak = isDocked ? *parentCloakState : Cloaking();
 	bool drawCloaked = !isUi && IsYours() && cloak;
-	bool fancyCloak = Preferences::Has("Cloaked ship outlines");
+	bool fancyCloak = Preferences::Has(Preferences::SHIP_OUTLINES_CLOAKED);
 	const Swizzle *cloakSwizzle = GameData::Swizzles().Get(fancyCloak ? "cloak fancy base" : "cloak fast");
 
 	auto drawFighter = [&](const Ship::Bay &bay) -> void
@@ -2182,14 +2314,18 @@ void Ship::Draw(DrawList &draw, optional<reference_wrapper<vector<Visual>>> visu
 			if(effect.side != side || !(effect.activity & state) || effect.tick)
 				continue;
 
+			vector<Visual> &visualsRef = visuals->get();
 			for(int i = 0; i < effect.amount; ++i)
-				visuals->get().emplace_back(*effect.effect,
+			{
+				visualsRef.emplace_back(*effect.effect,
 					pos + zoom * facing.Rotate(effect.position),
 					isUi ? Point(0., 0.) : Velocity(),
 					facing + effect.angle,
 					Point(),
 					1.,
 					zoom);
+				visualsRef.back().AddFrameOffset(effect.delay);
+			}
 		}
 	};
 	auto drawSparks = [&, this](Ship::PlacementSide side) -> void
@@ -2200,23 +2336,19 @@ void Ship::Draw(DrawList &draw, optional<reference_wrapper<vector<Visual>>> visu
 		{
 			if(spark.side != side || !(spark.activity & state) || spark.tick)
 				continue;
-			CreateSparks(*visuals, spark.effect, spark.amount);
+			CreateSparks(*visuals, spark.effect, spark.amount, spark.delay);
 		}
 	};
 	auto drawEngineFlares = [&, this](uint8_t where)
 	{
 		if(isUi || isDocked)
 			return;
-		if(ThrustHeldFrames(Ship::ThrustKind::FORWARD) && !EnginePoints().empty())
-			DrawFlareSprites(*this, draw, EnginePoints(),
-				Attributes().FlareSprites(), where, false);
-		else if(ThrustHeldFrames(Ship::ThrustKind::REVERSE) && !ReverseEnginePoints().empty())
-			DrawFlareSprites(*this, draw, ReverseEnginePoints(),
-				Attributes().ReverseFlareSprites(), where, true);
-		if((ThrustHeldFrames(Ship::ThrustKind::LEFT) || ThrustHeldFrames(Ship::ThrustKind::RIGHT))
-			&& !SteeringEnginePoints().empty())
-			DrawFlareSprites(*this, draw, SteeringEnginePoints(),
-				Attributes().SteeringFlareSprites(), where, false);
+		if(ThrustHeldFrames(Ship::ThrustKind::FORWARD) || InertialessMovement())
+			DrawFlareSprites(*this, draw, EnginePoints(), attributes.FlareSprites(), where, false);
+		else if(ThrustHeldFrames(Ship::ThrustKind::REVERSE))
+			DrawFlareSprites(*this, draw, ReverseEnginePoints(), attributes.ReverseFlareSprites(), where, true);
+		if(ThrustHeldFrames(Ship::ThrustKind::LEFT) || ThrustHeldFrames(Ship::ThrustKind::RIGHT))
+			DrawFlareSprites(*this, draw, SteeringEnginePoints(), attributes.SteeringFlareSprites(), where, false);
 	};
 	auto drawHardpoint = [&, this](const Hardpoint &hardpoint) -> void
 	{
@@ -2249,6 +2381,7 @@ void Ship::Draw(DrawList &draw, optional<reference_wrapper<vector<Visual>>> visu
 			isUi ? Point(0., 0.) : Velocity(),
 			facing + decor.angle,
 			zoom);
+		body.AddFrameOffset(decor.delay);
 		if(body.InheritsParentSwizzle())
 			body.SetSwizzle(GetSwizzle());
 		drawObject(body);
@@ -2257,12 +2390,13 @@ void Ship::Draw(DrawList &draw, optional<reference_wrapper<vector<Visual>>> visu
 	{
 		if(isUi || isDocked)
 			return;
+		vector<Visual> &visualsRef = visuals->get();
 		for(const Ship::Leak &leak : activeLeaks)
 		{
 			// Leaks always "flicker" every other frame.
 			if(!Random::Int(2))
 				return;
-			visuals->get().emplace_back(*leak.effect,
+			visualsRef.emplace_back(*leak.effect,
 				pos + zoom * facing.Rotate(leak.location),
 				isUi ? Point(0., 0.) : Velocity(),
 				facing + leak.angle,
@@ -2315,11 +2449,11 @@ void Ship::Draw(DrawList &draw, optional<reference_wrapper<vector<Visual>>> visu
 void Ship::Launch(list<shared_ptr<Ship>> &ships, vector<Visual> &visuals)
 {
 	// Allow carried ships to launch from a disabled ship, but not from a ship that
-	// is landing, jumping, or cloaked. If already destroyed (e.g. self-destructing),
+	// is landing, jumping, cloaked, or locked. If already destroyed (e.g. self-destructing),
 	// eject any ships still docked, possibly destroying them in the process.
 	bool ejecting = IsDestroyed();
 	if(!ejecting && (!commands.Has(Command::DEPLOY) || zoom != 1.f || hyperspaceCount ||
-			(cloak && !cache.canDeployWhileCloaked)))
+			(cloak && !cache.canDeployWhileCloaked) || locked))
 		return;
 
 	for(Bay &bay : bays)
@@ -2344,8 +2478,8 @@ void Ship::Launch(list<shared_ptr<Ship>> &ships, vector<Visual> &visuals)
 				if(tookAmmo)
 				{
 					// Update the carried mass cache.
-					for(auto &&item : takenAmmo)
-						carriedMass += item.first->Mass() * item.second;
+					for(auto &[outfit, count] : takenAmmo)
+						carriedMass += outfit->Mass() * count;
 				}
 
 				// This ship will refuel naturally based on the carrier's fuel
@@ -2508,6 +2642,20 @@ shared_ptr<Ship> Ship::Board(bool autoPlunder, bool nonDocking)
 
 
 
+double Ship::BoardSelfDestructChance() const
+{
+	return cache.boardSelfDestruct ? cache.boardSelfDestruct : cache.selfDestruct;
+}
+
+
+
+double Ship::CaptureSelfDestructChance() const
+{
+	return cache.captureSelfDestruct ? cache.captureSelfDestruct : cache.selfDestruct;
+}
+
+
+
 // Scan the target, if able and commanded to. Return a ShipEvent bitmask
 // giving the types of scan that succeeded.
 int Ship::Scan(const PlayerInfo &player)
@@ -2549,7 +2697,7 @@ int Ship::Scan(const PlayerInfo &player)
 	// If instantly scanning very small ships is desirable, this can be removed.
 	// One point of scan opacity is the equivalent of an additional ton of cargo / outfit space
 	const double cargoSize = target->cache.cargoSpace + target->cache.cargoScanOpacity;
-	const double outfitsSize = target->cache.outfitCapacity + target->cache.outfitScanOpacity;
+	const double outfitsSize = target->cache.baseOutfitCapacity + target->cache.outfitScanOpacity;
 	double cargoDepth = max(SCAN_MIN_CARGO_SPACE, cargoSize) * SCAN_CARGO_FACTOR;
 	double outfitDepth = max(SCAN_MIN_OUTFIT_SPACE, outfitsSize) * SCAN_OUTFIT_FACTOR;
 
@@ -2558,9 +2706,7 @@ int Ship::Scan(const PlayerInfo &player)
 	int activeScanning = ShipEvent::NONE;
 	int result = ShipEvent::NONE;
 	auto doScan = [&distanceSquared, &startedScanning, &activeScanning, &result]
-			(double &elapsed, const double speed, const double scannerRangeSquared,
-					const double depth, const int event)
-	-> void
+		(double &elapsed, double speed, double scannerRangeSquared, double depth, int event) -> void
 	{
 		if(elapsed >= SCAN_TIME)
 			return;
@@ -2610,8 +2756,8 @@ int Ship::Scan(const PlayerInfo &player)
 		if(sounds.empty())
 			Audio::Play(Audio::Get("scan"), position, SoundCategory::SCAN);
 		else
-			for(const auto &sound : sounds)
-				Audio::Play(sound.first, position, SoundCategory::SCAN);
+			for(const auto &sound : sounds | views::keys)
+				Audio::Play(sound, position, SoundCategory::SCAN);
 	};
 	if(cache.silentScans)
 	{
@@ -2706,7 +2852,8 @@ void Ship::Fire(vector<Projectile> &projectiles, vector<Visual> &visuals, vector
 
 	// A ship that is about to die creates a special single-turn "projectile"
 	// representing its death explosion.
-	if(IsDestroyed() && explosionCount == explosionTotal && explosionWeapon)
+	if(IsDestroyed() && explosionWeapon && explosionEffects.has_value()
+			&& explosionCount == explosionEffects->TotalWeight())
 		projectiles.emplace_back(position, angle, explosionWeapon);
 
 	if(CannotAct(Ship::ActionType::FIRE))
@@ -2822,7 +2969,7 @@ Point Ship::FireTractorBeam(const Flotsam &flotsam, vector<Visual> &visuals)
 
 	double jamChance = CalculateJamChance(levels.scrambling);
 
-	bool opportunisticEscorts = !Preferences::Has("Turrets focus fire");
+	bool opportunisticEscorts = !Preferences::Has(Preferences::TURRETS_FOCUS_FIRE);
 	const vector<Hardpoint> &hardpoints = armament.Get();
 	for(unsigned i = 0; i < hardpoints.size(); ++i)
 	{
@@ -2882,7 +3029,7 @@ bool Ship::IsCapturable() const
 bool Ship::IsTargetable() const
 {
 	return (zoom == 1.f && !explosionRate && !forget && !isInvisible && !IsCloaked()
-		&& levels.hull >= 0. && hyperspaceCount < 70);
+		&& levels.hull >= 0. && GetHyperspaceFraction() < .7);
 }
 
 
@@ -2901,7 +3048,7 @@ bool Ship::IsIonized() const
 
 	// A ship can only be fully ionized if its engines or weapons require energy.
 	bool usesEnergy = RequiresMovementEnergy()
-		|| any_of(outfits.begin(), outfits.end(), [](const auto &it) -> bool {
+		|| ranges::any_of(outfits, [](const auto &it) -> bool {
 			const Weapon *weapon = it.first->GetWeapon().get();
 			return weapon && weapon->FiringEnergy() > 0.;
 		});
@@ -2977,7 +3124,13 @@ bool Ship::CannotAct(ActionType actionType) const
 		if(!Crew())
 			return true;
 	}
+	// Disabled ships can only communicate.
 	else if(isDisabled)
+		return true;
+	// Locked ships can still use their afterburner for movement,
+	// talk to the player to explain why they can't repair them,
+	// and board for the purpose of fighters docking with a carrier.
+	else if(locked && actionType != ActionType::AFTERBURNER && actionType != ActionType::BOARD)
 		return true;
 	// Fully uncloaked ships can take actions.
 	if(!cloak)
@@ -3025,14 +3178,14 @@ bool Ship::IsEnteringHyperspace() const
 
 bool Ship::IsHyperspacing() const
 {
-	return GetHyperspacePercentage() != 0;
+	return hyperspaceCount;
 }
 
 
 
-int Ship::GetHyperspacePercentage() const
+double Ship::GetHyperspaceFraction() const
 {
-	return hyperspaceCount;
+	return static_cast<double>(hyperspaceCount) / hyperspaceTravelFrames;
 }
 
 
@@ -3049,7 +3202,7 @@ double Ship::FuelUsedForHyperspacing() const
 {
 	if(!IsEnteringHyperspace())
 		return 0.;
-	return hyperspaceFuelCost * hyperspaceCount / 100.;
+	return hyperspaceFuelCost * hyperspaceCount / hyperspaceTravelFrames;
 }
 
 
@@ -3097,13 +3250,13 @@ bool Ship::IsReadyToJump(bool waitingIsReady) const
 		return false;
 
 	// Check if the target system is valid and there is enough fuel to jump.
-	pair<JumpType, double> jumpUsed = navigation.GetCheapestJumpType(targetSystem);
-	double fuelCost = jumpUsed.second;
+	ShipJumpNavigation::TravelDetails jumpUsed = navigation.GetCheapestJump(targetSystem);
+	double fuelCost = jumpUsed.fuelCost;
 	if(!fuelCost || levels.fuel < fuelCost)
 		return false;
 
 	Point direction = targetSystem->Position() - currentSystem->Position();
-	bool isJump = (jumpUsed.first == JumpType::JUMP_DRIVE);
+	bool isJump = (jumpUsed.type == JumpType::JUMP_DRIVE);
 	double scramThreshold = navigation.ScramThreshold();
 
 	// If the system has a departure distance the ship is only allowed to leave the system
@@ -3123,7 +3276,7 @@ bool Ship::IsReadyToJump(bool waitingIsReady) const
 		if(deviation > scramThreshold)
 			return false;
 	}
-	else if(velocity.Length() > navigation.JumpSpeed())
+	else if(velocity.Length() > max(navigation.JumpSpeedThreshold(), VELOCITY_ZERO))
 		return false;
 
 	if(!isJump)
@@ -3345,6 +3498,10 @@ int Ship::WasCaptured(const shared_ptr<Ship> &capturer)
 	levels.hull = min(max(levels.hull, minimumHull * 1.5), MaxHull());
 	isDisabled = false;
 
+	// A ship's computers will lock if accessed by an unauthorized source.
+	if(!neverLocked && GameData::GetGamerules().LockOnCapture())
+		locked = true;
+
 	// Set the new government.
 	government = capturer->GetGovernment();
 	ResetConfusion();
@@ -3481,9 +3638,13 @@ bool Ship::NeedsEnergy() const
 
 	// If movement itself produces energy, the ship doesn't need energy.
 	ResourceLevels available = AvailableResources();
-	if((cache.thrustCost.energy < 0. && available.FractionalUsage(cache.thrustCost))
-			|| (cache.reverseThrustCost.energy < 0. && available.FractionalUsage(cache.reverseThrustCost))
-			|| (cache.turnCost.energy < 0. && available.FractionalUsage(cache.turnCost))
+	bool inertialess = InertialessMovement();
+	if(inertialess && cache.inertialessFlightCost.energy < 0. && available.FractionalUsage(cache.inertialessFlightCost))
+		return false;
+	if(!inertialess && ((cache.thrustCost.energy < 0. && available.FractionalUsage(cache.thrustCost))
+			|| (cache.reverseThrustCost.energy < 0. && available.FractionalUsage(cache.reverseThrustCost))))
+		return false;
+	if((cache.turnCost.energy < 0. && available.FractionalUsage(cache.turnCost))
 			|| (cache.afterburnerThrustCost.energy < 0. && available.CanExpend(cache.afterburnerThrustCost)))
 		return false;
 
@@ -3718,7 +3879,7 @@ void Ship::AddCrew(int count)
 // Check if this is a ship that can be used as a flagship.
 bool Ship::CanBeFlagship() const
 {
-	return !cache.automaton && Crew() && !IsDisabled();
+	return !cache.automaton && Crew() && !IsDisabled() && !locked;
 }
 
 
@@ -3745,66 +3906,87 @@ double Ship::TurnRate() const
 
 
 
-double Ship::TrueTurnRate() const
-{
-	return TurnRate() * 1. / (1. + levels.slowness * .05);
-}
-
-
-
-double Ship::CrewTurnRate() const
-{
-	// If RequiredCrew() is 0, the ratio is either inf or nan, which should return 1.
-	return TurnRate() * min(1., static_cast<double>(Crew()) / RequiredCrew());
-}
-
-
-
-double Ship::Acceleration() const
-{
-	double thrust = cache.thrust;
-	return (thrust ? thrust : cache.afterburnerThrust) / InertialMass() * cache.accelerationMult;
-}
-
-
-
-double Ship::TrueAcceleration() const
-{
-	return Acceleration() * 1. / (1. + levels.slowness * .05);
-}
-
-
-
-double Ship::CrewAcceleration() const
-{
-	// If RequiredCrew() is 0, the ratio is either inf or nan, which should return 1.
-	return Acceleration() * min(1., static_cast<double>(Crew()) / RequiredCrew());
-}
-
-
-
 double Ship::MaxVelocity(bool withAfterburner) const
 {
 	// v * drag / mass == thrust / mass
 	// v * drag == thrust
 	// v = thrust / drag
-	double thrust = cache.thrust;
+	double thrust = InertialessMovement() ? cache.inertialessThrust : cache.thrust;
 	double afterburnerThrust = cache.afterburnerThrust;
 	return (thrust ? thrust + afterburnerThrust * withAfterburner : afterburnerThrust) / Drag();
 }
 
 
 
-double Ship::ReverseAcceleration() const
+double Ship::MaxReverseVelocity() const
 {
-	return cache.reverseThrust / InertialMass() * cache.accelerationMult;
+	// A ship with inertialess movement can't move in reverse.
+	return InertialessMovement() ? 0. : cache.reverseThrust / Drag();
 }
 
 
 
-double Ship::MaxReverseVelocity() const
+double Ship::Acceleration() const
 {
-	return cache.reverseThrust / Drag();
+	double thrust = InertialessMovement() ? cache.inertialessThrust : cache.thrust;
+	return (thrust ? thrust : cache.afterburnerThrust) / InertialMass() * cache.accelerationMult;
+}
+
+
+
+double Ship::ReverseAcceleration() const
+{
+	// Although inertialess ships can't move in reverse, return the braking
+	// acceleration so that AI treats reverse inertialess movement similar to having
+	// reverse thrusters.
+	double thrust = InertialessMovement() ? cache.inertialessBraking : cache.reverseThrust;
+	return thrust / InertialMass() * cache.accelerationMult;
+}
+
+
+
+double Ship::ReverseThrust() const
+{
+	// Although inertialess ships can't move in reverse, return the braking
+	// speed so that AI treats reverse inertialess movement similar to having
+	// reverse thrusters.
+	return InertialessMovement() ? cache.inertialessBraking : cache.reverseThrust;
+}
+
+
+
+double Ship::CrewErrorRate() const
+{
+	// If RequiredCrew() is 0, the ratio is either inf or nan, which should return 1.
+	return min(1., static_cast<double>(Crew()) / RequiredCrew());
+}
+
+
+
+double Ship::SlownessModifier() const
+{
+	return levels.slowness ? 1. / (1. + levels.slowness * .05) : 1.;
+}
+
+
+
+bool Ship::InertialessMovement() const
+{
+	return cache.inertialessThrust;
+}
+
+
+
+double Ship::InertialessThrottle() const
+{
+	return inertialessThrottle;
+}
+
+
+
+double Ship::InertialessThrottleStep(bool isBraking) const
+{
+	return (isBraking ? -ReverseAcceleration() : Acceleration()) / MaxVelocity();
 }
 
 
@@ -3824,27 +4006,17 @@ uint8_t Ship::ThrustHeldFrames(Ship::ThrustKind kind) const
 
 
 
-double Ship::CurrentSpeed() const
-{
-	return Velocity().Length();
-}
-
-
-
 // Apply a force to this ship, accelerating it. This might be from a weapon
 // impact, or from firing a weapon, for example.
 void Ship::ApplyForce(const Point &force, bool gravitational)
 {
-	if(gravitational)
-	{
-		// Treat all ships as if they have a mass of 400. This prevents
-		// gravitational hit force values from needing to be extremely
-		// small in order to have a reasonable effect.
-		acceleration += force / 400.;
+	if(cache.immovable)
 		return;
-	}
 
-	double currentMass = InertialMass();
+	// Gravitational forces treat all ships as if they have a mass of 400.
+	// This prevents gravitational hit force values from needing to be extremely
+	// small in order to have a reasonable effect.
+	double currentMass = gravitational ? 400. : InertialMass();
 	if(!currentMass)
 		return;
 
@@ -3887,7 +4059,7 @@ int Ship::BaysTotal(const string &category) const
 // not reserved for one of its existing escorts.
 bool Ship::CanCarry(const Ship &ship) const
 {
-	if(!HasBays() || !ship.CanBeCarried() || (IsYours() && !ship.IsYours()))
+	if(!HasBays() || !ship.CanBeCarried() || (IsYours() && !ship.IsYours()) || locked)
 		return false;
 	// Check only for the category that we are interested in.
 	const string &category = ship.attributes.Category();
@@ -3931,7 +4103,7 @@ bool Ship::Carry(const shared_ptr<Ship> &ship)
 
 	// NPC ships should always transfer cargo. Player ships should only
 	// transfer cargo if they set the AI preference.
-	const bool shouldTransferCargo = !IsYours() || Preferences::Has("Fighters transfer cargo");
+	const bool shouldTransferCargo = !IsYours() || Preferences::Has(Preferences::FIGHTERS_TRANSFER_CARGO);
 
 	for(Bay &bay : bays)
 		if((bay.category == category) && !bay.ship)
@@ -3945,6 +4117,7 @@ bool Ship::Carry(const shared_ptr<Ship> &ship)
 			ship->isThrusting = false;
 			ship->isReversing = false;
 			ship->isSteering = false;
+			ship->inertialessThrottle = 0.;
 			ship->commands.Clear();
 
 			// If this fighter collected anything in space, try to store it.
@@ -4045,6 +4218,9 @@ void Ship::Jettison(const string &commodity, int tons, bool wasAppeasing)
 	// jettisoning cargo would increase the ship's temperature.
 	levels.heat -= tons * MAXIMUM_TEMPERATURE * HeatFraction();
 
+	// If this outfit was jettisoned for the sake of appeasing an aggressor, don't
+	// allow other ships of the same government to pick it up so that it can succeed
+	// in distracting the aggressor.
 	const Government *notForGov = wasAppeasing ? GetGovernment() : nullptr;
 
 	for( ; tons > 0; tons -= Flotsam::TONS_PER_BOX)
@@ -4054,7 +4230,7 @@ void Ship::Jettison(const string &commodity, int tons, bool wasAppeasing)
 
 
 
-void Ship::Jettison(const Outfit *outfit, int count, bool wasAppeasing)
+void Ship::Jettison(const Outfit *outfit, int count, bool wasAppeasing, PlayerInfo *player)
 {
 	if(count < 0)
 		return;
@@ -4067,18 +4243,18 @@ void Ship::Jettison(const Outfit *outfit, int count, bool wasAppeasing)
 	if(isYours)
 		navigation.Recalibrate(*this);
 
-	JettisonOutfit(outfit, count, wasAppeasing);
+	JettisonOutfit(outfit, count, wasAppeasing, player);
 }
 
 
 
-void Ship::JettisonInstalled(const Outfit *outfit, int count, bool wasAppeasing)
+void Ship::JettisonInstalled(const Outfit *outfit, int count, bool wasAppeasing, PlayerInfo *player)
 {
 	if(count < 0 || !outfit->Get("can jettison"))
 		return;
 
 	AddOutfit(outfit, -count);
-	JettisonOutfit(outfit, count, wasAppeasing);
+	JettisonOutfit(outfit, count, wasAppeasing, player);
 }
 
 
@@ -4381,9 +4557,9 @@ void Ship::SetParent(const shared_ptr<Ship> &ship)
 
 
 
-void Ship::SetFormationPattern(const FormationPattern *formationToSet)
+void Ship::SetFormationPattern(const FormationPattern *formation)
 {
-	formationPattern = formationToSet;
+	formationPattern = formation;
 }
 
 
@@ -4509,13 +4685,6 @@ bool Ship::CanCommunicateWhileCloaked() const
 
 
 
-double Ship::ReverseThrust() const
-{
-	return cache.reverseThrust;
-}
-
-
-
 bool Ship::CanUseAfterburner() const
 {
 	if(!cache.afterburnerThrust)
@@ -4599,7 +4768,7 @@ bool Ship::HasFuelForCloak() const
 
 bool Ship::CanRecoverHullWhileCloaked() const
 {
-	if(cache.cloakedRepairMult > -1.)
+	if(!locked && cache.cloakedRepairMult > -1.)
 	{
 		if(cache.hullRepairRate > 0.)
 			return true;
@@ -4613,7 +4782,7 @@ bool Ship::CanRecoverHullWhileCloaked() const
 
 bool Ship::CanRecoverShieldsWhileCloaked() const
 {
-	if(cache.cloakedRegenMult > -1.)
+	if(!locked && cache.cloakedRegenMult > -1.)
 	{
 		if(cache.shieldRegenRate > 0.)
 			return true;
@@ -4632,7 +4801,7 @@ double Ship::TurretTurnMultiplier() const
 
 
 
-bool Ship::HasFuelGeneration() const
+bool Ship::SupportsFuelWeaponUsage() const
 {
 	double fuelGen = cache.fuelGeneration;
 	if(currentSystem)
@@ -4641,7 +4810,11 @@ bool Ship::HasFuelGeneration() const
 			cache.ramscoop, cache.solarCollection, cache.solarHeat);
 		fuelGen += generation.fuel;
 	}
-	return fuelGen > 0.;
+	// Only return true if this ship has at least enough fuel generation to generate
+	// fuel for one default hyperspace jump in three minutes (10800 frames, or 1 minute on fast-forward).
+	// Otherwise, any fuel this ship is capable of generating is probably too slow to matter.
+	static constexpr double FUEL_LIMIT = Outfit::DEFAULT_HYPERDRIVE_COST / 10800.;
+	return fuelGen > FUEL_LIMIT;
 }
 
 
@@ -4723,6 +4896,22 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 			Messages::Add({"Your " + DisplayModelName()
 				+ " \"" + GivenName() + "\" has been destroyed.",
 				GameData::MessageCategories().Get("high duplicating")});
+
+		// If the weapon that killed this ship has kill effects, they replace this
+		// ship's explosion effects.
+		const Weapon &weapon = damage.GetWeapon();
+		if(!weapon.KillEffects().empty())
+		{
+			explosionEffects = WeightedList<const Effect *>{};
+			for(const auto &[effect, count] : weapon.KillEffects())
+				explosionEffects->emplace_back(count, effect);
+		}
+		if(!weapon.KillFinalEffects().empty())
+		{
+			finalExplosions = map<const Effect *, int>{};
+			for(const auto &[effect, count] : weapon.KillFinalEffects())
+				(*finalExplosions)[effect] += count;
+		}
 	}
 
 	// Inflicted heat damage may also disable a ship, but does not trigger a "DISABLE" event by itself.
@@ -4805,11 +4994,26 @@ int Ship::StepDestroyed(vector<Visual> &visuals, list<shared_ptr<Flotsam>> &flot
 	if(!IsDestroyed())
 		return 0;
 	PauseAnimation();
+	if(!explosionEffects.has_value())
+	{
+		explosionEffects = WeightedList<const Effect *>{};
+		for(const auto &[effect, count] : baseExplosionEffects)
+			explosionEffects->emplace_back(count, effect);
+		for(const auto &[effect, count] : attributes.ShipExplosions())
+			explosionEffects->emplace_back(count, effect);
+	}
+	if(!finalExplosions.has_value())
+	{
+		finalExplosions = baseFinalExplosions;
+		for(const auto &[effect, count] : attributes.ShipFinalExplosions())
+			(*finalExplosions)[effect] += count;
+	}
 
 	// Make sure the shields are zero, as well as the hull.
 	levels.shields = 0.;
 
 	// Once we've created enough little explosions, die.
+	unsigned explosionTotal = explosionEffects->TotalWeight();
 	if(explosionCount == explosionTotal || forget)
 	{
 		if(!forget)
@@ -4821,7 +5025,7 @@ int Ship::StepDestroyed(vector<Visual> &visuals, list<shared_ptr<Flotsam>> &flot
 			int debrisCount = attributes.Mass() * .07;
 
 			// Estimate how many new visuals will be added during destruction.
-			visuals.reserve(visuals.size() + debrisCount + explosionTotal + finalExplosions.size());
+			visuals.reserve(visuals.size() + debrisCount + explosionTotal + finalExplosions->size());
 
 			for(int i = 0; i < debrisCount; ++i)
 			{
@@ -4832,28 +5036,31 @@ int Ship::StepDestroyed(vector<Visual> &visuals, list<shared_ptr<Flotsam>> &flot
 				visuals.emplace_back(*effect, effectPosition, effectVelocity, angle);
 			}
 
+			// Half of the effects that occurred while the ship was exploding
+			// also appear during the final explosion.
 			for(unsigned i = 0; i < explosionTotal / 2; ++i)
 				CreateExplosion(visuals, true);
-			for(const auto &it : finalExplosions)
-				visuals.emplace_back(*it.first, position, velocity, angle);
+			for(const auto &[explosion, count] : *finalExplosions)
+				for(int i = 0; i < count; ++i)
+					visuals.emplace_back(*explosion, position, velocity, angle);
 			// For everything in this ship's cargo hold there is a 25% chance
 			// that it will survive as flotsam.
-			for(const auto &it : cargo.Commodities())
-				Jettison(it.first, Random::Binomial(it.second, .25));
-			for(const auto &it : cargo.Outfits())
-				Jettison(it.first, Random::Binomial(it.second, .25));
-			// Ammunition has a default 5% chance to survive as flotsam.
-			for(const auto &it : outfits)
+			for(const auto &[commodity, count] : cargo.Commodities())
+				Jettison(commodity, Random::Binomial(count, .25));
+			for(const auto &[outfit, count] : cargo.Outfits())
+				Jettison(outfit, Random::Binomial(count, .25));
+			// Installed outfits map also have a chance to be dropped as flotsam.
+			for(const auto &[outfit, count] : outfits)
 			{
-				double flotsamChance = it.first->Get("flotsam chance");
+				double flotsamChance = outfit->Get("flotsam chance");
 				if(flotsamChance > 0.)
-					Jettison(it.first, Random::Binomial(it.second, flotsamChance));
+					Jettison(outfit, Random::Binomial(count, flotsamChance));
 				// 0 valued 'flotsamChance' means default, which is 5% for ammunition.
 				// At this point, negative values are the only non-zero values possible.
 				// Negative values override the default chance for ammunition
 				// so the outfit cannot be dropped as flotsam.
-				else if(it.first->Category() == "Ammunition" && !flotsamChance)
-					Jettison(it.first, Random::Binomial(it.second, .05));
+				else if(outfit->Category() == "Ammunition" && !flotsamChance)
+					Jettison(outfit, Random::Binomial(count, .05));
 			}
 			for(shared_ptr<Flotsam> &it : jettisoned)
 				it->Place(*this);
@@ -4980,7 +5187,7 @@ void Ship::DoGeneration()
 
 	// Shield and hull recharge. This uses whatever energy is left over from the
 	// previous frame, so that it will not steal energy from movement, etc.
-	if(!isDisabled)
+	if(!isDisabled && !locked)
 	{
 		// Priority of repairs:
 		// 1. Ship's own hull
@@ -4989,38 +5196,40 @@ void Ship::DoGeneration()
 		// 4. Shields of carried fighters
 		// 5. Transfer of excess energy and fuel to carried fighters.
 
-		ResourceLevels repairLevels = hullDelay ? cache.hullRepairWithDelayCost : cache.hullRepairCost;
+		// Convert a repair/regen cost into resource per unit of repair
+		// for simpler repair math.
+		auto CostPerRepairUnit = [](ResourceLevels &cost, double repair) -> void {
+			cost.energy /= repair;
+			cost.fuel /= repair;
+			cost.hull /= repair;
+		};
+
+		ResourceLevels repairCost = hullDelay ? cache.hullRepairWithDelayCost : cache.hullRepairCost;
 		double hullRemaining = (hullDelay ? cache.hullRepairRateWithDelay : cache.hullRepairRate)
 			* (1. + cache.cloakedRepairMult * Cloaking());
 		if(hullRemaining)
 		{
-			// Save hull repair costs as per unit of hull repaired.
-			repairLevels.energy /= hullRemaining;
-			repairLevels.fuel /= hullRemaining;
-			repairLevels.hull /= hullRemaining;
-			levels.DoRepair(levels.hull, hullRemaining, MaxHull(), repairLevels);
+			CostPerRepairUnit(repairCost, hullRemaining);
+			levels.DoRepair(levels.hull, hullRemaining, MaxHull(), repairCost);
 		}
 
-		ResourceLevels regenLevels = shieldDelay ? cache.shieldRegenWithDelayCost : cache.shieldRegenCost;
+		ResourceLevels regenCost = shieldDelay ? cache.shieldRegenWithDelayCost : cache.shieldRegenCost;
 		double shieldsRemaining = (shieldDelay ? cache.shieldRegenRateWithDelay : cache.shieldRegenRate)
 			* (1. + cache.cloakedRegenMult * Cloaking());
 		if(shieldsRemaining)
 		{
-			// Save shield regen costs as per unit of shield regenerated.
-			regenLevels.energy /= shieldsRemaining;
-			regenLevels.fuel /= shieldsRemaining;
-			regenLevels.hull /= shieldsRemaining;
-			levels.DoRepair(levels.shields, shieldsRemaining, MaxShields(), regenLevels);
+			CostPerRepairUnit(regenCost, shieldsRemaining);
+			levels.DoRepair(levels.shields, shieldsRemaining, MaxShields(), regenCost);
 		}
 
-		if(!bays.empty())
+		// If this ship is carrying fighters, determine their repair priority.
+		vector<pair<double, Ship *>> carried;
+		for(const Bay &bay : bays)
+			if(bay.ship)
+				carried.emplace_back(1. - bay.ship->HealthFraction(), bay.ship.get());
+		if(!carried.empty())
 		{
-			// If this ship is carrying fighters, determine their repair priority.
-			vector<pair<double, Ship *>> carried;
-			for(const Bay &bay : bays)
-				if(bay.ship)
-					carried.emplace_back(1. - bay.ship->HealthFraction(), bay.ship.get());
-			sort(carried.begin(), carried.end(), (isYours && Preferences::Has(FIGHTER_REPAIR))
+			ranges::sort(carried, (isYours && Preferences::Has(FIGHTER_REPAIR))
 				// Players may use a parallel strategy, to launch fighters in waves.
 				? [] (const pair<double, Ship *> &lhs, const pair<double, Ship *> &rhs)
 					{ return lhs.first > rhs.first; }
@@ -5031,35 +5240,56 @@ void Ship::DoGeneration()
 			);
 
 			// Apply shield and hull repair to carried fighters.
-			for(const pair<double, Ship *> &it : carried)
+			ResourceLevels dockedRepairCost = cache.dockedHullRepairCost;
+			double dockedHullRemaining = cache.dockedHullRepairRate;
+			if(dockedHullRemaining)
+				CostPerRepairUnit(dockedRepairCost, dockedHullRemaining);
+			ResourceLevels dockedRegenCost = cache.dockedShieldRegenCost;
+			double dockedShieldsRemaining = cache.dockedShieldRegenRate;
+			if(dockedShieldsRemaining)
+				CostPerRepairUnit(dockedRegenCost, dockedShieldsRemaining);
+			for(const auto &ship : carried | views::values)
 			{
-				Ship &ship = *it.second;
+				// Use docked repair attributes before using the overflow of the
+				// main repair attributes, as docked repair is expected to be
+				// more resource efficient.
+				if(dockedHullRemaining)
+					levels.DoRepair(ship->levels.hull, dockedHullRemaining, ship->MaxHull(), dockedRepairCost);
+				if(dockedShieldsRemaining)
+					levels.DoRepair(ship->levels.shields, dockedShieldsRemaining, ship->MaxShields(), dockedRegenCost);
 				if(!hullDelay && hullRemaining)
-					levels.DoRepair(ship.levels.hull, hullRemaining, ship.MaxHull(), repairLevels);
+					levels.DoRepair(ship->levels.hull, hullRemaining, ship->MaxHull(), repairCost);
 				if(!shieldDelay && shieldsRemaining)
-					levels.DoRepair(ship.levels.shields, shieldsRemaining, ship.MaxShields(), regenLevels);
+					levels.DoRepair(ship->levels.shields, shieldsRemaining, ship->MaxShields(), regenCost);
 			}
+			levels.heat += cache.dockedHeatGeneration;
 
 			// Now that there is no more need to use energy for hull and shield
 			// repair, if there is still excess energy, transfer it.
 			double energyRemaining = levels.energy - MaxEnergy();
-			double fuelRemaining = levels.fuel - MaxFuel();
-			for(const pair<double, Ship *> &it : carried)
+			double fuelRemaining = max(0., levels.fuel - MaxFuel()) + cache.dockedFuelGeneration;
+			double dockedEnergyRemaining = cache.dockedEnergyGeneration;
+			ResourceLevels dockedEnergyCost;
+			if(dockedEnergyRemaining)
+				dockedEnergyCost.heat = cache.dockedEnergyHeat / dockedEnergyRemaining;
+			for(const auto &ship : carried | views::values)
 			{
-				Ship &ship = *it.second;
+				// Use excess energy before generating more from docked energy generation, since
+				// the excess energy is guaranteed to be free.
 				if(energyRemaining > 0.)
-					Transfer(ship.levels.energy, energyRemaining, ship.MaxEnergy());
+					Transfer(ship->levels.energy, energyRemaining, ship->MaxEnergy());
+				if(dockedEnergyRemaining)
+					levels.DoRepair(ship->levels.energy, dockedEnergyRemaining, ship->MaxEnergy(), dockedEnergyCost);
 				if(fuelRemaining > 0.)
-					Transfer(ship.levels.fuel, fuelRemaining, ship.MaxFuel());
+					Transfer(ship->levels.fuel, fuelRemaining, ship->MaxFuel());
 			}
 
 			// Carried ships can recharge energy from their parent's batteries,
 			// if they are preparing for deployment.
-			for(const pair<double, Ship *> &it : carried)
+			for(const auto &ship : carried | views::values)
 			{
-				Ship &ship = *it.second;
-				if(ship.HasDeployOrder())
-					Transfer(ship.levels.energy, levels.energy, ship.MaxEnergy());
+				if(ship->HasDeployOrder())
+					Transfer(ship->levels.energy, levels.energy, ship->MaxEnergy());
 			}
 		}
 		// Decrease the shield and hull delays by 1 now that shield generation
@@ -5067,8 +5297,10 @@ void Ship::DoGeneration()
 		shieldDelay = max(0, shieldDelay - 1);
 		hullDelay = max(0, hullDelay - 1);
 	}
-	// Let the ship repair itself when disabled if it has the appropriate attribute.
-	if(isDisabled && cache.recoveryTime)
+
+	// Let the ship repair itself when disabled due to low hull if it has the appropriate attribute.
+	bool wasDisabled = levels.hull < minimumHull;
+	if(wasDisabled && !locked && cache.recoveryTime)
 	{
 		disabledRecoveryCounter += 1;
 		const ResourceLevels &recoveryCost = cache.recoveryCost;
@@ -5081,13 +5313,34 @@ void Ship::DoGeneration()
 			disabledRecoveryCounter = 0;
 			levels.hull = min(max(levels.hull, minimumHull * 1.5), MaxHull());
 			isDisabled = false;
+			wasDisabled = false;
 		}
 	}
+	// A ship that is disabled due to low hull may also be on a self destruct timer.
+	// Player ships can't self destruct.
+	if(!isYours && (cache.selfDestructTime || cache.randomSelfDestructTime))
+	{
+		if(wasDisabled)
+		{
+			// This is the first frame this ship spent disabled.
+			// Initialize the self destruct sequence.
+			if(!selfDestructCounter)
+			{
+				selfDestructCounter = cache.selfDestructTime;
+				if(cache.randomSelfDestructTime)
+					selfDestructCounter += Random::Int(cache.randomSelfDestructTime);
+			}
+			if(--selfDestructCounter <= 0)
+				SelfDestruct();
+		}
+		else
+			selfDestructCounter = 0;
+	}
 
-	// Handle ionization effects, etc.
-	bool wasDisabled = levels.hull < minimumHull;
+	// Handle status effects. Certain status effects may cause a ship to become disabled or destroyed,
+	// hence checking if the ship was already disabled or destroyed prior to this point.
 	bool wasDestroyed = IsDestroyed();
-	DoStatusEffects(isDisabled);
+	DoStatusEffects(isDisabled || locked);
 
 	// When ships recharge, what actually happens is that they can exceed their
 	// maximum capacity for the rest of the turn, but must be clamped to the
@@ -5200,8 +5453,10 @@ void Ship::DoJettison(list<shared_ptr<Flotsam>> &flotsam)
 
 void Ship::DoCloakDecision()
 {
-	if(isInvisible)
+	// You cannot cloak if you do not have complete control over a ship's computer.
+	if(isInvisible || locked)
 		return;
+
 	// If you are forced to decloak (e.g. by running out of fuel) you can't
 	// initiate cloaking again until you are fully decloaked.
 	if(!cloak)
@@ -5255,19 +5510,24 @@ bool Ship::DoHyperspaceLogic(vector<Visual> &visuals)
 	// Enter hyperspace.
 	int direction = hyperspaceSystem ? 1 : -1;
 	hyperspaceCount += direction;
-	// Number of frames it takes to enter or exit hyperspace.
-	static const int HYPER_C = 100;
-	// Rate the ship accelerate and slow down when exiting hyperspace.
-	static const double HYPER_A = 2.;
-	static const double HYPER_D = 1000.;
+	// The rate the ship accelerates and decelerates when entering and exiting hyperspace.
+	// Scale with the travel time so that ships all have the same exit distance.
+	// Kinematics: initial_velocity * time + 1/2 * acceleration * time^2 = travel distance
+	// Initial velocity when jumping is practically zero, so just taking the second term:
+	// acceleration = 2 * travel distance / time^2
+	// The exact exit distance comes from the default travel time of 100 frames and default acceleration of 2.
+	static constexpr double HYPER_EXIT_DISTANCE = 10000.;
+	const double HYPER_A = 2. * HYPER_EXIT_DISTANCE / (hyperspaceTravelFrames * hyperspaceTravelFrames);
+	// The desired stopping distance from the target point.
+	constexpr double HYPER_D = 1000.;
 	if(hyperspaceSystem)
-		levels.fuel -= hyperspaceFuelCost / HYPER_C;
+		levels.fuel -= hyperspaceFuelCost / hyperspaceTravelFrames;
 
 	// Create the particle effects for the jump drive. This may create 100
 	// or more particles per ship per turn at the peak of the jump.
 	if(isUsingJumpDrive && !forget)
 	{
-		double sparkAmount = hyperspaceCount * Width() * Height() * .000006;
+		double sparkAmount = 100. * GetHyperspaceFraction() * Width() * Height() * .000006;
 		const map<const Effect *, double> &jumpEffects = attributes.JumpEffects();
 		if(jumpEffects.empty())
 			CreateSparks(visuals, "jump drive", sparkAmount);
@@ -5280,7 +5540,7 @@ bool Ship::DoHyperspaceLogic(vector<Visual> &visuals)
 		}
 	}
 
-	if(hyperspaceCount == HYPER_C)
+	if(hyperspaceCount == hyperspaceTravelFrames)
 	{
 		// Track the movements of mission NPCs.
 		if(isSpecial && !isYours)
@@ -5344,8 +5604,7 @@ bool Ship::DoHyperspaceLogic(vector<Visual> &visuals)
 
 		// Have all ships exit hyperspace at the same distance so that
 		// your escorts always stay with you.
-		double distance = (HYPER_C * HYPER_C) * .5 * HYPER_A + HYPER_D;
-		distance += extraArrivalDistance;
+		double distance = HYPER_EXIT_DISTANCE + HYPER_D + extraArrivalDistance;
 		position = (target - distance * angle.Unit());
 		position += hyperspaceOffset;
 		// Make sure your velocity is in exactly the direction you are
@@ -5393,6 +5652,20 @@ bool Ship::DoHyperspaceLogic(vector<Visual> &visuals)
 		if(length > 1000.)
 			hyperspaceOffset *= 1000. / length;
 	}
+	// For inertialess flight ships, convert the velocity to the
+	// corresponding throttle that creates that much velocity.
+	if(InertialessMovement())
+	{
+		inertialessThrottle = min(1., velocity.Length() / MaxVelocity());
+		// The ship starts moving under its own engine power after
+		// exiting hyperspace, so remove the velocity that was being
+		// applied by this function and let DoMovement take over.
+		if(!hyperspaceCount)
+		{
+			velocity = Point();
+			negateThrottle = false;
+		}
+	}
 
 	return true;
 }
@@ -5412,8 +5685,7 @@ bool Ship::DoLandingLogic()
 	if(isDisabled)
 		landingPlanet = nullptr;
 
-	float landingSpeed = cache.landingSpeed;
-	landingSpeed = landingSpeed > 0 ? landingSpeed : .02f;
+	float landingSpeed = cache.landingSpeed > 0 ? cache.landingSpeed : .02f;
 	// Special ships do not disappear forever when they land; they
 	// just slowly refuel.
 	if(landingPlanet && zoom)
@@ -5459,6 +5731,7 @@ bool Ship::DoLandingLogic()
 			SetTargetFlotsam(nullptr);
 			SetTargetShip(nullptr);
 			SetTargetStellar(nullptr);
+			inertialessThrottle = 0.;
 
 			zoom = 0.f;
 		}
@@ -5478,6 +5751,20 @@ bool Ship::DoLandingLogic()
 	// scaled based on how small it is now.
 	if(zoom > 0.f)
 		position += velocity * zoom;
+	// For inertialess flight ships, convert the launch velocity to the
+	// corresponding throttle that creates that much velocity.
+	if(InertialessMovement())
+	{
+		inertialessThrottle = velocity.Length() / MaxVelocity();
+		// The ship starts moving under its own engine power after
+		// it finishes taking off, so remove the velocity that was being
+		// applied by this function and let DoMovement take over.
+		if(zoom == 1.)
+		{
+			velocity = Point();
+			negateThrottle = false;
+		}
+	}
 
 	return true;
 }
@@ -5495,9 +5782,10 @@ void Ship::DoInitializeMovement()
 	else if(commands.Has(Command::JUMP) && IsReadyToJump())
 	{
 		hyperspaceSystem = GetTargetSystem();
-		auto [jumpType, fuelCost] = navigation.GetCheapestJumpType(hyperspaceSystem);
+		auto [jumpType, fuelCost, travelFrames] = navigation.GetCheapestJump(hyperspaceSystem);
 		isUsingJumpDrive = (jumpType == JumpType::JUMP_DRIVE);
 		hyperspaceFuelCost = fuelCost;
+		hyperspaceTravelFrames = travelFrames;
 	}
 }
 
@@ -5522,7 +5810,7 @@ void Ship::StepPilot()
 		{
 			if(!parent.lock())
 				Messages::Add(*GameData::Messages().Get("undercrewed flagship"));
-			else if(Preferences::Has("Extra fleet status messages"))
+			else if(Preferences::Has(Preferences::HUD_EXTRA_STATUS_MSGS))
 				Messages::Add({"The " + givenName + " is moving erratically because there are not enough crew to pilot it.",
 					GameData::MessageCategories().Get("low")});
 		}
@@ -5541,13 +5829,40 @@ void Ship::DoMovement(bool &isUsingAfterburner)
 
 	double mass = InertialMass();
 	double dragForce = DragForce();
-	double slowMultiplier = 1. / (1. + levels.slowness * .05);
+	double maxVelocity = MaxVelocity();
+	double slowMultiplier = SlownessModifier();
+
+	bool inertialess = InertialessMovement();
+	const ResourceLevels &inertialessFlightCost = cache.inertialessFlightCost;
 
 	// Ships that can't move due to being disabled or a lack of energy should drift to a stop.
-	if(isDisabled || NeedsEnergy())
-		velocity *= 1. - dragForce;
-	else if(!pilotError)
+	bool drift = isDisabled || NeedsEnergy();
+	if(drift)
 	{
+		velocity *= 1. - dragForce;
+		inertialessThrottle = 0.;
+	}
+	else if(inertialess && inertialessThrottle)
+	{
+		// Remove the influence that inertialess flight had on the previous frame's velocity.
+		// Do this before movement handling this frame changes the throttle or facing angle.
+		if(negateThrottle)
+			velocity -= maxVelocity * inertialessThrottle * angle.Unit();
+		// If the ship doesn't have enough resources to expend on inertialess flight,
+		// then force a back command to slow down and reduce the flight cost. If the ship
+		// continues to not have enough resources, then this will eventually bring it to
+		// a stop.
+		if(!AvailableResources().CanExpend(inertialessFlightCost * inertialessThrottle))
+		{
+			commands.Set(Command::BACK);
+			commands.Clear(Command::FORWARD);
+		}
+	}
+
+	// Handle movement commands.
+	if(!drift && !pilotError)
+	{
+		// Handle turning.
 		if(commands.Turn())
 		{
 			// Check if we are able to turn.
@@ -5570,34 +5885,55 @@ void Ship::DoMovement(bool &isUsingAfterburner)
 				Turn(commands.Turn() * TurnRate() * slowMultiplier);
 			}
 		}
+
+		// Handle thrusting.
 		double thrustCommand = commands.Has(Command::FORWARD) - commands.Has(Command::BACK);
-		double thrust = 0.;
+		bool hasThrust = false;
 		if(thrustCommand)
 		{
-			// Check if we are able to apply this thrust.
-			const ResourceLevels &thrustCost = (thrustCommand > 0.) ? cache.thrustCost : cache.reverseThrustCost;
-			thrustCommand *= AvailableResources().FractionalUsage(thrustCost);
-			if(thrustCommand)
+			if(inertialess)
 			{
-				// If a reverse thrust is commanded and the capability does not
-				// exist, ignore it (do not even slow under drag).
+				hasThrust = true;
 				isThrusting = (thrustCommand > 0.);
-				isReversing = !isThrusting && cache.reverseThrust;
-				thrust = isThrusting ? cache.thrust : cache.reverseThrust;
-				IncrementThrusterHeld(isReversing ? ThrustKind::REVERSE : ThrustKind::FORWARD);
-				if(thrust)
+				isReversing = !isThrusting;
+				// The thrust commands increase or decrease the throttle on inertialess thrusters instead
+				// of acting on acceleration.
+				inertialessThrottle += InertialessThrottleStep(!isThrusting) * slowMultiplier;
+				inertialessThrottle = clamp(inertialessThrottle, 0., 1.);
+				// Interpret bringing the throttle to 0 as a stop command so that the
+				// code further down to cheat off any final velocity runs.
+				if(!inertialessThrottle && isReversing)
+					commands.Set(Command::STOP);
+			}
+			else
+			{
+				// Check if we are able to apply this thrust.
+				const ResourceLevels &thrustCost = (thrustCommand > 0.) ? cache.thrustCost : cache.reverseThrustCost;
+				thrustCommand *= AvailableResources().FractionalUsage(thrustCost);
+				if(thrustCommand)
 				{
-					levels.Damage(thrustCost, fabs(thrustCommand));
-					acceleration += angle.Unit() * thrustCommand * (isThrusting ? Acceleration() : ReverseAcceleration());
+					// If a reverse thrust is commanded and the capability does not
+					// exist, ignore it (do not even slow under drag).
+					isThrusting = (thrustCommand > 0.);
+					isReversing = !isThrusting && cache.reverseThrust;
+					double thrust = isThrusting ? cache.thrust : cache.reverseThrust;
+					hasThrust = thrust;
+					IncrementThrusterHeld(isReversing ? ThrustKind::REVERSE : ThrustKind::FORWARD);
+					if(hasThrust)
+					{
+						levels.Damage(thrustCost, fabs(thrustCommand));
+						acceleration += angle.Unit() * thrustCommand * cache.accelerationMult * thrust / mass;
+					}
 				}
 			}
 		}
-		bool applyAfterburner = (commands.Has(Command::AFTERBURNER) || (thrustCommand > 0. && !thrust))
-				&& !CannotAct(Ship::ActionType::AFTERBURNER);
-		if(applyAfterburner)
+
+		// Handle the afterburner. If a forward command was sent and the ship has no forward thrusters,
+		// treat it as an afterburner command.
+		if((commands.Has(Command::AFTERBURNER) || (isThrusting && !hasThrust)) && !CannotAct(ActionType::AFTERBURNER))
 		{
 			const ResourceLevels &afterburnerCost = cache.afterburnerThrustCost;
-			thrust = cache.afterburnerThrust;
+			double thrust = cache.afterburnerThrust;
 			if(thrust && AvailableResources().CanExpend(afterburnerCost))
 			{
 				levels.Damage(afterburnerCost);
@@ -5608,6 +5944,35 @@ void Ship::DoMovement(bool &isUsingAfterburner)
 			}
 		}
 	}
+
+	// Apply inertialess thrust prior to applying acceleration, so that the velocity
+	// from inertialess throttling can be used in the drag acceleration calculation.
+	if(inertialess && !drift)
+	{
+		// A ship with inertialess movement bleeds any velocity that doesn't come from the
+		// inertialess thrusters. Without this, an inertialess ship would continually accrue
+		// velocity from external forces due to the inertialess velocity not acting upon
+		// acceleration. This is done prior to handling this frame's acceleration so that
+		// we're only bleeding last frame's external velocity.
+		// This drag force is increased at low throttle.
+		velocity *= max(0., 1. - dragForce * (1. + (1. - inertialessThrottle)));
+		if(inertialessThrottle)
+		{
+			// Inertialess thrust is velocity applied toward the facing direction.
+			velocity += maxVelocity * inertialessThrottle * angle.Unit();
+			// This velocity must be negated next frame.
+			negateThrottle = true;
+			// The inertialess flight cost is constantly spent and scales with the throttle,
+			// even if no movement command was sent this frame. If the ship doesn't have
+			// enough resources to fully expend on inertialess movement, then it'll be forced
+			// to slow down next frame, as opposed to the speed dropping sharply at the loss of
+			// resources.
+			double scale = min(inertialessThrottle, AvailableResources().FractionalUsage(inertialessFlightCost));
+			levels.Damage(inertialessFlightCost, scale);
+		}
+	}
+
+	// Apply acceleration accrued from all sources this frame to the ship's velocity.
 	if(acceleration)
 	{
 		acceleration *= slowMultiplier;
@@ -5625,16 +5990,25 @@ void Ship::DoMovement(bool &isUsingAfterburner)
 			// when trying to stop and ending up headed in the other direction.
 			if(commands.Has(Command::STOP))
 			{
-				// How much acceleration would it take to come to a stop in the
-				// direction normal to the ship's current facing? This is only
-				// possible if the acceleration plus drag vector is in the
-				// opposite direction from the velocity vector when both are
-				// projected onto the current facing vector, and the acceleration
-				// vector is the larger of the two.
-				double vNormal = velocity.Dot(angle.Unit());
-				double aNormal = dragAcceleration.Dot(angle.Unit());
-				if((aNormal > 0.) != (vNormal > 0.) && fabs(aNormal) > fabs(vNormal))
-					dragAcceleration = -vNormal * angle.Unit();
+				if(cache.instantBraking)
+				{
+					velocity = Point();
+					inertialessThrottle = 0.;
+					dragAcceleration = Point();
+				}
+				else
+				{
+					// How much acceleration would it take to come to a stop in the
+					// direction normal to the ship's current facing? This is only
+					// possible if the acceleration plus drag vector is in the
+					// opposite direction from the velocity vector when both are
+					// projected onto the current facing vector, and the acceleration
+					// vector is the larger of the two.
+					double vNormal = velocity.Dot(angle.Unit());
+					double aNormal = dragAcceleration.Dot(angle.Unit());
+					if((aNormal > 0.) != (vNormal > 0.) && fabs(aNormal) > fabs(vNormal))
+						dragAcceleration = -vNormal * angle.Unit();
+				}
 			}
 			velocity += dragAcceleration;
 		}
@@ -5670,6 +6044,7 @@ void Ship::StepTargeting()
 		}
 		if(isBoarding && !pilotError)
 		{
+			inertialessThrottle = 0.;
 			Angle facing = angle;
 			bool left = target->Unit().Cross(facing.Unit()) < 0.;
 			double turn = left - !left;
@@ -5698,12 +6073,13 @@ void Ship::StepTargeting()
 				else
 				{
 					isBoarding = false;
-					bool isEnemy = government->IsEnemy(target->government);
-					if(isEnemy && Random::Real() < target->cache.selfDestruct)
+					if(!target->IsYours() && government->IsEnemy(target->government)
+						&& Random::Real() < target->BoardSelfDestructChance())
 					{
-						Messages::Add({"The " + target->DisplayModelName() + " \"" + target->GivenName()
-							+ "\" has activated its self-destruct mechanism.",
-							GameData::MessageCategories().Get("high")});
+						if(isYours)
+							Messages::Add({"The " + target->DisplayModelName() + " \"" + target->GivenName()
+								+ "\" has activated its self-destruct mechanism.",
+								GameData::MessageCategories().Get("high")});
 						GetTargetShip()->SelfDestruct();
 					}
 					else
@@ -5716,13 +6092,13 @@ void Ship::StepTargeting()
 	// Clear your target if it is destroyed. This is only important for NPCs,
 	// because ordinary ships cease to exist once they are destroyed.
 	target = GetTargetShip();
-	if(target && target->IsDestroyed() && target->explosionCount >= target->explosionTotal)
+	if(target && target->IsDestroyed() && target->explosionEffects.has_value()
+			&& target->explosionCount >= target->explosionEffects->TotalWeight())
 		targetShip.reset();
 }
 
 
 
-// Finally, move the ship and create any movement visuals.
 void Ship::DoEngineVisuals(vector<Visual> &visuals, bool isUsingAfterburner) const
 {
 	if(isUsingAfterburner && !Attributes().AfterburnerEffects().empty())
@@ -5748,8 +6124,8 @@ void Ship::DoEngineVisuals(vector<Visual> &visuals, bool isUsingAfterburner) con
 
 bool Ship::RequiresMovementEnergy() const
 {
-	bool hasForwardThrust = cache.thrust;
-	return cache.thrustCost.energy > 0.
+	bool hasForwardThrust = InertialessMovement() || cache.thrust;
+	return (InertialessMovement() ? cache.inertialessFlightCost.energy > 0. : cache.thrustCost.energy > 0.)
 		|| (!hasForwardThrust && cache.reverseThrustCost.energy > 0.)
 		|| cache.turnCost.energy > 0.
 		|| (!hasForwardThrust && !cache.reverseThrust && cache.afterburnerThrustCost.energy > 0.);
@@ -5785,10 +6161,12 @@ void Ship::RemoveEscort(const Ship &ship)
 
 void Ship::CreateExplosion(vector<Visual> &visuals, bool spread)
 {
-	if(!HasSprite() || !GetMask().IsLoaded() || explosionEffects.empty())
+	if(!HasSprite() || !GetMask().IsLoaded() || !explosionEffects.has_value() || explosionEffects->empty())
 		return;
 
-	// Bail out if this loops enough times, just in case.
+	// Pick a random point within the ship sprite. If it lands within the ship's
+	// collision mask, create the explosion. Bail out if this loops enough times,
+	// just in case we keep landing outside of the collision mask.
 	for(int i = 0; i < 10; ++i)
 	{
 		Point point((Random::Real() - .5) * Width(),
@@ -5796,21 +6174,14 @@ void Ship::CreateExplosion(vector<Visual> &visuals, bool spread)
 		if(GetMask().Contains(point, Angle()))
 		{
 			// Pick an explosion.
-			int type = Random::Int(explosionTotal);
-			auto it = explosionEffects.begin();
-			for( ; it != explosionEffects.end(); ++it)
-			{
-				type -= it->second;
-				if(type < 0)
-					break;
-			}
+			const Effect *explosion = explosionEffects->Get();
 			Point effectVelocity = velocity;
 			if(spread)
 			{
 				double scale = .04 * (Width() + Height());
 				effectVelocity += Angle::Random().Unit() * (scale * Random::Real());
 			}
-			visuals.emplace_back(*it->first, angle.Rotate(point) + position, effectVelocity, angle);
+			visuals.emplace_back(*explosion, angle.Rotate(point) + position, effectVelocity, angle);
 			++explosionCount;
 			return;
 		}
@@ -5852,20 +6223,20 @@ double Ship::CalculateDeterrence() const
 					+ weapon->RelativeHullDamage() * MaxHull()
 					+ weapon->CorrosionDamage() * 100.;
 
-			// Other damage types don't outright destroy ships, so they aren't considered
-			// as heavily in the strength of a weapon.
-			double energyFactor = weapon->EnergyDamage()
-					+ weapon->RelativeEnergyDamage() * MaxEnergy()
-					+ weapon->IonDamage() * 100.;
-			double heatFactor = weapon->HeatDamage()
-					+ weapon->RelativeHeatDamage() * MaxHeat()
-					+ weapon->BurnDamage() * 100.;
-			double fuelFactor = weapon->FuelDamage()
-					+ weapon->RelativeFuelDamage() * MaxFuel()
-					+ weapon->LeakDamage() * 100.;
-			double scramblingFactor = weapon->ScramblingDamage() * 100.;
-			double slowingFactor = weapon->SlowingDamage() * 100.;
-			double disruptionFactor = weapon->DisruptionDamage() * 100.;
+		// Other damage types don't outright destroy ships, so they aren't considered
+		// as heavily in the strength of a weapon.
+		double energyFactor = weapon->EnergyDamage()
+				+ weapon->RelativeEnergyDamage() * MaxEnergy()
+				+ weapon->IonDamage() * 100.;
+		double heatFactor = weapon->HeatDamage()
+				+ weapon->RelativeHeatDamage() * MaxHeat()
+				+ weapon->BurnDamage() * 100.;
+		double fuelFactor = weapon->FuelDamage()
+				+ weapon->RelativeFuelDamage() * MaxFuel()
+				+ weapon->LeakDamage() * 100.;
+		double scramblingFactor = weapon->ScramblingDamage() * 100.;
+		double slowingFactor = weapon->SlowingDamage() * 100.;
+		double disruptionFactor = weapon->DisruptionDamage() * 100.;
 
 			// Disabled and asteroid damage are ignored because they don't matter in combat.
 
@@ -5887,28 +6258,30 @@ void Ship::IncrementThrusterHeld(Ship::ThrustKind kind)
 
 
 
-void Ship::JettisonOutfit(const Outfit *outfit, int count, bool wasAppeasing)
+void Ship::JettisonOutfit(const Outfit *outfit, int count, bool wasAppeasing, PlayerInfo *player)
 {
 	// Jettisoned cargo must carry some of the ship's heat with it. Otherwise
 	// jettisoning cargo would increase the ship's temperature.
 	double mass = outfit->Mass();
 	levels.heat -= count * mass * MAXIMUM_TEMPERATURE * HeatFraction();
 
+	// If this outfit was jettisoned for the sake of appeasing an aggressor, don't
+	// allow other ships of the same government to pick it up so that it can succeed
+	// in distracting the aggressor.
 	const Government *notForGov = wasAppeasing ? GetGovernment() : nullptr;
 
 	const int perBox = (mass <= 0.) ? count : (mass > Flotsam::TONS_PER_BOX)
 		? 1 : static_cast<int>(Flotsam::TONS_PER_BOX / mass);
 	while(count > 0)
 	{
-		Jettison(make_shared<Flotsam>(outfit, (perBox < count)
-			? perBox : count, notForGov));
+		Jettison(make_shared<Flotsam>(outfit, (perBox < count) ? perBox : count, notForGov, player));
 		count -= perBox;
 	}
 }
 
 
 
-void Ship::Jettison(shared_ptr<Flotsam> toJettison)
+void Ship::Jettison(const shared_ptr<Flotsam> &toJettison)
 {
 	if(currentSystem)
 	{

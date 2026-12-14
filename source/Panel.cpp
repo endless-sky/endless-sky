@@ -30,6 +30,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <cassert>
 #include <deque>
+#include <ranges>
 #include <vector>
 
 using namespace std;
@@ -122,15 +123,20 @@ void Panel::AddZone(const Rectangle &rect, SDL_Keycode key)
 
 
 
+void Panel::AddZone(const Rectangle &rect, const Command &command)
+{
+	AddZone(rect, [this, command](){ this->KeyDown('\0', 0, command, true); });
+}
+
+
+
 // Check if a click at the given coordinates triggers a clickable zone. If
 // so, apply that zone's action and return true.
 bool Panel::ZoneClick(const Point &point)
 {
-	for(auto it = children.rbegin(); it != children.rend(); ++it)
-	{
-		if((*it)->ZoneClick(point))
+	for(auto &it : children | views::reverse)
+		if(it->ZoneClick(point))
 			return true;
-	}
 
 	for(const Zone &zone : zones)
 		if(zone.Contains(point))
@@ -408,15 +414,15 @@ bool Panel::DoKey(SDL_Keycode key, Uint16 mod)
 
 bool Panel::DoHelp(const string &name, bool force) const
 {
-	string preference = "help: " + name;
-	if(!force && Preferences::Has(preference))
+	string help = "help: " + name;
+	if(!force && Preferences::HelpShown(help))
 		return false;
 
 	const string &message = GameData::HelpMessage(name);
 	if(message.empty())
 		return false;
 
-	Preferences::Set(preference);
+	Preferences::SetHelp(help);
 	ui->Push(DialogPanel::Info(Format::Capitalize(name) + ":\n\n" + message));
 
 	return true;
@@ -593,6 +599,15 @@ void Panel::DoUpdateTextDisplay()
 
 
 
+void Panel::SetHoverPoint(const Point &hoverPoint)
+{
+	this->hoverPoint = hoverPoint;
+	for(auto &child : children)
+		child->SetHoverPoint(hoverPoint);
+}
+
+
+
 int Panel::EnumerateTreeAndFindActivePanel(vector<Panel *> &descendants)
 {
 	int currentFocusIdx = -1;
@@ -604,7 +619,7 @@ int Panel::EnumerateTreeAndFindActivePanel(vector<Panel *> &descendants)
 
 	while(!q.empty())
 	{
-		Panel *p = q.front();
+		p = q.front();
 		if(p->HasFocus())
 			currentFocusIdx = descendants.size();
 		descendants.push_back(p);

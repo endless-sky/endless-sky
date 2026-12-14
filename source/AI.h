@@ -34,6 +34,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 class Angle;
 class AsteroidField;
 class Body;
+class CollisionSet;
 class ConditionsStore;
 class Flotsam;
 class Government;
@@ -59,7 +60,8 @@ public:
 	template<class Type>
 	using List = std::list<std::shared_ptr<Type>>;
 	// Constructor, giving the AI access to the player and various object lists.
-	AI(PlayerInfo &player, const List<Ship> &ships, const List<Minable> &minables, const List<Flotsam> &flotsam);
+	AI(PlayerInfo &player, const List<Ship> &ships, const List<Minable> &minables, const List<Flotsam> &flotsam,
+		const CollisionSet &shipCollisions);
 
 	// Fleet commands from the player.
 	void IssueFormationChange(PlayerInfo &player);
@@ -77,10 +79,13 @@ public:
 	// Clear ship orders. This should be done when the player lands on a planet,
 	// but not when they jump from one system to another.
 	void ClearOrders();
+	// Certain orders force the ship's target to match the order's. Engine should
+	// call this if the player changes their flagship's target.
+	void ClearFlagshipTargetOrders();
 	// Issue AI commands to all ships for one game step.
 	void Step(Command &activeCommands);
 	// Process commands for the player only, called by Step in non-paused mode.
-	void MovePlayer(Ship &ship, Command &activeCommands);
+	void MovePlayer(Ship &ship, Command &activeCommands, Command &command);
 	void DisengageAutopilot(bool sendMessage = true);
 
 	// Set the mouse position for turning the player's flagship.
@@ -91,7 +96,7 @@ public:
 	int64_t EnemyStrength(const Government *government) const;
 
 	// Find nearest landing location.
-	static const StellarObject *FindLandingLocation(const Ship &ship, const bool refuel = true);
+	static const StellarObject *FindLandingLocation(const Ship &ship, bool refuel = true);
 
 
 private:
@@ -133,15 +138,15 @@ private:
 	bool CanPursue(const Ship &ship, const Ship &target) const;
 	// Disabled or stranded ships coordinate with other ships to get assistance.
 	void AskForHelp(Ship &ship, bool &isStranded, const Ship *flagship);
-	bool CanHelp(const Ship &ship, const Ship &helper, const bool needsFuel, const bool needsEnergy) const;
-	bool HasHelper(const Ship &ship, const bool needsFuel, const bool needsEnergy);
+	bool CanHelp(const Ship &ship, const Ship &helper, bool needsFuel, bool needsEnergy) const;
+	bool HasHelper(const Ship &ship, bool needsFuel, bool needsEnergy);
 	// Pick a new target for the given ship.
 	std::shared_ptr<Ship> FindTarget(const Ship &ship) const;
 	std::shared_ptr<Ship> FindNonHostileTarget(const Ship &ship) const;
 	// Obtain a list of ships matching the desired hostility.
 	std::vector<Ship *> GetShipsList(const Ship &ship, bool targetEnemies, double maxRange = -1.) const;
 
-	bool FollowOrders(Ship &ship, Command &command);
+	bool FollowOrders(Ship &ship, Command &command, bool isFlagship = false);
 	void MoveInFormation(Ship &ship, Command &command);
 	void MoveIndependent(Ship &ship, Command &command);
 	void MoveWithParent(Ship &ship, Command &command, const Ship &parent);
@@ -159,7 +164,7 @@ private:
 	// Determine the value to use in Command::SetTurn() to turn the ship towards the desired facing.
 	// "precision" is an optional argument corresponding to a value of the dot product of the current and target facing
 	// vectors above which no turning should be attempting, to reduce constant, minute corrections.
-	static double TurnToward(const Ship &ship, const Point &vector, const double precision = 0.9999);
+	static double TurnToward(const Ship &ship, const Point &vector, double precision = 0.9999);
 	static bool MoveToPlanet(const Ship &ship, Command &command, double cruiseSpeed = 0.);
 	static bool MoveTo(const Ship &ship, Command &command, const Point &targetPosition,
 		const Point &targetVelocity, double radius, double slow, double cruiseSpeed = 0.);
@@ -182,7 +187,7 @@ private:
 	void DoPatrol(Ship &ship, Command &command) const;
 	// Prevent ships from stacking on each other when many are moving in sync.
 	void DoScatter(const Ship &ship, Command &command, bool recheckCloseShips);
-	bool DoSecretive(Ship &ship, Command &command) const;
+	bool DoSecretive(const Ship &ship, Command &command) const;
 
 	static Point StoppingPoint(const Ship &ship, const Point &targetVelocity, bool &shouldReverse);
 	// Get a vector giving the direction this ship should aim in in order to do
@@ -203,6 +208,8 @@ private:
 	void AutoFire(const Ship &ship, FireCommand &command, bool secondary = true,
 		bool isFlagship = false, const std::set<const Outfit *> *includeSecondaries = nullptr) const;
 	void AutoFire(const Ship &ship, FireCommand &command, const Body &target) const;
+	// Determine if a ship's line of fire is obstructed by a friendly if friendly fire is active.
+	bool ObstructedFire(const Ship &ship, const Point &from, const Point &to) const;
 
 	// Calculate how long it will take a projectile to reach a target given the
 	// target's relative position and velocity and the velocity of the
@@ -244,6 +251,7 @@ private:
 	const List<Ship> &ships;
 	const List<Minable> &minables;
 	const List<Flotsam> &flotsam;
+	const CollisionSet &shipCollisions;
 
 	// The current step count for the AI, incremented once per frame.
 	// Its value helps limit how often certain actions occur (such as changing targets).
@@ -251,6 +259,8 @@ private:
 
 	// Command applied by the player's "autopilot."
 	Command autoPilot;
+	// If true, the autopilot is currently moving the flagship to follow an order that was issued to it.
+	bool flagshipFollowingOrders = false;
 	// Position of the cursor, for when the player is using mouse turning or manual turret aiming.
 	Point mousePosition;
 	// General firing command for ships. This is a data member to avoid
@@ -289,7 +299,7 @@ private:
 	std::map<const Ship *, const Ship *> boarders;
 	std::map<const Ship *, std::set<std::weak_ptr<const Ship>, std::owner_less<std::weak_ptr<const Ship>>>> closeBy;
 
-	// Records for formations flying around leadships and other objects.
+	// Records for formations flying around lead ships and other objects.
 	std::map<const Body *, std::map<const FormationPattern *, FormationPositioner>> formations;
 
 	// Records that affect the combat behavior of various governments.
