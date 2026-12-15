@@ -223,7 +223,7 @@ void GameData::LoadCommands()
 		}
 		// If this is a fresh install, then use the default settings.
 		else
-			Command::LoadSettings(Files::Resources() / "controls" / "Old School.txt", "Default: Old School");
+			Command::LoadSettings(Files::Resources() / "controls" / "New School.txt", "Default: New School");
 	}
 	else
 	{
