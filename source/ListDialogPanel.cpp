@@ -44,7 +44,7 @@ ListDialogPanel::ListDialogPanel(DialogInit &init, ListDialogInit &listInit)
 
 
 
-void ListDialogPanel::UpdateList(const std::vector<std::string> &newOptions)
+void ListDialogPanel::UpdateList(const vector<string> &newOptions)
 {
 	options.clear();
 	options.assign(newOptions.begin(), newOptions.end());

@@ -69,11 +69,15 @@ namespace {
 		{"disruption resistance heat", 0},
 		{"energy consumption", 0},
 		{"energy generation", 0},
+		{"docked energy generation", 0},
+		{"docked energy heat", 0},
 		{"fuel consumption", 0},
 		{"fuel energy", 0},
 		{"fuel generation", 0},
+		{"docked fuel generation", 0},
 		{"fuel heat", 0},
 		{"heat generation", 0},
+		{"docked heat generation", 0},
 		{"heat dissipation", 0},
 		{"hull repair rate", 0},
 		{"hull energy", 0},
@@ -83,6 +87,10 @@ namespace {
 		{"delayed hull energy", 0},
 		{"delayed hull fuel", 0},
 		{"delayed hull heat", 0},
+		{"docked hull repair rate", 0},
+		{"docked hull energy", 0},
+		{"docked hull fuel", 0},
+		{"docked hull heat", 0},
 		{"ion resistance energy", 0},
 		{"ion resistance fuel", 0},
 		{"ion resistance heat", 0},
@@ -108,6 +116,10 @@ namespace {
 		{"delayed shield energy", 0},
 		{"delayed shield fuel", 0},
 		{"delayed shield heat", 0},
+		{"docked shield generation", 0},
+		{"docked shield energy", 0},
+		{"docked shield fuel", 0},
+		{"docked shield heat", 0},
 		{"slowing resistance energy", 0},
 		{"slowing resistance fuel", 0},
 		{"slowing resistance heat", 0},
@@ -124,10 +136,17 @@ namespace {
 		{"turning energy", 0},
 		{"turning fuel", 0},
 		{"turning heat", 0},
+		{"inertialess flight shields", 0},
+		{"inertialess flight hull", 0},
+		{"inertialess flight energy", 0},
+		{"inertialess flight fuel", 0},
+		{"inertialess flight heat", 0},
 
 		{"thrust", 1},
 		{"reverse thrust", 1},
 		{"afterburner thrust", 1},
+		{"inertialess thrust", 1},
+		{"inertialess braking", 1},
 
 		{"afterburner discharge", 2},
 		{"afterburner corrosion", 2},
@@ -165,6 +184,15 @@ namespace {
 		{"turning slowing", 2},
 		{"turning disruption", 2},
 
+		{"inertialess flight discharge", 2},
+		{"inertialess flight corrosion", 2},
+		{"inertialess flight ion", 2},
+		{"inertialess flight scramble", 2},
+		{"inertialess flight leakage", 2},
+		{"inertialess flight burn", 2},
+		{"inertialess flight slowing", 2},
+		{"inertialess flight disruption", 2},
+
 		{"ion resistance", 2},
 		{"scramble resistance", 2},
 		{"disruption resistance", 2},
@@ -173,6 +201,11 @@ namespace {
 		{"corrosion resistance", 2},
 		{"leak resistance", 2},
 		{"burn resistance", 2},
+
+		{"flotsam chance", 3},
+		{"self destruct", 3},
+		{"board self destruct", 3},
+		{"capture self destruct", 3},
 
 		{"cloak by mass", 3},
 		{"shield multiplier", 3},
@@ -223,31 +256,17 @@ namespace {
 		{"shield delay", 5},
 		{"cloaking shield delay", 5},
 		{"depleted shield delay", 5},
-		{"disabled recovery time", 5}
-	};
-
-	const map<string, string> BOOLEAN_ATTRIBUTES = {
-		{"unplunderable", "This outfit cannot be plundered."},
-		{"installable", "This is not an installable item."},
-		{"hyperdrive", "Allows you to make hyperjumps."},
-		{"jump drive", "Lets you jump to any nearby system."},
-		{"minable", "This item is mined from asteroids."},
-		{"map minables", "This map reveals minables."},
-		{"atrocity", "This outfit is considered an atrocity."},
-		{"unique", "This item is unique."},
-		{"cloaked afterburner", "You may use afterburners while cloaked."},
-		{"cloaked boarding", "You may board while cloaked."},
-		{"cloaked communication", "You may make hails while cloaked."},
-		{"cloaked deployment", "You may deploy from bays while cloaked."},
-		{"cloaked pickup", "You may pick up flotsam while cloaked."},
-		{"cloaked scanning", "You may scan other ships while cloaked."}
+		{"disabled recovery time", 5},
+		{"self destruct time", 5},
+		{"random self destruct time", 5},
+		{"jump duration", 5},
 	};
 
 	bool IsNotRequirement(const string &label)
 	{
 		return label == "automaton" ||
-			SCALE.find(label) != SCALE.end() ||
-			BOOLEAN_ATTRIBUTES.find(label) != BOOLEAN_ATTRIBUTES.end();
+			SCALE.contains(label) ||
+			Outfit::BooleanAttributes().contains(label);
 	}
 }
 
@@ -260,14 +279,6 @@ std::string OutfitInfoDisplay::FormatAttribute(const std::string &attribute, dou
 	string units = (sit == SCALE.end() ? "" : SCALE_LABELS[sit->second].second);
 
 	return Format::Number(value * scale) + units;
-}
-
-
-
-OutfitInfoDisplay::OutfitInfoDisplay(const Outfit &outfit, const PlayerInfo &player,
-		bool canSell, bool descriptionCollapsed)
-{
-	Update(outfit, player, canSell, descriptionCollapsed);
 }
 
 
@@ -318,34 +329,34 @@ void OutfitInfoDisplay::UpdateRequirements(const Outfit &outfit, const PlayerInf
 		const auto &licenseOutfit = GameData::Outfits().Find(license + " License");
 		if(descriptionCollapsed || (licenseOutfit && licenseOutfit->Cost()))
 		{
-			requirementLabels.push_back("license:");
-			requirementValues.push_back(license);
+			requirementLabels.emplace_back("license:");
+			requirementValues.emplace_back(license);
 			requirementsHeight += 20;
 		}
 	}
 
 	if(buyValue == cost)
-		requirementLabels.push_back("cost:");
+		requirementLabels.emplace_back("cost:");
 	else
 	{
 		ostringstream out;
 		out << "cost (" << (100 * buyValue) / cost << "%):";
-		requirementLabels.push_back(out.str());
+		requirementLabels.emplace_back(out.str());
 	}
-	requirementValues.push_back(buyValue ? Format::AbbreviatedNumber(buyValue) : "free");
+	requirementValues.emplace_back(buyValue ? Format::AbbreviatedNumber(buyValue) : "free");
 	requirementsHeight += 20;
 
 	if(canSell && sellValue != buyValue)
 	{
 		if(sellValue == cost)
-			requirementLabels.push_back("sells for:");
+			requirementLabels.emplace_back("sells for:");
 		else
 		{
 			ostringstream out;
 			out << "sells for (" << (100 * sellValue) / cost << "%):";
-			requirementLabels.push_back(out.str());
+			requirementLabels.emplace_back(out.str());
 		}
-		requirementValues.push_back(Format::AbbreviatedNumber(sellValue));
+		requirementValues.emplace_back(Format::AbbreviatedNumber(sellValue));
 		requirementsHeight += 20;
 	}
 
@@ -378,9 +389,9 @@ void OutfitInfoDisplay::UpdateRequirements(const Outfit &outfit, const PlayerInf
 		requirementsHeight += 10;
 	}
 
-	for(const pair<const char *, double> &it : outfit.Attributes())
-		if(!count(BEFORE.begin(), BEFORE.end(), it.first))
-			AddRequirementAttribute(it.first, it.second);
+	for(const auto &[name, value] : outfit)
+		if(!ranges::count(BEFORE, name))
+			AddRequirementAttribute(name, value);
 }
 
 
@@ -389,7 +400,7 @@ void OutfitInfoDisplay::UpdateRequirements(const Outfit &outfit, const PlayerInf
 // Any exceptions to that rule would require in-game code to handle
 // their unique properties, so when code is added to handle a new
 // attribute, this code also should also be updated.
-void OutfitInfoDisplay::AddRequirementAttribute(string label, double value)
+void OutfitInfoDisplay::AddRequirementAttribute(const string &label, double value)
 {
 	// These attributes have negative values but are not requirements
 	if(IsNotRequirement(label))
@@ -400,8 +411,8 @@ void OutfitInfoDisplay::AddRequirementAttribute(string label, double value)
 	{
 		if(value > 0)
 		{
-			requirementLabels.push_back(label + ":");
-			requirementValues.push_back(Format::Number(value));
+			requirementLabels.emplace_back(label + ":");
+			requirementValues.emplace_back(Format::Number(value));
 			requirementsHeight += 20;
 			return;
 		}
@@ -412,8 +423,8 @@ void OutfitInfoDisplay::AddRequirementAttribute(string label, double value)
 	if(value >= 0)
 		return;
 
-	requirementLabels.push_back(label + " needed:");
-	requirementValues.push_back(Format::Number(-value));
+	requirementLabels.emplace_back(label + " needed:");
+	requirementValues.emplace_back(Format::Number(-value));
 	requirementsHeight += 20;
 }
 
@@ -446,43 +457,55 @@ void OutfitInfoDisplay::UpdateAttributes(const Outfit &outfit)
 		hasNormalAttributes = true;
 	}
 
-	for(const pair<const char *, double> &it : outfit.Attributes())
+	for(const auto &[name, value] : outfit)
 	{
-		if(count(EXPECTED_NEGATIVE.begin(), EXPECTED_NEGATIVE.end(), it.first))
+		// Attributes that are expected to be negative and boolean attributes
+		// are displayed separately.
+		if(ranges::count(EXPECTED_NEGATIVE, name) || Outfit::BooleanAttributes().contains(name))
 			continue;
 
 		// Only show positive values here, with some exceptions.
 		// Negative values are usually handled as a "requirement"
-		if(static_cast<string>(it.first) == "required crew")
+		if(name == "required crew")
 		{
 			// 'required crew' is inverted - positive values are requirements.
-			if(it.second > 0)
+			if(value > 0)
 				continue;
 
 			// A negative 'required crew' would be a benefit, so it is listed here.
 		}
 		// If this attribute is not a requirement, it is always listed here, though it may be negative.
-		else if(it.second < 0 && !IsNotRequirement(it.first))
+		else if(value < 0 && !IsNotRequirement(name))
 			continue;
 
-		auto bit = BOOLEAN_ATTRIBUTES.find(it.first);
-		if(bit != BOOLEAN_ATTRIBUTES.end())
+		attributeLabels.emplace_back(name + ":");
+		attributeValues.emplace_back(FormatAttribute(name, value));
+		attributesHeight += 20;
+		hasNormalAttributes = true;
+	}
+
+	bool firstBoolean = true;
+	for(const auto &[name, display] : Outfit::BooleanAttributes())
+	{
+		double value = outfit.GetPrecise(name);
+		if(!value)
+			continue;
+		if(firstBoolean && hasNormalAttributes)
 		{
-			attributeLabels.emplace_back(bit->second);
-			attributeValues.emplace_back(" ");
-			attributesHeight += 20;
+			attributeLabels.emplace_back();
+			attributeValues.emplace_back();
+			attributesHeight += 10;
 		}
-		else
-		{
-			attributeLabels.emplace_back(static_cast<string>(it.first) + ":");
-			attributeValues.emplace_back(FormatAttribute(it.first, it.second));
-			attributesHeight += 20;
-		}
+		firstBoolean = false;
+
+		attributeLabels.emplace_back(display);
+		attributeValues.emplace_back(" ");
+		attributesHeight += 20;
 		hasNormalAttributes = true;
 	}
 
 	const Weapon *weapon = outfit.GetWeapon().get();
-	if(!weapon)
+	if(!weapon || weapon->IsDecorative())
 		return;
 
 	// Insert padding if any normal attributes were listed above.
@@ -529,8 +552,7 @@ void OutfitInfoDisplay::UpdateAttributes(const Outfit &outfit)
 		// Identify the ranges between which the dropoff takes place.
 		attributeLabels.emplace_back("dropoff range:");
 		const pair<double, double> &ranges = weapon->DropoffRanges();
-		attributeValues.emplace_back(Format::Number(ranges.first)
-			+ " - " + Format::Number(ranges.second));
+		attributeValues.emplace_back(Format::Number(ranges.first) + " - " + Format::Number(ranges.second));
 		attributesHeight += 20;
 	}
 
@@ -682,8 +704,8 @@ void OutfitInfoDisplay::UpdateAttributes(const Outfit &outfit)
 	for(unsigned i = 0; i < PERCENT_NAMES.size(); ++i)
 		if(percentValues[i])
 		{
-			attributeLabels.push_back(PERCENT_NAMES[i]);
-			attributeValues.push_back(Format::Percentage(percentValues[i]));
+			attributeLabels.emplace_back(PERCENT_NAMES[i]);
+			attributeValues.emplace_back(Format::Percentage(percentValues[i]));
 			attributesHeight += 20;
 		}
 	if(weapon->ThrottleControl())

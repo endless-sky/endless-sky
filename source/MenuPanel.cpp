@@ -30,12 +30,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "MainPanel.h"
 #include "pi.h"
 #include "PilotProfile.h"
-#include "Planet.h"
 #include "PlayerInfo.h"
 #include "Point.h"
 #include "PreferencesPanel.h"
-#include "Ship.h"
-#include "image/Sprite.h"
+#include "SavedGame.h"
 #include "shader/StarField.h"
 #include "StartConditionsPanel.h"
 #include "System.h"
@@ -46,12 +44,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <algorithm>
 #include <cassert>
 #include <cmath>
-#include <stdexcept>
 
 using namespace std;
 
 namespace {
-	const int SCROLL_MOD = 2;
+	constexpr int SCROLL_MOD = 2;
 	int scrollSpeed = 1;
 	bool showCreditsWarning = true;
 }
@@ -80,16 +77,15 @@ MenuPanel::MenuPanel(PlayerInfo &player, UI &gamePanels)
 	}
 	else if(showCreditsWarning)
 	{
-		Logger::Log("Interface \"main menu\" does not contain a box for \"credits\".", Logger::Level::WARNING);
+		Logger::Log(R"(Interface "main menu" does not contain a box for "credits".)", Logger::Level::WARNING);
 		showCreditsWarning = false;
 	}
 
 	if(gamePanels.IsEmpty())
 	{
 		gamePanels.Push(new MainPanel(player));
-		// It takes one step to figure out the planet panel should be created, and
-		// another step to actually place it. So, take two steps to avoid a flicker.
-		gamePanels.StepAll();
+		// It takes one step to figure out the planet panel should be created,
+		// to avoid a flicker.
 		gamePanels.StepAll();
 	}
 
@@ -118,7 +114,7 @@ MenuPanel::~MenuPanel()
 
 void MenuPanel::Step()
 {
-	if(Preferences::Has("Animate main menu background"))
+	if(Preferences::Has(Preferences::ANIMATE_MENU_BACKGROUND))
 	{
 		GameData::StepBackground(Point(xSpeed, yAmplitude * sin(animation * TO_RAD)));
 		animation += ySpeed;
@@ -129,8 +125,8 @@ void MenuPanel::Step()
 	{
 		scroll += scrollSpeed;
 		if(scroll < 0)
-			scroll = (20 * static_cast<long long int>(credits.size()) + 299) * SCROLL_MOD;
-		if(scroll >= (20 * static_cast<long long int>(credits.size()) + 300) * SCROLL_MOD)
+			scroll = (20 * static_cast<int>(credits.size()) + 299) * SCROLL_MOD;
+		if(scroll >= (20 * static_cast<int>(credits.size()) + 300) * SCROLL_MOD)
 			scroll = 0;
 	}
 }
@@ -145,25 +141,18 @@ void MenuPanel::Draw()
 	Information info;
 	if(player.IsLoaded() && !player.IsDead())
 	{
-		info.SetCondition("pilot loaded");
-		info.SetString("pilot", player.FirstName() + " " + player.LastName());
-		if(player.Flagship())
-		{
-			const Ship &flagship = *player.Flagship();
-			info.SetSprite("ship sprite", flagship.GetSprite());
-			info.SetString("ship", flagship.GivenName());
-		}
-		if(player.GetSystem())
-			info.SetString("system", player.GetSystem()->DisplayName());
-		if(player.GetPlanet())
-			info.SetString("planet", player.GetPlanet()->DisplayName());
-		info.SetString("credits", Format::AbbreviatedNumber(player.Accounts().Credits()));
-		info.SetString("date", player.GetDate().ToString());
-		info.SetString("playtime", Format::PlayTime(player.GetPlayTime()));
+		if(!player.Pilot()->IsLocked() || !player.GetPlanet())
+			info.SetCondition("can load");
+		else
+			info.SetCondition("no pilot loaded");
+		SavedGame(player).PopulateInfo(info);
 	}
 	else if(player.IsLoaded())
 	{
-		info.SetCondition("pilot dead");
+		if(player.Pilot()->IsLocked())
+			info.SetCondition("no pilot loaded");
+		else
+			info.SetCondition("pilot dead");
 		info.SetString("pilot", player.FirstName() + " " + player.LastName());
 		info.SetString("ship", "You have died.");
 	}
@@ -172,7 +161,7 @@ void MenuPanel::Draw()
 		info.SetCondition("no pilot loaded");
 		info.SetString("pilot", "No Pilot Loaded");
 	}
-	if(player.Pilot() && !player.Pilot()->GetGamerules().LockGamerules())
+	if(player.IsLoaded() && !player.Pilot()->IsLocked() && !player.Pilot()->GetGamerules().LockGamerules())
 		info.SetCondition("gamerules unlocked");
 
 	GameData::Interfaces().Get("menu background")->Draw(info, this);
@@ -187,13 +176,15 @@ void MenuPanel::Draw()
 
 bool MenuPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
 {
-	if(player.IsLoaded() && (key == 'e' || command.Has(Command::MENU)))
+	bool canEnterPlayer = player.IsLoaded() && (!player.Pilot()->IsLocked()
+		|| (!player.IsDead() && !player.GetPlanet()));
+	if((key == 'e' || command.Has(Command::MENU)) && canEnterPlayer)
 	{
 		gamePanels.CanSave(true);
 		GetUI().PopThrough(this);
 		return true;
 	}
-	else if(key == 'r' && player.IsLoaded() && player.IsDead())
+	else if(key == 'r' && player.IsLoaded() && player.IsDead() && !player.Pilot()->IsLocked())
 	{
 		// First, make sure the previous MainPanel has been deleted.
 		gamePanels.Reset();
@@ -212,14 +203,14 @@ bool MenuPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		GetUI().Push(new PreferencesPanel(player));
 	else if(key == 'l' || key == 'm')
 		GetUI().Push(new LoadPanel(player, gamePanels));
-	else if(key == 'n' && !player.IsLoaded())
+	else if(key == 'n' && (!player.IsLoaded() || (player.Pilot()->IsLocked() && player.IsDead())))
 	{
 		// If no player is loaded, the "Enter Ship" button becomes "New Pilot."
 		// Request that the player chooses a start scenario.
 		// StartConditionsPanel also handles the case where there's no scenarios.
 		GetUI().Push(new StartConditionsPanel(player, gamePanels, GameData::StartOptions(), nullptr));
 	}
-	else if(key == 'g' && player.Pilot() && !player.Pilot()->GetGamerules().LockGamerules())
+	else if(key == 'g' && canEnterPlayer && !player.Pilot()->GetGamerules().LockGamerules())
 	{
 		GamerulesPanel *panel = new GamerulesPanel(player.Pilot()->GetGamerules(), true);
 		panel->SetCallback(player.Pilot().get(), &PilotProfile::Save);

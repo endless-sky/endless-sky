@@ -18,7 +18,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Logger.h"
 #include "ZipFile.h"
 
-#include <SDL2/SDL.h>
+#include "SDL.h"
 
 #include <algorithm>
 #include <fstream>
@@ -114,11 +114,18 @@ void Files::Init(const char *const *argv)
 	{
 		// Find the path to the resource directory. This will depend on the
 		// operating system, and can be overridden by a command line argument.
+#ifdef ES_USE_SDL3
+		// This path is cached in SDL3, but not in SDL2.
+		const char *basePath = SDL_GetBasePath();
+#else
 		char *basePath = SDL_GetBasePath();
+#endif
 		if(!basePath)
 			throw runtime_error("Unable to get path to resource directory!");
 		resources = basePath;
+#ifndef ES_USE_SDL3
 		SDL_free(basePath);
+#endif
 
 		if(Exists(resources))
 			resources = filesystem::canonical(resources);
@@ -276,7 +283,7 @@ vector<filesystem::path> Files::List(const filesystem::path &directory)
 		if(zip)
 		{
 			list = zip->ListFiles(directory, false, false);
-			sort(list.begin(), list.end());
+			ranges::sort(list);
 		}
 		return list;
 	}
@@ -286,7 +293,7 @@ vector<filesystem::path> Files::List(const filesystem::path &directory)
 		if(entry.is_regular_file())
 			list.emplace_back(entry);
 
-	sort(list.begin(), list.end());
+	ranges::sort(list);
 
 	return list;
 }
@@ -305,7 +312,7 @@ vector<filesystem::path> Files::ListDirectories(const filesystem::path &director
 		if(zip)
 		{
 			list = zip->ListFiles(directory, false, true);
-			sort(list.begin(), list.end());
+			ranges::sort(list);
 		}
 		return list;
 	}
@@ -314,7 +321,7 @@ vector<filesystem::path> Files::ListDirectories(const filesystem::path &director
 		if(entry.is_directory())
 			list.emplace_back(entry);
 
-	sort(list.begin(), list.end());
+	ranges::sort(list);
 	return list;
 }
 
@@ -330,7 +337,7 @@ vector<filesystem::path> Files::RecursiveList(const filesystem::path &directory)
 		if(zip)
 		{
 			list = zip->ListFiles(directory, true, false);
-			sort(list.begin(), list.end());
+			ranges::sort(list);
 		}
 		return list;
 	}
@@ -339,7 +346,7 @@ vector<filesystem::path> Files::RecursiveList(const filesystem::path &directory)
 		if(entry.is_regular_file())
 			list.emplace_back(entry);
 
-	sort(list.begin(), list.end());
+	ranges::sort(list);
 	return list;
 }
 
@@ -415,6 +422,39 @@ std::string Files::NameNoExtension(const std::filesystem::path &path)
 
 
 
+// Validate that a filename doesn't contain any illegal characters.
+bool Files::IsValidCharacter(char ch)
+{
+	// Don't allow characters that can't be used in a file name.
+	static const string FORBIDDEN = "/\\?*:|\"<>";
+
+	return FORBIDDEN.find(ch) == string::npos;
+}
+
+
+
+// Check if a filename is valid.
+bool Files::IsValid(const string &filename)
+{
+	return !filename.empty() && ranges::all_of(filename, IsValidCharacter);
+}
+
+
+
+size_t Files::MaxFilenameLength(const filesystem::path &base)
+{
+#if defined(_WIN32)
+	if(base.string().size() >= 250)
+		return 0;
+	else
+		return 250 - base.string().size();
+#else
+	return 250;
+#endif
+}
+
+
+
 bool Files::IsParent(const filesystem::path &parent, const filesystem::path &child)
 {
 	if(distance(child.begin(), child.end()) < distance(parent.begin(), parent.end()))
@@ -431,7 +471,7 @@ shared_ptr<iostream> Files::Open(const filesystem::path &path, bool write)
 		// Writing to a zip is not supported.
 		shared_ptr<ZipFile> zip = GetZipFile(path);
 		if(zip)
-			return shared_ptr<iostream>(new stringstream(zip->ReadFile(path), ios::in | ios::binary));
+			return shared_ptr<iostream>{new stringstream{zip->ReadFile(path), ios::in | ios::binary}};
 		return {};
 	}
 
@@ -453,11 +493,11 @@ string Files::Read(const filesystem::path &path)
 
 
 
-string Files::Read(shared_ptr<iostream> file)
+string Files::Read(const shared_ptr<iostream> &file)
 {
 	if(!file)
 		return "";
-	return string{istreambuf_iterator<char>{*file}, {}};
+	return string{istreambuf_iterator{*file}, {}};
 }
 
 
@@ -469,7 +509,7 @@ void Files::Write(const filesystem::path &path, const string &data)
 
 
 
-void Files::Write(shared_ptr<iostream> file, const string &data)
+void Files::Write(const shared_ptr<iostream> &file, const string &data)
 {
 	if(!file)
 		return;
@@ -484,9 +524,7 @@ void Files::CreateFolder(const filesystem::path &path)
 	if(Exists(path))
 		return;
 
-	if(filesystem::create_directory(path))
-		filesystem::permissions(path, filesystem::perms(filesystem::perms::owner_all));
-	else
+	if(!filesystem::create_directory(path))
 		throw runtime_error("Error creating directory!");
 }
 

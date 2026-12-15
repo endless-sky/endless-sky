@@ -74,10 +74,10 @@ private:
 	// Exit this panel and do whatever needs to happen next, which includes
 	// possibly activating a callback function and, if docked with an NPC,
 	// destroying it or showing the BoardingPanel (if it is hostile).
-	void Exit();
+	void Exit() const;
 	// Handle mouse click on the "ok," "done," or a conversation choice.
 	void ClickName(int side);
-	void ClickChoice(int index);
+	void ClickChoice(int choice);
 	// Given an index into the list of displayed choices (i.e. not including
 	// conditionally-skipped choices), return its "raw index" in the
 	// conversation (i.e. including conditionally-skipped choices)
@@ -99,7 +99,7 @@ private:
 		// Draw this paragraph at the given point, and return the point that the
 		// next paragraph below this one should be drawn at.
 		Point Draw(Point point, const Color &color) const;
-		void SetAlignment(Alignment alignment);
+		void UpdateTextDisplay();
 
 	private:
 		const Sprite *scene = nullptr;
@@ -160,7 +160,6 @@ private:
 
 	// Whether the mouse moved in the current frame.
 	bool isHovering = false;
-	Point hoverPoint;
 };
 
 
