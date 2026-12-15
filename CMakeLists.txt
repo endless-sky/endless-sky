@@ -284,7 +284,7 @@ if(APPLE AND ES_CREATE_BUNDLE)
 
 	# Now do the same to standalone files.
 	foreach(file "license.txt" "controls/Old School (Arrow Keys).txt" "controls/New School (WASD).txt"
-            "controls/New School (ZQSD).txt" "controls/New School (WARS).txt" "credits.txt" "copyright"
+			"controls/New School (ZQSD).txt" "controls/New School (WARS).txt" "credits.txt" "copyright"
 			"changelog" "icons/endless-sky.icns")
 		target_sources(EndlessSky PRIVATE ${file})
 		set_source_files_properties(${file} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/")
