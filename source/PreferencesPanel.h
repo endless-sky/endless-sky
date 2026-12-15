@@ -20,7 +20,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ClickZone.h"
 #include "Command.h"
 #include "ListDialogPanel.h"
-#include "Point.h"
 #include "ScrollVar.h"
 #include "Tooltip.h"
 
@@ -117,10 +116,9 @@ private:
 	int currentControlsPage = 0;
 	int currentSettingsPage = 0;
 
-	ListDialogPanel *modalListDialog;
-	SDL_Keycode postDialogAction;
+	std::shared_ptr<ListDialogPanel> modalListDialog;
+	SDL_Keycode postDialogAction = '\0';
 
-	// These should probably be `set` not `vector`
 	std::vector<std::string> availableProfiles;
 	std::vector<std::string> immutableProfiles;
 	std::map<std::string, std::filesystem::path> profilePaths;

@@ -72,7 +72,7 @@ void ListDialogPanel::UpdateList(const vector<string> &newOptions)
 	options.assign(newOptions.begin(), newOptions.end());
 	bool found = false;
 	int index = 0;
-	for(auto &it : options)
+	for(string &it : options)
 	{
 		if(it == input)
 		{
@@ -206,15 +206,11 @@ bool ListDialogPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comman
 {
 	UI::UISound sound = UI::UISound::NORMAL;
 
-	bool isCloseRequest = key == SDLK_ESCAPE || (key == 'w' && (mod & (KMOD_CTRL | KMOD_GUI)));
-
 	if(key == buttonOne.buttonKey)
 	{
 		activeButton = 1;
 		key = SDLK_RETURN;
 	}
-	else if(isCloseRequest)
-		GetUI().Pop(this);
 	else if(key == buttonThree.buttonKey)
 	{
 		activeButton = 3;
@@ -238,11 +234,11 @@ bool ListDialogPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comman
 	}
 	else if(key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE)
 	{
-		// Now that we know what button was inputIndex, process the button press
+		// Now that we know what button was inputIndex, process the button press.
 		if(DoCallback())
 			GetUI().Pop(this);
 	}
-	else if(key == isCloseRequest)
+	else if(key == SDLK_ESCAPE || (key == 'w' && (mod & (KMOD_CTRL | KMOD_GUI))))
 		GetUI().Pop(this);
 	else if((key == SDLK_DOWN || key == SDLK_UP) && !options.empty())
 	{
@@ -281,7 +277,7 @@ bool ListDialogPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comman
 
 bool ListDialogPanel::Click(int x, int y, MouseButton button, int clicks)
 {
-	auto retVal = DialogPanel::Click(x, y, button, clicks);
+	bool retVal = DialogPanel::Click(x, y, button, clicks);
 	OnInputChange();
 	return retVal;
 }
@@ -303,8 +299,6 @@ void ListDialogPanel::Resize()
 
 bool ListDialogPanel::Hover(int x, int y)
 {
-	hoverPoint = Point(x, y);
-
 	hoverItem.clear();
 	tooltip.Clear();
 

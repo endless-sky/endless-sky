@@ -38,8 +38,8 @@ namespace {
 	filesystem::path imagePath;
 	filesystem::path soundPath;
 	filesystem::path savePath;
-	filesystem::path controlsPath;
 	filesystem::path pilotPath;
+	filesystem::path controlsPath;
 	filesystem::path userPluginPath;
 	filesystem::path globalPluginPath;
 	filesystem::path testPath;
@@ -174,13 +174,12 @@ void Files::Init(const char *const *argv)
 
 	config = filesystem::canonical(config);
 
-	controlsPath = config / "controls";
-	CreateFolder(controlsPath);
-
 	savePath = config / "saves";
 	CreateFolder(savePath);
 	pilotPath = config / "pilots";
 	CreateFolder(pilotPath);
+	controlsPath = config / "controls";
+	CreateFolder(controlsPath);
 
 	// Create the "plugins" directory if it does not yet exist, so that it is
 	// clear to the user where plugins should go.

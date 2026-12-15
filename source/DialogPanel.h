@@ -59,7 +59,10 @@ public:
 			bool (T::*buttonAction)(const std::string&));
 		template<class T>
 		FunctionButton(T *panel, const std::string &buttonLabel, SDL_Keycode buttonKey,
-			bool (T::*buttonAction)(const std::string&), bool (T::*verifyFun)(const std::string&));
+			bool (T::*buttonAction)(const std::string&), bool (T::*validateFun)(const std::string&));
+		FunctionButton(const std::string &buttonLabel, SDL_Keycode buttonKey,
+			std::function<bool(const std::string &)> buttonAction,
+			std::function<bool(const std::string &)> validateFun);
 
 	public:
 		std::string buttonLabel;
@@ -333,9 +336,9 @@ protected:
 
 
 
-template <class T>
+template<class T>
 DialogPanel::FunctionButton::FunctionButton(T *panel, const std::string &buttonLabel, SDL_Keycode buttonKey,
-	bool(T:: *buttonAction)(const std::string &))
+	bool(T::*buttonAction)(const std::string &))
 	: buttonLabel(buttonLabel), buttonKey(buttonKey),
 	buttonAction(std::bind(buttonAction, panel, std::placeholders::_1))
 {
@@ -343,9 +346,9 @@ DialogPanel::FunctionButton::FunctionButton(T *panel, const std::string &buttonL
 
 
 
-template <class T>
+template<class T>
 DialogPanel::FunctionButton::FunctionButton(T *panel, const std::string &buttonLabel, SDL_Keycode buttonKey,
-	bool(T:: *buttonAction)(const std::string &), bool(T:: *validateFun)(const std::string &))
+	bool(T::*buttonAction)(const std::string &), bool(T::*validateFun)(const std::string &))
 	: buttonLabel(buttonLabel), buttonKey(buttonKey),
 	buttonAction(std::bind(buttonAction, panel, std::placeholders::_1)),
 	validateFun(std::bind(validateFun, panel, std::placeholders::_1))

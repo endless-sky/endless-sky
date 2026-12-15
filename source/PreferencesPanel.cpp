@@ -67,8 +67,7 @@ namespace {
 		{"alert volume", SoundCategory::ALERT}
 	};
 
-	// Prevent changing controls profiles that are shipped with the game resources.
-	bool CanChange(const string &profileName) {
+	bool CanSave(const string &profileName) {
 		// Return false if the profileName isn't a valid file name.
 		// Default profile names contain a : which is an invalid character, so we automatically
 		// prevent players from saving profiles matching a default name with this method.
@@ -137,13 +136,6 @@ void PreferencesPanel::Draw()
 			info.SetCondition(bar + " none");
 	}
 
-	if(page == 'c')
-	{
-		info.SetString("selected controls profile", Command::Name());
-		if(Command::HasUnsavedChanges())
-			info.SetCondition("show controls changed");
-	}
-
 	if(PluginManager::HasChanged())
 		info.SetCondition("show plugins changed");
 	if(CONTROLS_PAGE_COUNT > 1)
@@ -152,6 +144,12 @@ void PreferencesPanel::Draw()
 		info.SetCondition("show previous controls");
 	if(currentControlsPage + 1 < CONTROLS_PAGE_COUNT)
 		info.SetCondition("show next controls");
+	if(page == 'c')
+	{
+		info.SetString("selected controls profile", Command::Name());
+		if(Command::HasUnsavedChanges())
+			info.SetCondition("show controls changed");
+	}
 	if(SETTINGS_PAGE_COUNT > 1)
 		info.SetCondition("multiple settings pages");
 	if(currentSettingsPage > 0)
@@ -1074,21 +1072,25 @@ bool PreferencesPanel::CheckExit(SDL_Keycode nextAction)
 	{
 		string message;
 		if(Command::MENU.HasConflict() || !Command::MENU.HasBinding())
-			message = "The \"Show main menu\" keybind is not bound or has conflicts."
+			message = "The \"Show main menu\" keybind is not bound or has conflicts. "
 				"A profile cannot be saved without a valid menu keybind.\n";
 		else
 			message = "Select \"Save\" to save your changes. "
-				"(A custom profile may not have the same name as a default profile.)\n";
+				"A custom profile may not have the same name as a default profile.\n";
 
 		GetUI().Push(DialogPanel::ThreeButtonValidateString(this, message +
 			"Select \"Discard\" to revert all unsaved changes.\n" +
 			"Select \"Cancel\" to close this dialog and make further changes.",
 			Command::Name(),
 			DialogPanel::FunctionButton(this, "Save", 's', &PreferencesPanel::RequestSaveControls),
-			DialogPanel::FunctionButton(this, "Discard", 'd', &PreferencesPanel::DiscardControlChanges),
-			[](const string &profileName) { return CanChange(profileName); }));
+			DialogPanel::FunctionButton("Discard", 'd',
+				[this](const string &profileName) -> bool { return DiscardControlChanges(profileName); },
+				// You cannot discard and leave if you don't have an active copy.
+				// This can happen if you delete the profile that was your active copy.
+				[](const string &profileName) -> bool { return Command::HasActiveCopy(); }),
+			[](const string &profileName) { return CanSave(profileName); }));
 
-		// Note: While this dialog is modal, this code is non-blocking, need to prime the next action.
+		// Note: While this dialog is modal, this code is non-blocking, so we need to prime the next action.
 		postDialogAction = nextAction;
 		return false;
 	}
@@ -1200,8 +1202,7 @@ void PreferencesPanel::SaveControls(const string &profileName)
 
 bool PreferencesPanel::RequestSaveControls(const string &profileName)
 {
-	// Don't allow saving unnamed or to game resources.
-	if(profileName.empty() || !Files::IsValid(profileName) || !IsUserProfile(profileName))
+	if(!CanSave(profileName))
 		return false;
 
 	// Double-check if the file already exist before overwriting.
@@ -1273,14 +1274,14 @@ void PreferencesPanel::UpdateAvailableProfiles()
 void PreferencesPanel::SelectProfile()
 {
 	UpdateAvailableProfiles();
-	modalListDialog = ListDialogPanel::ShowList(
+	modalListDialog.reset(ListDialogPanel::ShowList(
 		"Select a saved controls profile:",
 		availableProfiles,
 		Command::Name(),
 		DialogPanel::FunctionButton(this, "Load", 'l', &PreferencesPanel::LoadProfile),
 		DialogPanel::FunctionButton(this, "Delete", SDLK_DELETE,
 			&PreferencesPanel::DeleteProfile, &PreferencesPanel::IsUserProfile)
-	);
+	));
 	GetUI().Push(modalListDialog);
 }
 
@@ -1326,7 +1327,7 @@ bool PreferencesPanel::DeleteProfile(const string &profileName)
 				// If the current active profile is deleted, make it a working copy
 				// so that a prompt to save is issued.
 				if(selectedItem == Command::Name())
-					Command::MakeWorkingCopy();
+					Command::DiscardActiveCopy();
 
 				bool failed = false;
 				Files::Delete(search->second);

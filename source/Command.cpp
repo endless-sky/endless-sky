@@ -172,6 +172,7 @@ void Command::SaveSettings(const filesystem::path &path)
 // Set the key that is mapped to the given command in the WORKING profile.
 void Command::SetKey(Command command, int keycode)
 {
+	// If we're not already modifying a working copy, make one and switch to it.
 	if(inUse == ProfileType::ACTIVE)
 		MakeWorkingCopy();
 
@@ -210,7 +211,31 @@ void Command::ActivateWorkingCopy()
 
 void Command::DiscardWorkingCopy()
 {
+	// Discarding the working copy just means setting the
+	// in use profile to active. The next time we swap
+	// to the working copy, the active profile will be
+	// copied into the working profile, overwriting whatever
+	// might have been saved there.
 	inUse = ProfileType::ACTIVE;
+}
+
+
+
+void Command::DiscardActiveCopy()
+{
+	if(inUse == ProfileType::ACTIVE)
+		MakeWorkingCopy();
+	keyName[ProfileType::ACTIVE].clear();
+	keycodeForCommand[ProfileType::ACTIVE].clear();
+	commandForKeycode[ProfileType::ACTIVE].clear();
+	keycodeCount[ProfileType::ACTIVE].clear();
+}
+
+
+
+bool Command::HasActiveCopy()
+{
+	return !keycodeForCommand[ProfileType::ACTIVE].empty();
 }
 
 
@@ -218,24 +243,21 @@ void Command::DiscardWorkingCopy()
 // Load the keyboard preferences into the working copy.
 void Command::CopyProfile(ProfileType from, ProfileType to)
 {
-	if(inUse == from)
+	inUse = to;
+
+	profileName[to] = profileName[from];
+
+	// Regenerate the lookup tables.
+	keyName[to].clear();
+	keycodeForCommand[to].clear();
+	commandForKeycode[to].clear();
+	keycodeCount[to].clear();
+	for(const auto &[command, keycode] : keycodeForCommand[from])
 	{
-		inUse = to;
-
-		profileName[to] = profileName[from];
-
-		// Regenerate the lookup tables.
-		keyName[to].clear();
-		keycodeForCommand[to].clear();
-		commandForKeycode[to].clear();
-		keycodeCount[to].clear();
-		for(const auto &[command, keycode] : keycodeForCommand[from])
-		{
-			keyName[to][command] = keyName[from][command];
-			keycodeForCommand[to][command] = keycodeForCommand[from][command];
-			commandForKeycode[to][keycode] = commandForKeycode[from][keycode];
-			keycodeCount[to][keycode] = keycodeCount[from][keycode];
-		}
+		keyName[to][command] = keyName[from][command];
+		keycodeForCommand[to][command] = keycodeForCommand[from][command];
+		commandForKeycode[to][keycode] = commandForKeycode[from][keycode];
+		keycodeCount[to][keycode] = keycodeCount[from][keycode];
 	}
 }
 
@@ -248,9 +270,9 @@ string Command::Name()
 
 
 
-string Command::GetProfileType()
+void Command::RenameProfile(const string &name)
 {
-	return (inUse == ProfileType::WORKING) ? "Working" : "Active";
+	profileName[inUse] = name;
 }
 
 
@@ -259,21 +281,14 @@ bool Command::HasUnsavedChanges()
 {
 	if(inUse == ProfileType::ACTIVE)
 		return false;
-	bool hasUnsavedChanges = false;
-	// Return true if any controls are different between active and working copy (ignoring profile name):
-	for(const auto &[command, keycode] : keycodeForCommand[ProfileType::ACTIVE])
+	// Return true if any controls are different between active and working copy.
+	for(const auto &[command, keycode] : keycodeForCommand[ProfileType::WORKING])
 	{
-		hasUnsavedChanges |= keyName[inUse][command] != keyName[ProfileType::ACTIVE][command];
-		hasUnsavedChanges |= keycodeForCommand[inUse][command] != keycodeForCommand[ProfileType::ACTIVE][command];
+		auto it = keycodeForCommand[ProfileType::ACTIVE].find(command);
+		if(it == keycodeForCommand[ProfileType::ACTIVE].end() || it->second != keycode)
+			return true;
 	}
-	return hasUnsavedChanges;
-}
-
-
-
-void Command::RenameProfile(const string &name)
-{
-	profileName[inUse] = name;
+	return false;
 }
 
 
@@ -326,11 +341,11 @@ void Command::ReadKeyboard()
 	for(const auto &[command, keyCode] : keycodeForCommand[ProfileType::ACTIVE])
 #ifdef ES_USE_SDL3
 		// Use no modifiers for the scancode.
-			if(keyDown[SDL_GetScancodeFromKey(keyCode, nullptr)])
+		if(keyDown[SDL_GetScancodeFromKey(keyCode, nullptr)])
 #else
-				if(keyDown[SDL_GetScancodeFromKey(keyCode)])
+		if(keyDown[SDL_GetScancodeFromKey(keyCode)])
 #endif
-					*this |= command;
+			*this |= command;
 
 	// Check whether the `Shift` modifier key was pressed for this step.
 	if(SDL_GetModState() & KMOD_SHIFT)

@@ -27,7 +27,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 class RenderBuffer;
 
 
-// A special version of Dialog for listing the command profiles.
+
+// A dialog that provides a list of selectable items.
 class ListDialogPanel : public DialogPanel {
 public:
 	template<class T>
@@ -50,7 +51,6 @@ protected:
 		std::string title;
 		std::vector<std::string> options;
 		std::function<std::string (const std::string &)> hoverFun;
-		// Note: tooltip must be fully initialized as it has no default constructor.
 		Tooltip tooltip;
 	};
 
@@ -88,7 +88,6 @@ private:
 	std::string hoverItem;
 	std::function<std::string (const std::string &)> hoverFun;
 
-	Point hoverPoint;
 	Tooltip tooltip;
 
 	std::vector<ClickZone<std::string>> optionZones;

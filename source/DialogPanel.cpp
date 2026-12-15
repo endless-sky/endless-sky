@@ -89,6 +89,15 @@ namespace {
 
 
 
+DialogPanel::FunctionButton::FunctionButton(const string &buttonLabel, SDL_Keycode buttonKey,
+	function<bool(const string &)> buttonAction, function<bool(const string &)> validateFun)
+	: buttonLabel(buttonLabel), buttonKey(buttonKey), buttonAction(std::move(buttonAction)),
+	validateFun(std::move(validateFun))
+{
+}
+
+
+
 DialogPanel::~DialogPanel()
 {
 	Audio::Resume();
@@ -153,7 +162,7 @@ DialogPanel *DialogPanel::MissionOfferDialog(string message, PlayerInfo &player,
 
 
 DialogPanel *DialogPanel::RequestIntegerWithValidation(function<void(int)> fun,
-	std::function<bool(int)> validate, string message, optional<int> initialValue,
+	function<bool(int)> validate, string message, optional<int> initialValue,
 	Truncate truncate, bool allowsFastForward)
 {
 	DialogInit init;
@@ -248,7 +257,6 @@ void DialogPanel::Draw()
 			labelPos = {
 				thirdPos.X() - .5 * font.Width(buttonThree.buttonLabel),
 				thirdPos.Y() - .5 * font.Height()};
-
 			font.Draw(buttonThree.buttonLabel, labelPos,
 				isButtonThreeDisabled ? inactive : (activeButton == 3 ? bright : dim));
 		}
@@ -657,8 +665,5 @@ void DialogPanel::OnInputChange()
 {
 	isOkDisabled = !ValidateInput();
 	if(numButtons > 2)
-	{
-		// the recalc should only happen onInputChange
 		isButtonThreeDisabled = buttonThree.validateFun && !buttonThree.validateFun(input);
-	}
 }

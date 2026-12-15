@@ -185,6 +185,8 @@ void GameData::CheckReferences()
 
 void GameData::SaveCommands()
 {
+	// Default control profiles are located in the resources folder and should not be overwritten,
+	// while custom profiles are located in the config folder and should save any changes.
 	const string &name = Command::Name();
 	filesystem::path currentProfilePath;
 	static const string DEFAULT = "Default: ";
@@ -202,9 +204,6 @@ void GameData::SaveCommands()
 
 void GameData::LoadCommands()
 {
-	// Start with the default key settings as the foundation. This can get updated with new default keys over time.
-	Command::LoadSettings(Files::Resources() / "controls" / "Old School.txt", "Default: Old School");
-
 	// Identify current settings profile.
 	string currentProfilePath = Files::Read(Files::Config() / "controls profile.txt");
 	// Trim trailing whitespace (including newlines) from the profile name.
@@ -222,8 +221,9 @@ void GameData::LoadCommands()
 			SaveCommands();
 			// Don't delete the old file in case the user goes back to an older version.
 		}
-		// If this is a fresh install, then the default settings that were loaded first
-		// will continue to be used.
+		// If this is a fresh install, then use the default settings.
+		else
+			Command::LoadSettings(Files::Resources() / "controls" / "Old School.txt", "Default: Old School");
 	}
 	else
 	{

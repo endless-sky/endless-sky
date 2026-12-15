@@ -104,13 +104,14 @@ public:
 	static void MakeWorkingCopy();
 	static void ActivateWorkingCopy();
 	static void DiscardWorkingCopy();
+	static void DiscardActiveCopy();
+	static bool HasActiveCopy();
 	static void CopyProfile(ProfileType from, ProfileType to);
 
 	// Get/set information about the current inUse profile.
 	static std::string Name();
-	static std::string GetProfileType();
-	static bool HasUnsavedChanges();
 	static void RenameProfile(const std::string &name);
+	static bool HasUnsavedChanges();
 
 	// In the given text, replace any instances of command names (in angle
 	// brackets) with key names (in quotes).
