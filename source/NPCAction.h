@@ -25,6 +25,7 @@ class DataWriter;
 class Mission;
 class Planet;
 class PlayerInfo;
+class Substitutor;
 class System;
 class UI;
 
@@ -55,8 +56,7 @@ public:
 
 	// "Instantiate" this action by filling in the wildcard text for the actual
 	// destination, payment, cargo, etc.
-	NPCAction Instantiate(std::map<std::string, std::string> &subs,
-		const System *origin, int jumps, int64_t payload) const;
+	NPCAction Instantiate(Substitutor &substitutor, const System *origin, int jumps, int64_t payload) const;
 
 
 private:

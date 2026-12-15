@@ -61,6 +61,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "shader/StarField.h"
 #include "StartConditions.h"
 #include "StellarObjectSpriteData.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "TaskQueue.h"
 #include "test/Test.h"
@@ -817,7 +818,7 @@ void GameData::SetHaze(const Sprite *sprite, bool allowAnimation)
 
 string GameData::Tooltip(const string &label)
 {
-	return objects->Tooltip(label);
+	return Substitutor().Expand(objects->Tooltip(label));
 }
 
 

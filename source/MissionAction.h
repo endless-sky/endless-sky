@@ -34,6 +34,7 @@ class Outfit;
 class Phrase;
 class Planet;
 class PlayerInfo;
+class Substitutor;
 class System;
 class UI;
 
@@ -79,8 +80,7 @@ public:
 
 	// "Instantiate" this action by filling in the wildcard text for the actual
 	// destination, payment, cargo, etc.
-	MissionAction Instantiate(std::map<std::string, std::string> &subs,
-		const System *origin, int jumps, int64_t payload) const;
+	MissionAction Instantiate(Substitutor &substitutor, const System *origin, int jumps, int64_t payload) const;
 
 	int64_t Payment() const noexcept;
 

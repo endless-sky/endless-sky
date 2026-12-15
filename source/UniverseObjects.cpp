@@ -915,7 +915,7 @@ const Set<Hazard> &UniverseObjects::Hazards() const
 string UniverseObjects::HelpMessage(const string &name) const
 {
 	auto it = helpMessages.find(name);
-	return Command::ReplaceNamesWithKeys(it == helpMessages.end() ? "" : it->second.ToString());
+	return it == helpMessages.end() ? "" : it->second.ToString();
 }
 
 

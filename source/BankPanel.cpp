@@ -62,7 +62,7 @@ BankPanel::BankPanel(PlayerInfo &player)
 // This is called each frame when the bank is active.
 void BankPanel::Step()
 {
-	DoHelp("bank");
+	DoHelp("bank", player);
 }
 
 
@@ -271,8 +271,8 @@ bool BankPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 {
 	if(command.Has(Command::HELP))
 	{
-		DoHelp("bank advanced", true);
-		DoHelp("bank", true);
+		DoHelp("bank advanced", player, true);
+		DoHelp("bank", player, true);
 	}
 	else if(key == SDLK_UP && selectedRow)
 		--selectedRow;
@@ -283,13 +283,13 @@ bool BankPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		GetUI().Push(DialogPanel::RequestString(this, &BankPanel::PayExtra,
 			"Paying off part of this debt will reduce your daily payments and the "
 			"interest that it costs you. How many extra credits will you pay?"));
-		DoHelp("bank advanced");
+		DoHelp("bank advanced", player);
 	}
 	else if(key == SDLK_RETURN && qualify)
 	{
 		GetUI().Push(DialogPanel::RequestString(this, &BankPanel::NewMortgage,
 			"Borrow how many credits?"));
-		DoHelp("bank advanced");
+		DoHelp("bank advanced", player);
 	}
 	else if(key == 'a')
 	{

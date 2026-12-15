@@ -27,6 +27,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/Format.h"
 #include "GameData.h"
 #include "Gamerules.h"
+#include "Government.h"
 #include "HiringPanel.h"
 #include "Interface.h"
 #include "MapDetailPanel.h"
@@ -239,7 +240,13 @@ void PlanetPanel::Draw()
 	// The description text needs to be updated because player conditions can be changed
 	// after the panel's creation, such as the player accepting a mission on the Job Board.
 	if(!selectedPanel)
-		description->SetText(planet.Description().ToString());
+	{
+		Substitutor substitutor(&player);
+		substitutor.Add("<planet>", planet.DisplayName());
+		if(planet.GetGovernment())
+			substitutor.Add("<government>", planet.GetGovernment()->DisplayName());
+		description->SetText(substitutor.Expand(planet.Description().ToString()));
+	}
 }
 
 

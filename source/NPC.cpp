@@ -29,6 +29,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PlayerInfo.h"
 #include "Ship.h"
 #include "ShipEvent.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "UI.h"
 
@@ -626,7 +627,7 @@ bool NPC::HasFailed() const
 
 // Create a copy of this NPC but with the fleets replaced by the actual
 // ships they represent, wildcards in the conversation text replaced, etc.
-NPC NPC::Instantiate(const PlayerInfo &player, map<string, string> &subs, const System *origin,
+NPC NPC::Instantiate(const PlayerInfo &player, Substitutor &substitutor, const System *origin,
 		const System *destination, int jumps, int64_t payload) const
 {
 	NPC result;
@@ -673,11 +674,10 @@ NPC NPC::Instantiate(const PlayerInfo &player, map<string, string> &subs, const 
 		result.ships.push_back(make_shared<Ship>(*ship));
 		ship->FinishLoading(true);
 	}
-	map<string, string> playerSubs;
-	player.AddPlayerSubstitutions(playerSubs);
-	playerSubs.insert(subs.begin(), subs.end());
 	auto nameFunc = [](const shared_ptr<Ship> &ship) -> string { return ship->DisplayModelName(); };
-	factory.Instantiate(result.ships, nameFunc, &subs);
+	Substitutor subsWithPlayer = substitutor;
+	subsWithPlayer.AddPlayer(&player);
+	factory.Instantiate(result.ships, nameFunc, &substitutor);
 	for(const ExclusiveItem<Fleet> &fleet : fleets)
 		fleet->Place(*result.system, result.ships, false, !overrideFleetCargo);
 	// Ships should either "enter" the system or start out there.
@@ -710,17 +710,17 @@ NPC NPC::Instantiate(const PlayerInfo &player, map<string, string> &subs, const 
 	// String replacement:
 	if(!result.ships.empty())
 	{
-		subs["<npc>"] = result.ships.front()->GivenName();
-		subs["<npc model>"] = result.ships.front()->DisplayModelName();
+		substitutor.Add("<npc>", result.ships.front()->GivenName());
+		substitutor.Add("<npc model>", result.ships.front()->DisplayModelName());
 	}
 	// Do string replacement on any dialog or conversation.
-	result.dialog = dialog.Instantiate(subs);
+	result.dialog = dialog.Instantiate(substitutor);
 	if(conversation && !conversation->IsEmpty())
-		result.conversation = ExclusiveItem<Conversation>(conversation->Instantiate(subs));
+		result.conversation = ExclusiveItem<Conversation>(conversation->Instantiate(substitutor));
 
 	// Instantiate the actions.
 	for(const auto &[trigger, action] : npcActions)
-		result.npcActions[trigger] = action.Instantiate(subs, origin, jumps, payload);
+		result.npcActions[trigger] = action.Instantiate(substitutor, origin, jumps, payload);
 
 	return result;
 }

@@ -32,6 +32,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Random.h"
 #include "Ship.h"
 #include "ShipEvent.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "UI.h"
 
@@ -1212,10 +1213,8 @@ string Mission::BlockedMessage(const PlayerInfo &player)
 		bunksNeeded -= flagship->Cargo().BunksFree();
 	}
 
-	map<string, string> subs;
-	GameData::GetTextReplacements().Substitutions(subs);
+	map<string, string> subs = GenerateSubstitutions(player, nullptr);
 	substitutions.Substitutions(subs);
-	player.AddPlayerSubstitutions(subs);
 
 	subs["<conditions>"] = toAccept.Test() ? "meet" : "do not meet";
 
@@ -1230,11 +1229,10 @@ string Mission::BlockedMessage(const PlayerInfo &player)
 		out << "no additional space";
 	subs["<capacity>"] = out.str();
 
-	for(const auto &[from, to] : subs)
-		subs[from] = Phrase::ExpandPhrases(to);
-	Format::Expand(subs);
-
-	string message = Format::Replace(blocked, subs);
+	string message = Substitutor(subs, &player).Expand(blocked);
+	// This function will only be called on an instantiated mission. By clearing the blocked message, we prevent
+	// it from being repeatedly displayed. If the player doesn't accept this mission, then the mission instance is
+	// destroyed, and future instances will be instantiated with a fresh blocked message.
 	blocked.clear();
 	return message;
 }
@@ -1585,7 +1583,9 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 	// cargo name with something more specific.
 	if(!cargo.empty())
 	{
-		const string expandedCargo = Phrase::ExpandPhrases(cargo);
+		// Cargo can be a phrase that gets expanded. No other substitutions can occur due to
+		// substitution generation relying on the cargo already being defined.
+		const string expandedCargo = Substitutor::ExpandPhrases(cargo);
 		const Trade::Commodity *commodity = nullptr;
 		if(expandedCargo == "random")
 			commodity = PickCommodity(*sourceSystem, *result.destination->GetSystem());
@@ -1631,7 +1631,6 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 	}
 	result.paymentApparent = paymentApparent;
 	result.fine = fine;
-	result.fineMessage = Phrase::ExpandPhrases(fineMessage);
 	result.failIfDiscovered = failIfDiscovered;
 
 	result.distanceCalcSettings = distanceCalcSettings;
@@ -1650,53 +1649,10 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 	result.toComplete = toComplete;
 	result.toFail = toFail;
 
-	// Generate the substitutions map.
-	map<string, string> subs;
-	GameData::GetTextReplacements().Substitutions(subs);
-	substitutions.Substitutions(subs);
-	subs["<commodity>"] = result.cargo;
-	subs["<tons>"] = Format::MassString(result.cargoSize);
-	subs["<cargo>"] = Format::CargoString(result.cargoSize, subs["<commodity>"]);
-	subs["<bunks>"] = to_string(result.passengers);
-	subs["<passengers>"] = (result.passengers == 1) ? "passenger" : "passengers";
-	subs["<fare>"] = (result.passengers == 1) ? "a passenger" : (subs["<bunks>"] + " passengers");
-	if(player.GetPlanet())
-		subs["<origin>"] = player.GetPlanet()->DisplayName();
-	else if(boardingShip)
-		subs["<origin>"] = boardingShip->GivenName();
-	else if(player.GetSystem())
-		subs["<origin>"] = player.GetSystem()->DisplayName();
-	subs["<planet>"] = result.destination ? result.destination->DisplayName() : "";
-	subs["<system>"] = result.destination ? result.destination->GetSystem()->DisplayName() : "";
-	subs["<destination>"] = subs["<planet>"] + " in the " + subs["<system>"] + " system";
-	subs["<date>"] = result.deadline.ToString();
-	subs["<day>"] = result.deadline.LongString();
-	if(result.paymentApparent)
-		subs["<payment>"] = Format::CreditString(abs(result.paymentApparent));
-	// Stopovers: "<name> in the <system name> system" with "," and "and".
-	auto getDisplayName = [](const auto *const &item)
-	{
-		return item->DisplayName();
-	};
-	if(!result.stopovers.empty())
-	{
-		subs["<stopovers>"] = Format::List<set, const Planet *>(result.stopovers,
-			[](const Planet *const &planet)
-			{
-				return planet->DisplayName() + " in the " + planet->GetSystem()->DisplayName() + " system";
-			});
-		subs["<planet stopovers>"] = Format::List<set, const Planet *>(result.stopovers, getDisplayName);
-	}
-	// Waypoints and marks: "<system name>" with "," and "and".
-	if(!result.waypoints.empty())
-		subs["<waypoints>"] = Format::List<set, const System *>(result.waypoints, getDisplayName);
-	if(!result.markedSystems.empty())
-		subs["<marks>"] = Format::List<set, const System *>(result.markedSystems, getDisplayName);
-
-	// Done making subs, so expand the phrases and recursively substitute.
-	for(const auto &[from, to] : subs)
-		subs[from] = Phrase::ExpandPhrases(to);
-	Format::Expand(subs);
+	// Create a text substitutor to use for this mission.
+	// Excludes the player-level substitutions. Text should be
+	// re-expanded with the player-level substitutions at display time.
+	Substitutor substitutor(result.GenerateSubstitutions(player, boardingShip));
 
 	// Instantiate the NPCs. This also fills in the "<npc>" substitution.
 	string reason;
@@ -1711,12 +1667,13 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 		}
 	}
 	for(const NPC &npc : npcs)
-		result.npcs.push_back(npc.Instantiate(player, subs, sourceSystem, result.destination->GetSystem(), jumps, payload));
+		result.npcs.push_back(npc.Instantiate(player, substitutor, sourceSystem, result.destination->GetSystem(),
+			jumps, payload));
 	result.hasTrackedNpcs = hasTrackedNpcs;
 
 	// Instantiate the timers.
 	for(const MissionTimer &timer : timers)
-		result.timers.push_back(timer.Instantiate(subs, sourceSystem, jumps, payload));
+		result.timers.push_back(timer.Instantiate(substitutor, sourceSystem, jumps, payload));
 
 	// Instantiate the actions. The "complete" action is always first so that
 	// the "<payment>" substitution can be filled in.
@@ -1731,7 +1688,7 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 		}
 	}
 	for(const auto &[trigger, action] : actions)
-		result.actions[trigger] = action.Instantiate(subs, sourceSystem, jumps, payload);
+		result.actions[trigger] = action.Instantiate(substitutor, sourceSystem, jumps, payload);
 
 	for(const auto &[system, action] : onEnter)
 	{
@@ -1744,7 +1701,7 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 		}
 	}
 	for(const auto &[system, action] : onEnter)
-		result.onEnter[system] = action.Instantiate(subs, sourceSystem, jumps, payload);
+		result.onEnter[system] = action.Instantiate(substitutor, sourceSystem, jumps, payload);
 	for(const auto &[planet, action] : onLand)
 	{
 		reason = planet->IsValid() ? action.Validate() : "trigger planet";
@@ -1756,7 +1713,7 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 		}
 	}
 	for(const auto &[planet, action] : onLand)
-		result.onLand[planet] = action.Instantiate(subs, sourceSystem, jumps, payload);
+		result.onLand[planet] = action.Instantiate(substitutor, sourceSystem, jumps, payload);
 
 	for(const MissionAction &action : genericOnEnter)
 	{
@@ -1769,7 +1726,7 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 		}
 	}
 	for(const MissionAction &action : genericOnEnter)
-		result.genericOnEnter.emplace_back(action.Instantiate(subs, sourceSystem, jumps, payload));
+		result.genericOnEnter.emplace_back(action.Instantiate(substitutor, sourceSystem, jumps, payload));
 	for(const MissionAction &action : genericOnLand)
 	{
 		reason = action.Validate();
@@ -1781,13 +1738,19 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 		}
 	}
 	for(const MissionAction &action : genericOnLand)
-		result.genericOnLand.emplace_back(action.Instantiate(subs, sourceSystem, jumps, payload));
+		result.genericOnLand.emplace_back(action.Instantiate(substitutor, sourceSystem, jumps, payload));
 
-	// Perform substitution in the name and description.
-	result.displayName = Format::Replace(Phrase::ExpandPhrases(displayName), subs);
-	result.description = Format::Replace(Phrase::ExpandPhrases(description), subs);
-	result.clearance = Format::Replace(Phrase::ExpandPhrases(clearance), subs);
-	result.blocked = Format::Replace(Phrase::ExpandPhrases(blocked), subs);
+	// The name of a mission shouldn't change while it's active, so update
+	// any references to player substitutions now.
+	substitutor.AddPlayer(&player);
+	result.displayName = substitutor.Expand(displayName);
+	substitutor.AddPlayer(nullptr);
+	// Description, clearance, blocked, and fine messages will have the
+	// player's substitutions applied when they are displayed.
+	result.description = substitutor.Expand(description);
+	result.clearance = substitutor.Expand(clearance);
+	result.blocked = substitutor.Expand(blocked);
+	result.fineMessage = substitutor.Expand(fineMessage);
 	result.clearanceFilter = clearanceFilter;
 	result.hasFullClearance = hasFullClearance;
 
@@ -1843,6 +1806,53 @@ int Mission::CalculateJumps(const System *sourceSystem)
 	expectedJumps += distance.Days(*destination->GetSystem());
 
 	return expectedJumps;
+}
+
+
+
+map<string, string> Mission::GenerateSubstitutions(const PlayerInfo &player, const shared_ptr<Ship> &boardingShip) const
+{
+	map<string, string> subs;
+	substitutions.Substitutions(subs);
+	subs["<commodity>"] = cargo;
+	subs["<tons>"] = Format::MassString(cargoSize);
+	subs["<cargo>"] = Format::CargoString(cargoSize, subs["<commodity>"]);
+	subs["<bunks>"] = to_string(passengers);
+	subs["<passengers>"] = (passengers == 1) ? "passenger" : "passengers";
+	subs["<fare>"] = (passengers == 1) ? "a passenger" : (subs["<bunks>"] + " passengers");
+	if(player.GetPlanet())
+		subs["<origin>"] = player.GetPlanet()->DisplayName();
+	else if(boardingShip)
+		subs["<origin>"] = boardingShip->GivenName();
+	else if(player.GetSystem())
+		subs["<origin>"] = player.GetSystem()->DisplayName();
+	subs["<planet>"] = destination ? destination->DisplayName() : "";
+	subs["<system>"] = destination ? destination->GetSystem()->DisplayName() : "";
+	subs["<destination>"] = subs["<planet>"] + " in the " + subs["<system>"] + " system";
+	subs["<date>"] = deadline.ToString();
+	subs["<day>"] = deadline.LongString();
+	if(paymentApparent)
+		subs["<payment>"] = Format::CreditString(abs(paymentApparent));
+	// Stopovers: "<name> in the <system name> system" with "," and "and".
+	auto getDisplayName = [](const auto *const &item)
+	{
+		return item->DisplayName();
+	};
+	if(!stopovers.empty())
+	{
+		subs["<stopovers>"] = Format::List<set, const Planet *>(stopovers,
+			[](const Planet *const &planet)
+			{
+				return planet->DisplayName() + " in the " + planet->GetSystem()->DisplayName() + " system";
+			});
+		subs["<planet stopovers>"] = Format::List<set, const Planet *>(stopovers, getDisplayName);
+	}
+	// Waypoints and marks: "<system name>" with "," and "and".
+	if(!waypoints.empty())
+		subs["<waypoints>"] = Format::List<set, const System *>(waypoints, getDisplayName);
+	if(!markedSystems.empty())
+		subs["<marks>"] = Format::List<set, const System *>(markedSystems, getDisplayName);
+	return subs;
 }
 
 

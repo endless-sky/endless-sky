@@ -19,6 +19,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DataWriter.h"
 #include "text/Format.h"
 #include "GameData.h"
+#include "text/Substitutor.h"
 
 using namespace std;
 
@@ -112,6 +113,7 @@ string DialogSettings::Text() const
 		resultText += text;
 	}
 
+	// This text should have its substitutions expanded prior to being displayed.
 	return resultText;
 }
 
@@ -124,7 +126,7 @@ bool DialogSettings::IsEmpty() const
 
 
 
-DialogSettings DialogSettings::Instantiate(const map<string, string> &subs) const
+DialogSettings DialogSettings::Instantiate(const Substitutor &substitutor) const
 {
 	DialogSettings result;
 	for(const DialogLine &line : lines)
@@ -133,7 +135,7 @@ DialogSettings DialogSettings::Instantiate(const map<string, string> &subs) cons
 		string content = !line.text.empty() ? line.text : line.phrase->Get();
 
 		// Expand any ${phrases} and <substitutions>.
-		content = Format::Replace(Phrase::ExpandPhrases(content), subs);
+		content = substitutor.Expand(content);
 
 		// Re-store this line with its expanded text and conditions.
 		// Conditions are not evaluated until the text is displayed.

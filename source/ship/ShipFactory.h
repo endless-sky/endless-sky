@@ -19,6 +19,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "../text/Format.h"
 #include "../Phrase.h"
 #include "../Ship.h"
+#include "../text/Substitutor.h"
 
 #include <list>
 #include <memory>
@@ -51,16 +52,16 @@ public:
 	// Makes text substitutions in the names of any ships if a substitution map is provided.
 	void Instantiate(std::list<std::shared_ptr<Ship>> &container,
 		const std::function<std::string(const std::shared_ptr<Ship> &)> &nameFunc = nullptr,
-		const std::map<std::string, std::string> *subs = nullptr) const;
+		const Substitutor *substitutor = nullptr) const;
 	void Instantiate(std::vector<std::shared_ptr<Ship>> &container,
 		const std::function<std::string(const std::shared_ptr<Ship> &)> &nameFunc = nullptr,
-		const std::map<std::string, std::string> *subs = nullptr) const;
+		const Substitutor *substitutor = nullptr) const;
 
 
 private:
 	template<class T>
 	void InstantiateContainer(T &container, const std::function<std::string(const std::shared_ptr<Ship> &)> &nameFunc,
-		const std::map<std::string, std::string> *subs) const;
+		const Substitutor *substitutor) const;
 
 
 private:
@@ -74,19 +75,18 @@ private:
 template<class T>
 void ShipFactory::InstantiateContainer(T &container,
 	const std::function<std::string(const std::shared_ptr<Ship> &)> &nameFunc,
-	const std::map<std::string, std::string> *subs) const
+	const Substitutor *subs) const
 {
+	Substitutor substitutor;
+	if(subs)
+		substitutor = *subs;
 	for(const auto &[shipDef, name] : ships)
 	{
 		// Instantiation of a container involves copying the contents of this factory into new
 		// shared pointers. This factory remains unchanged after instantiation of its ships.
 		const std::shared_ptr<Ship> &ship = container.emplace_back(std::make_shared<Ship>(*shipDef));
 		std::string giveName = (name.empty() && nameFunc) ? nameFunc(ship) : name;
-		if(giveName.empty())
-			continue;
-		giveName = Phrase::ExpandPhrases(giveName);
-		if(subs)
-			giveName = Format::Replace(giveName, *subs);
-		ship->SetGivenName(giveName);
+		if(!giveName.empty())
+			ship->SetGivenName(substitutor.Expand(giveName));
 	}
 }

@@ -527,28 +527,28 @@ bool MainPanel::ShowHelp(bool force)
 	{
 		if(force)
 			forced.emplace_back("control ship with mouse");
-		else if(DoHelp("control ship with mouse"))
+		else if(DoHelp("control ship with mouse", player))
 			return true;
 	}
 	if(flagship->IsTargetable())
 	{
 		if(force)
 			forced.emplace_back("navigation");
-		else if(DoHelp("navigation"))
+		else if(DoHelp("navigation", player))
 			return true;
 	}
 	if(flagship->IsDestroyed())
 	{
 		if(force)
 			forced.emplace_back("dead");
-		else if(DoHelp("dead"))
+		else if(DoHelp("dead", player))
 			return true;
 	}
 	else if(flagship->IsDisabled())
 	{
 		if(force)
 			forced.emplace_back("disabled");
-		else if(DoHelp("disabled"))
+		else if(DoHelp("disabled", player))
 			return true;
 	}
 	bool canRefuel = player.GetSystem()->HasFuelFor(*flagship);
@@ -556,7 +556,7 @@ bool MainPanel::ShowHelp(bool force)
 	{
 		if(force)
 			forced.emplace_back("stranded");
-		else if(DoHelp("stranded"))
+		else if(DoHelp("stranded", player))
 			return true;
 	}
 	shared_ptr<Ship> target = flagship->GetTargetShip();
@@ -564,21 +564,21 @@ bool MainPanel::ShowHelp(bool force)
 	{
 		if(force)
 			forced.emplace_back("friendly disabled");
-		else if(DoHelp("friendly disabled"))
+		else if(DoHelp("friendly disabled", player))
 			return true;
 	}
 	if(player.Ships().size() > 1)
 	{
 		if(force)
 			forced.emplace_back("multiple ship controls");
-		else if(DoHelp("multiple ship controls"))
+		else if(DoHelp("multiple ship controls", player))
 			return true;
 	}
 	if(flagship->IsTargetable() && player.Ships().size() > 1)
 	{
 		if(force)
 			forced.emplace_back("fleet harvest tutorial");
-		else if(DoHelp("fleet harvest tutorial"))
+		else if(DoHelp("fleet harvest tutorial", player))
 			return true;
 	}
 	if(flagship->IsTargetable() && flagship->AsteroidScanPower() && player.Ships().size() > 1)
@@ -590,21 +590,21 @@ bool MainPanel::ShowHelp(bool force)
 			forced.emplace_back("fleet asteroid mining");
 			forced.emplace_back("fleet asteroid mining shortcuts");
 		}
-		else if(DoHelp("fleet asteroid mining shortcuts") && DoHelp("fleet asteroid mining"))
+		else if(DoHelp("fleet asteroid mining shortcuts", player) && DoHelp("fleet asteroid mining", player))
 			return true;
 	}
 	if(player.DisplayCarrierHelp())
 	{
 		if(force)
 			forced.emplace_back("try out fighters transfer cargo");
-		else if(DoHelp("try out fighters transfer cargo"))
+		else if(DoHelp("try out fighters transfer cargo", player))
 			return true;
 	}
 	if(Preferences::Has(Preferences::FIGHTERS_TRANSFER_CARGO))
 	{
 		if(force)
 			forced.emplace_back("fighters transfer cargo");
-		else if(DoHelp("fighters transfer cargo"))
+		else if(DoHelp("fighters transfer cargo", player))
 			return true;
 	}
 	if(!flagship->IsHyperspacing() && flagship->Position().Length() > 10000.
@@ -619,7 +619,7 @@ bool MainPanel::ShowHelp(bool force)
 			++lostCount;
 			if(force)
 				forced.push_back(message);
-			else if(DoHelp(message))
+			else if(DoHelp(message, player))
 				return true;
 		}
 	}
@@ -630,7 +630,7 @@ bool MainPanel::ShowHelp(bool force)
 	bool hasValidHelp = false;
 	// Reverse-iterate so that the player will see the basic messages first.
 	for(auto &it : forced | views::reverse)
-		hasValidHelp |= DoHelp(it, true);
+		hasValidHelp |= DoHelp(it, player, true);
 	return hasValidHelp;
 }
 
@@ -715,7 +715,7 @@ void MainPanel::StepEvents()
 				string message = actor->Fine(player, event.Type(), &*event.Target()).second;
 				if(!message.empty())
 				{
-					GetUI().Push(DialogPanel::Info(message));
+					GetUI().Push(DialogPanel::Info(Substitutor(&player).Expand(message)));
 					isActive = false;
 				}
 			}

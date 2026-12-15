@@ -17,6 +17,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <string>
 
 class DataNode;
@@ -96,9 +97,9 @@ public:
 	static void SaveSettings(const std::filesystem::path &path);
 	static void SetKey(Command command, int keycode);
 
-	// In the given text, replace any instances of command names (in angle
+	// Provide the substitutions for replacing any instances of command names (in angle
 	// brackets) with key names (in quotes).
-	static std::string ReplaceNamesWithKeys(const std::string &text);
+	static void AddSubstitutions(std::map<std::string, std::string> &subs);
 
 
 public:

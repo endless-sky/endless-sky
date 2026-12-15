@@ -121,7 +121,7 @@ bool MapSalesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 {
 	UI::UISound sound = UI::UISound::NONE;
 	if(command.Has(Command::HELP))
-		DoHelp("map advanced shops", true);
+		DoHelp("map advanced shops", player, true);
 	else if(key == SDLK_PAGEUP || key == SDLK_PAGEDOWN)
 	{
 		scroll += static_cast<double>((Screen::Height() - 100) * ((key == SDLK_PAGEUP) - (key == SDLK_PAGEDOWN)));

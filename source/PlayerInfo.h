@@ -313,7 +313,6 @@ public:
 	const ConditionsStore &Conditions() const;
 	// Maps defined names for gifted ships to UUIDs for the ship instances.
 	const std::map<std::string, EsUuid> &GiftedShips() const;
-	std::map<std::string, std::string> GetSubstitutions() const;
 	void AddPlayerSubstitutions(std::map<std::string, std::string> &subs) const;
 
 	// Get and set the "tribute" that the player receives from dominated planets.

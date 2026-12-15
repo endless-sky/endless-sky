@@ -19,13 +19,13 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ExclusiveItem.h"
 #include "Phrase.h"
 
-#include <map>
 #include <string>
 #include <vector>
 
 class ConditionsStore;
 class DataNode;
 class DataWriter;
+class Substitutor;
 class UI;
 
 
@@ -45,7 +45,7 @@ public:
 	bool Validate() const;
 
 	// Apply any replacements and generate from any phrases.
-	DialogSettings Instantiate(const std::map<std::string, std::string> &subs) const;
+	DialogSettings Instantiate(const Substitutor &substitutor) const;
 
 	// Get the text of this dialog, evaluating any conditions.
 	std::string Text() const;

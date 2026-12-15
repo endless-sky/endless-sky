@@ -26,6 +26,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Ship.h"
 #include "image/Sprite.h"
 #include "image/SpriteSet.h"
+#include "text/Substitutor.h"
 #include "System.h"
 
 #include <algorithm>
@@ -233,11 +234,10 @@ const ConditionAssignments &StartConditions::GetConditions() const noexcept
 
 void StartConditions::InstantiateShips(const PlayerInfo &player, vector<shared_ptr<Ship>> &playerShips) const noexcept
 {
-	map<string, string> subs;
-	player.AddPlayerSubstitutions(subs);
+	Substitutor substitutor(&player);
 	const Phrase *phrase = GameData::Phrases().Get("civilian");
 	auto nameFunc = [phrase](const shared_ptr<Ship> &) -> string { return phrase->Get(); };
-	ships.Instantiate(playerShips, nameFunc, &subs);
+	ships.Instantiate(playerShips, nameFunc, &substitutor);
 	for(const shared_ptr<Ship> &ship : playerShips)
 	{
 		ship->SetSystem(system);

@@ -127,12 +127,12 @@ void MapDetailPanel::Step()
 
 	if(GetUI().IsTop(this) && player.GetPlanet() && player.GetDate() >= player.StartData().GetDate() + 12)
 	{
-		DoHelp("map advanced danger");
-		DoHelp("map advanced ports");
-		DoHelp("map advanced stars");
+		DoHelp("map advanced danger", player);
+		DoHelp("map advanced ports", player);
+		DoHelp("map advanced stars", player);
 	}
 	if(!player.GetPlanet())
-		DoHelp("map");
+		DoHelp("map", player);
 }
 
 
@@ -213,11 +213,11 @@ bool MapDetailPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 	const double planetCardHeight = MapPlanetCard::Height();
 	if(command.Has(Command::HELP))
 	{
-		DoHelp("map advanced danger", true);
-		DoHelp("map advanced ports", true);
-		DoHelp("map advanced stars", true);
+		DoHelp("map advanced danger", player, true);
+		DoHelp("map advanced ports", player, true);
+		DoHelp("map advanced stars", player, true);
 		if(!player.GetPlanet())
-			DoHelp("map", true);
+			DoHelp("map", player, true);
 	}
 	else if((key == SDLK_TAB || command.Has(Command::JUMP)) && player.Flagship())
 	{
