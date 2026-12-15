@@ -223,7 +223,7 @@ void GameData::LoadCommands()
 		}
 		// If this is a fresh install, then use the default settings.
 		else
-			Command::LoadSettings(Files::Resources() / "controls" / "New School.txt", "Default: New School");
+			Command::LoadSettings(Files::Resources() / "controls" / "New School (WASD).txt", "Default: New School (WASD)");
 	}
 	else
 	{
