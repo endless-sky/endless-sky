@@ -183,11 +183,56 @@ void GameData::CheckReferences()
 
 
 
-void GameData::LoadSettings()
+void GameData::SaveCommands()
 {
-	// Load the key settings.
-	Command::LoadSettings(Files::Resources() / "keys.txt");
-	Command::LoadSettings(Files::Config() / "keys.txt");
+	// Default control profiles are located in the resources folder and should not be overwritten,
+	// while custom profiles are located in the config folder and should save any changes.
+	const string &name = Command::Name();
+	filesystem::path currentProfilePath;
+	static const string DEFAULT = "Default: ";
+	if(name.starts_with(DEFAULT))
+		currentProfilePath = Files::Resources() / "controls" / (name.substr(DEFAULT.length()) + ".txt");
+	else
+	{
+		currentProfilePath = Files::Config() / "controls" / (name + ".txt");
+		Command::SaveSettings(currentProfilePath);
+	}
+	Files::Write(Files::Config() / "controls profile.txt", currentProfilePath.string());
+}
+
+
+
+void GameData::LoadCommands()
+{
+	// Identify current settings profile.
+	string currentProfilePath = Files::Read(Files::Config() / "controls profile.txt");
+	// Trim trailing whitespace (including newlines) from the profile name.
+	while(!currentProfilePath.empty() && currentProfilePath.back() <= ' ')
+		currentProfilePath.pop_back();
+
+	if(currentProfilePath.empty() || !Files::Exists(currentProfilePath))
+	{
+		// Consider if this is a migration from the old keys.txt or a fresh installation.
+		if(Files::Exists(Files::Config() / "keys.txt"))
+		{
+			// Migrate old settings to new.
+			Command::LoadSettings(Files::Config() / "keys.txt", "Migrated Profile");
+			// Save a copy of the old settings to the new location.
+			SaveCommands();
+			// Don't delete the old file in case the user goes back to an older version.
+		}
+		// If this is a fresh install, then use the default settings.
+		else
+			Command::LoadSettings(Files::Resources() / "controls" / "Old School.txt", "Default: Old School");
+	}
+	else
+	{
+		// Load current user settings.
+		string name = Files::NameNoExtension(currentProfilePath);
+		if(currentProfilePath.starts_with(Files::Resources().string()))
+			name = "Default: " + name;
+		Command::LoadSettings(currentProfilePath, name);
+	}
 }
 
 

@@ -39,6 +39,7 @@ namespace {
 	filesystem::path soundPath;
 	filesystem::path savePath;
 	filesystem::path pilotPath;
+	filesystem::path controlsPath;
 	filesystem::path userPluginPath;
 	filesystem::path globalPluginPath;
 	filesystem::path testPath;
@@ -177,6 +178,8 @@ void Files::Init(const char *const *argv)
 	CreateFolder(savePath);
 	pilotPath = config / "pilots";
 	CreateFolder(pilotPath);
+	controlsPath = config / "controls";
+	CreateFolder(controlsPath);
 
 	// Create the "plugins" directory if it does not yet exist, so that it is
 	// clear to the user where plugins should go.
@@ -188,6 +191,8 @@ void Files::Init(const char *const *argv)
 		throw runtime_error("Unable to find the resource directories!");
 	if(!Exists(savePath))
 		throw runtime_error("Unable to create saves directory!");
+	if(!Exists(controlsPath))
+		throw runtime_error("Unable to create controls directory!");
 	if(!Exists(pilotPath))
 		throw runtime_error("Unable to create pilots directory!");
 	if(!Exists(userPluginPath))

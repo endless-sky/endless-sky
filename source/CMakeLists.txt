@@ -181,6 +181,8 @@ target_sources(EndlessSkyLib PRIVATE
 	ItemInfoDisplay.cpp
 	ItemInfoDisplay.h
 	JumpType.h
+	ListDialogPanel.cpp
+	ListDialogPanel.h
 	Logger.cpp
 	Logger.h
 	LoadingCircle.cpp

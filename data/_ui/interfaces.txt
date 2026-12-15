@@ -527,7 +527,7 @@ interface "load menu"
 	button d "_Delete"
 		center -285 155
 		dimensions 90 30
-
+	
 	sprite "ui/wide button"
 		center -435 195
 	active
@@ -616,6 +616,20 @@ interface "controls"
 	button r "P_revious"
 		center -210 210
 		dimensions 90 30
+	
+	active
+	visible if "show controls changed"
+	label "(Unsaved control changes)"
+		align center
+		center 125 165
+		color bright
+	
+	visible
+	sprite "ui/very wide button"
+		center 66 210
+	button e "S_elect Profile"
+		center 66 210
+		dimensions 120 30
 
 
 
