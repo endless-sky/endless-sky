@@ -248,7 +248,7 @@ int main(int argc, char *argv[])
 		if(!GameWindow::Init(isTesting && !debugMode))
 			return 1;
 
-		GameData::LoadSettings();
+		GameData::LoadCommands();
 
 #ifdef _WIN32
 		TimerResolutionGuard windowsTimerGuard;

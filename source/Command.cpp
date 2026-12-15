@@ -27,15 +27,16 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <cmath>
 #include <map>
 
-
 using namespace std;
 
 namespace {
-	// There is both a working copy and an active set of controls. When loading or modifying, the working copy
-	// will be affected. The working copy can be made active, and the active copy will always be what is saved.
-	// The active copy can be copied into the working copy to support modification.
-	// E.g.: load -> working <-> active -> save
-	Command::ProfileType inUse = Command::ProfileType::WORKING;
+	// There is both a working copy and an active set of controls. The active set is what is used when
+	// initially loading the game and when outside of the preferences panel. The working copy is what
+	// gets used when the player is making modifications to their current controls. Upon exiting the
+	// preferences panel, this working copy is then compared against the active copy to determine if
+	// changes need saved. If the player saves their changes, the working copy becomes the active copy,
+	// or the working copy can be discarded and as the player returns to their most recent active copy.
+	Command::ProfileType inUse = Command::ProfileType::ACTIVE;
 	// These lookup tables make it possible to map a command to its description,
 	// the name of the key it is mapped to, or the SDL keycode it is mapped to.
 	map<Command, string> descriptions;
@@ -122,9 +123,7 @@ void Command::LoadSettings(const filesystem::path &path, const string &name)
 	assert(!commandForDescription.empty() && "Must call Command::Init first.");
 	DataFile file(path);
 
-	if(inUse == ProfileType::ACTIVE)
-		MakeWorkingCopy();
-
+	inUse = ProfileType::ACTIVE;
 	profileName[inUse] = name;
 	keycodeForCommand[inUse].clear();
 	keyName[inUse].clear();
@@ -181,8 +180,8 @@ void Command::SetKey(Command command, int keycode)
 	keycodeForCommand[inUse][command] = keycode;
 	keyName[inUse][command] = SDL_GetKeyName(keycode);
 
-	commandForKeycode.clear();
-	keycodeCount.clear();
+	commandForKeycode[inUse].clear();
+	keycodeCount[inUse].clear();
 
 	for(const auto &[command, keyCode] : keycodeForCommand[inUse])
 	{

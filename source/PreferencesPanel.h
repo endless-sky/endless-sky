@@ -90,7 +90,6 @@ private:
 	void SelectProfile();
 	bool LoadProfile(const std::string &profileName);
 	bool IsUserProfile(const std::string& profileName);
-	std::string HoverProfile(const std::string &profileName);
 	bool DeleteProfile(const std::string &profileName);
 
 

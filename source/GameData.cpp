@@ -183,60 +183,55 @@ void GameData::CheckReferences()
 
 
 
-void GameData::SaveSettings()
+void GameData::SaveCommands()
 {
-	string profileName = Command::Name();
-	filesystem::path currentProfilePath = Files::Config() / "controls" / (profileName + ".txt");
-
-	// Save the active profile to the provided path.
-	Command::SaveSettings(currentProfilePath);
-
-	// Update the current profile:
-	Files::Write(Files::Config() / "current_profile.txt", profileName + '\n');
+	const string &name = Command::Name();
+	filesystem::path currentProfilePath;
+	static const string DEFAULT = "Default: ";
+	if(name.starts_with(DEFAULT))
+		currentProfilePath = Files::Resources() / "controls" / (name.substr(DEFAULT.length()) + ".txt");
+	else
+	{
+		currentProfilePath = Files::Config() / "controls" / ( + ".txt");
+		Command::SaveSettings(currentProfilePath);
+	}
+	Files::Write(Files::Config() / "controls profile.txt", currentProfilePath);
 }
 
 
 
-void GameData::LoadSettings()
+void GameData::LoadCommands()
 {
 	// Start with the default key settings as the foundation. This can get updated with new default keys over time.
-	Command::LoadSettings(Files::Resources() / "controls" / "default.txt", "Game_Default");
-	Command::ActivateWorkingCopy();
+	Command::LoadSettings(Files::Resources() / "controls" / "Old School.txt", "Default: Old School");
 
 	// Identify current settings profile.
-	string currentProfileName = Files::Read(Files::Config() / "current_profile.txt");
+	string currentProfilePath = Files::Read(Files::Config() / "controls profile.txt");
 	// Trim trailing whitespace (including newlines) from the profile name.
-	while(!currentProfileName.empty() && currentProfileName.back() <= ' ')
-		currentProfileName.pop_back();
+	while(!currentProfilePath.empty() && currentProfilePath.back() <= ' ')
+		currentProfilePath.pop_back();
 
-	// Load the current settings profile if it can be found.
-	filesystem::path currentProfilePath = Files::Config() / "controls" / (currentProfileName + ".txt");
-
-	if(currentProfileName.empty() || !Files::Exists(currentProfilePath))
+	if(currentProfilePath.empty() || !Files::Exists(currentProfilePath))
 	{
-		// Make a new profile, name it "Current" for lack of a better name.
-		currentProfileName = "User";
-		Command::RenameProfile(currentProfileName);
-
 		// Consider if this is a migration from the old keys.txt or a fresh installation.
 		if(Files::Exists(Files::Config() / "keys.txt"))
 		{
 			// Migrate old settings to new.
-			currentProfileName = "Migrated";
-			Command::LoadSettings(Files::Config() / "keys.txt", currentProfileName);
-
-			Files::Delete(Files::Config() / "keys.txt");
+			Command::LoadSettings(Files::Config() / "keys.txt", "Migrated Profile");
+			// Save a copy of the old settings to the new location.
+			SaveCommands();
+			// Don't delete the old file in case the user goes back to an older version.
 		}
-
-		// Save off a current profile for next time.
-		Command::ActivateWorkingCopy();
-		SaveSettings();
+		// If this is a fresh install, then the default settings that were loaded first
+		// will continue to be used.
 	}
 	else
 	{
 		// Load current user settings.
-		Command::LoadSettings(currentProfilePath, currentProfileName);
-		Command::ActivateWorkingCopy();
+		string name = Files::NameNoExtension(currentProfilePath);
+		if(currentProfilePath.starts_with(Files::Resources().string()))
+			name = "Default: " + name;
+		Command::LoadSettings(currentProfilePath, name);
 	}
 }
 

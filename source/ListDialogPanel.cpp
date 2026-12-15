@@ -34,12 +34,34 @@ using namespace std;
 
 
 
-ListDialogPanel::ListDialogPanel(DialogInit &init, ListDialogInit &listInit)
+ListDialogPanel::ListDialogPanel(DialogInit &init, const ListDialogInit &listInit)
 	: DialogPanel(init), title(listInit.title),
 	hoverFun(listInit.hoverFun), tooltip(listInit.tooltip)
 {
 	ListDialogPanel::Resize();
 	UpdateList(listInit.options);
+}
+
+
+
+ListDialogPanel *ListDialogPanel::ShowList(const string &title, const vector<string> &options,
+	const string &initialSelection, const DialogPanel::FunctionButton &buttonOne,
+	const DialogPanel::FunctionButton &buttonThree)
+{
+	DialogInit init;
+	init.buttonOne = buttonOne;
+	init.buttonThree = buttonThree;
+	init.initialValue = initialSelection;
+
+	ListDialogInit listInit = {
+		title,
+		options,
+		nullptr,
+		{130, Alignment::CENTER, Tooltip::Direction::DOWN_LEFT, Tooltip::Corner::TOP_LEFT,
+			GameData::Colors().Get("tooltip background"), GameData::Colors().Get("medium")}
+	};
+
+	return new ListDialogPanel(init, listInit);
 }
 
 
@@ -70,13 +92,6 @@ void ListDialogPanel::UpdateList(const vector<string> &newOptions)
 	listScroll.SetMaxValue(20 * options.size());
 
 	ScrollToSelection();
-}
-
-
-
-bool ListDialogPanel::AcceptsInput() const
-{
-	return false;
 }
 
 
@@ -180,6 +195,13 @@ void ListDialogPanel::Draw()
 
 
 
+bool ListDialogPanel::AcceptsInput() const
+{
+	return false;
+}
+
+
+
 bool ListDialogPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
 {
 	UI::UISound sound = UI::UISound::NORMAL;
@@ -255,12 +277,15 @@ bool ListDialogPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comman
 	return true;
 }
 
+
+
 bool ListDialogPanel::Click(int x, int y, MouseButton button, int clicks)
 {
 	auto retVal = DialogPanel::Click(x, y, button, clicks);
 	OnInputChange();
 	return retVal;
 }
+
 
 
 void ListDialogPanel::Resize()
@@ -333,9 +358,7 @@ bool ListDialogPanel::DoCallback() const
 	else if(activeButton == 3 && !isButtonThreeDisabled && buttonThree.buttonAction)
 		closeDialog = buttonThree.buttonAction(input);
 	else
-	{
 		UI::PlaySound(UI::UISound::FAILURE);
-	}
 	return closeDialog;
 }
 
@@ -343,6 +366,8 @@ bool ListDialogPanel::DoCallback() const
 
 void ListDialogPanel::DrawTooltips()
 {
+	if(!hoverFun)
+		return;
 	if(hoverItem.empty())
 	{
 		tooltip.DecrementCount();

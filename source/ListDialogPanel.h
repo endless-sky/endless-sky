@@ -33,12 +33,13 @@ public:
 	template<class T>
 	static ListDialogPanel *ShowList(T *t, const std::string &title,
 		const std::vector<std::string> &options, const std::string &initialSelection,
-		DialogPanel::FunctionButton buttonOne, DialogPanel::FunctionButton buttonThree,
+		const DialogPanel::FunctionButton& buttonOne, const DialogPanel::FunctionButton& buttonThree,
 		std::string (T::*hoverFun)(const std::string&));
+	static ListDialogPanel *ShowList(const std::string &title,
+		const std::vector<std::string> &options, const std::string &initialSelection,
+		const DialogPanel::FunctionButton& buttonOne, const DialogPanel::FunctionButton& buttonThree);
 
 	void UpdateList(const std::vector<std::string> &newOptions);
-
-	bool AcceptsInput() const override;
 
 	virtual void Draw() override;
 
@@ -55,7 +56,9 @@ protected:
 
 
 protected:
-	explicit ListDialogPanel(DialogInit &init, ListDialogInit &listInit);
+	explicit ListDialogPanel(DialogInit &init, const ListDialogInit &listInit);
+
+	bool AcceptsInput() const override;
 
 	// Only override the ones you need; the default action is to return false.
 	virtual bool KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress) override;
@@ -97,17 +100,17 @@ private:
 
 template<class T>
 ListDialogPanel *ListDialogPanel::ShowList(T *t, const std::string &title, const std::vector<std::string> &options,
-	const std::string &initialSelection, DialogPanel::FunctionButton buttonOne, DialogPanel::FunctionButton buttonThree,
-	std::string(T::*hoverFun)(const std::string &))
+	const std::string &initialSelection, const DialogPanel::FunctionButton& buttonOne,
+	const DialogPanel::FunctionButton& buttonThree, std::string(T::*hoverFun)(const std::string &))
 {
 	DialogInit init;
 	init.buttonOne = buttonOne;
 	init.buttonThree = buttonThree;
-	init.initialValue = std::move(initialSelection);
+	init.initialValue = initialSelection;
 
 	ListDialogInit listInit = {
-		std::move(title),
-		std::move(options),
+		title,
+		options,
 		std::bind(hoverFun, t, std::placeholders::_1),
 		{130, Alignment::CENTER, Tooltip::Direction::DOWN_LEFT, Tooltip::Corner::TOP_LEFT,
 			GameData::Colors().Get("tooltip background"), GameData::Colors().Get("medium")}

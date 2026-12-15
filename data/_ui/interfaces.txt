@@ -620,16 +620,16 @@ interface "controls"
 	active
 
 	visible if "show controls changed"
-	label "Controls have changed."
+	label "(Unsaved control changes)"
 		align center
 		center 125 165
 		color bright
-	visible
 
-	sprite "ui/wide button"
-		center 75 210
-	button e "S_elect"
-		center 75 210
+	visible
+	sprite "ui/very wide button"
+		center 66 210
+	button e "S_elect Profile"
+		center 66 210
 		dimensions 120 30
 
 
