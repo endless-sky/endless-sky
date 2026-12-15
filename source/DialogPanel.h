@@ -185,8 +185,8 @@ public:
 	static DialogPanel *ThreeButtonValidateString(T *t,
 		std::string message,
 		std::string initialValue,
-		const DialogPanel::FunctionButton& buttonOne,
-		const DialogPanel::FunctionButton& buttonThree,
+		const DialogPanel::FunctionButton &buttonOne,
+		const DialogPanel::FunctionButton &buttonThree,
 		std::function<bool(const std::string &)> validate);
 
 	// Draw this panel.

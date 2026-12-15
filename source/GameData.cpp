@@ -195,7 +195,7 @@ void GameData::SaveCommands()
 		currentProfilePath = Files::Config() / "controls" / (name + ".txt");
 		Command::SaveSettings(currentProfilePath);
 	}
-	Files::Write(Files::Config() / "controls profile.txt", currentProfilePath);
+	Files::Write(Files::Config() / "controls profile.txt", currentProfilePath.string());
 }
 
 

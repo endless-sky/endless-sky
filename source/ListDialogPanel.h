@@ -33,11 +33,11 @@ public:
 	template<class T>
 	static ListDialogPanel *ShowList(T *t, const std::string &title,
 		const std::vector<std::string> &options, const std::string &initialSelection,
-		const DialogPanel::FunctionButton& buttonOne, const DialogPanel::FunctionButton& buttonThree,
+		const DialogPanel::FunctionButton &buttonOne, const DialogPanel::FunctionButton &buttonThree,
 		std::string (T::*hoverFun)(const std::string&));
 	static ListDialogPanel *ShowList(const std::string &title,
 		const std::vector<std::string> &options, const std::string &initialSelection,
-		const DialogPanel::FunctionButton& buttonOne, const DialogPanel::FunctionButton& buttonThree);
+		const DialogPanel::FunctionButton &buttonOne, const DialogPanel::FunctionButton &buttonThree);
 
 	void UpdateList(const std::vector<std::string> &newOptions);
 
@@ -100,8 +100,8 @@ private:
 
 template<class T>
 ListDialogPanel *ListDialogPanel::ShowList(T *t, const std::string &title, const std::vector<std::string> &options,
-	const std::string &initialSelection, const DialogPanel::FunctionButton& buttonOne,
-	const DialogPanel::FunctionButton& buttonThree, std::string(T::*hoverFun)(const std::string &))
+	const std::string &initialSelection, const DialogPanel::FunctionButton &buttonOne,
+	const DialogPanel::FunctionButton &buttonThree, std::string(T::*hoverFun)(const std::string &))
 {
 	DialogInit init;
 	init.buttonOne = buttonOne;
