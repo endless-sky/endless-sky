@@ -29,9 +29,24 @@ class DataNode;
 // everything the AI wants a ship to do, or all keys the player is holding down.
 class Command {
 public:
-	enum class ProfileType : int {
-		ACTIVE,
-		WORKING
+	// Determine what keys are located at the physical locations
+	// of WASD on a standard QWERTY keyboard. Used for determining
+	// the default control scheme that should be used when launching
+	// the game for the first time.
+	enum class KeyboardLayout : int_fast8_t {
+		// WASD works for QWERTY, QWERTZ, and AWERTY keyboards.
+		WASD = 0,
+		// ZQSD works for AZERTY keyboards.
+		ZQSD,
+		// WARS works for Colemak keyboards.
+		WARS,
+		// Unknown keyboard layout. Start with arrow key movement.
+		UNKNOWN,
+	};
+
+	enum class ProfileType : int_fast8_t {
+		ACTIVE = 0,
+		WORKING,
 	};
 
 	// Empty command:
@@ -116,6 +131,10 @@ public:
 	// In the given text, replace any instances of command names (in angle
 	// brackets) with key names (in quotes).
 	static std::string ReplaceNamesWithKeys(const std::string &text);
+
+	// Detect the keyboard layout from the perspective of what keys are in the
+	// physical locations of WASD on a QWERTY keyboard.
+	static KeyboardLayout DetectKeyboardLayout();
 
 
 public:
