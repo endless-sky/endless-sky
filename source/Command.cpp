@@ -20,9 +20,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DataWriter.h"
 #include "text/Format.h"
 
-#include <SDL2/SDL.h>
+#include "SDL.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <map>
 
@@ -31,15 +32,16 @@ using namespace std;
 namespace {
 	// These lookup tables make it possible to map a command to its description,
 	// the name of the key it is mapped to, or the SDL keycode it is mapped to.
-	map<Command, string> description;
+	map<Command, string> descriptions;
 	map<Command, string> keyName;
+	map<string, Command> commandForDescription;
 	map<int, Command> commandForKeycode;
 	map<Command, int> keycodeForCommand;
 	// Keep track of any keycodes that are mapped to multiple commands, in order
 	// to display a warning to the player.
 	map<int, int> keycodeCount;
 	// Need a uint64_t 1 to generate Commands.
-	const uint64_t ONE = 1;
+	constexpr uint64_t ONE = 1;
 }
 
 
@@ -83,57 +85,25 @@ const Command Command::HOLD_FIRE(ONE << 32, "Fleet: Toggle hold fire");
 const Command Command::GATHER(ONE << 33, "Fleet: Gather around me");
 const Command Command::HOLD_POSITION(ONE << 34, "Fleet: Hold position");
 const Command Command::HARVEST(ONE << 35, "Fleet: Harvest flotsam");
-const Command Command::AMMO(ONE << 36, "Fleet: Toggle ammo usage");
-const Command Command::AUTOSTEER(ONE << 37, "Auto steer");
+const Command Command::SCAN_ORDER(ONE << 36, "Fleet: Scan my target");
+const Command Command::AMMO(ONE << 37, "Fleet: Toggle ammo usage");
+const Command Command::AUTOSTEER(ONE << 38, "Auto steer");
 
 // These commands are not in the preferences panel, and do not have keys
 // assigned to them, but may have descriptions as needed to facilitate
 // assignments in downstream ports like endless-mobile.
-const Command Command::WAIT(ONE << 38, "");
-const Command Command::STOP(ONE << 39, "Stop your ship");
-const Command Command::SHIFT(ONE << 40, "");
+const Command Command::WAIT(ONE << 39, "");
+const Command Command::STOP(ONE << 40, "Stop your ship");
+const Command Command::SHIFT(ONE << 41, "");
 
 
 
-// In the given text, replace any instances of command names (in angle brackets)
-// with key names (in quotes).
-string Command::ReplaceNamesWithKeys(const string &text)
+void Command::Init()
 {
-	map<string, string> subs;
-	for(const auto &it : description)
-		subs['<' + it.second + '>'] = '"' + keyName[it.first] + '"';
-
-	return Format::Replace(text, subs);
-}
-
-
-
-// Create a command representing whatever is mapped to the given key code.
-Command::Command(int keycode)
-{
-	auto it = commandForKeycode.find(keycode);
-	if(it != commandForKeycode.end())
-		*this = it->second;
-}
-
-
-
-// Read the current keyboard state.
-void Command::ReadKeyboard()
-{
-	Clear();
-	const Uint8 *keyDown = SDL_GetKeyboardState(nullptr);
-
-	// Each command can only have one keycode, but misconfigured settings can
-	// temporarily cause one keycode to be used for two commands. Also, more
-	// than one key can be held down at once.
-	for(const auto &it : keycodeForCommand)
-		if(keyDown[SDL_GetScancodeFromKey(it.second)])
-			*this |= it.first;
-
-	// Check whether the `Shift` modifier key was pressed for this step.
-	if(SDL_GetModState() & KMOD_SHIFT)
-		*this |= SHIFT;
+	// Create a map of command names to Command objects in the enumeration above.
+	for(const auto &[command, description] : descriptions)
+		if(!description.empty())
+			commandForDescription[description] = command;
 }
 
 
@@ -141,19 +111,15 @@ void Command::ReadKeyboard()
 // Load the keyboard preferences.
 void Command::LoadSettings(const filesystem::path &path)
 {
+	assert(!commandForDescription.empty() && "Must call Command::Init first.");
 	DataFile file(path);
-
-	// Create a map of command names to Command objects in the enumeration above.
-	map<string, Command> commands;
-	for(const auto &it : description)
-		commands[it.second] = it.first;
 
 	// Each command can only have one keycode, one keycode can be assigned
 	// to multiple commands.
 	for(const DataNode &node : file)
 	{
-		auto it = commands.find(node.Token(0));
-		if(it != commands.end() && node.Size() >= 2)
+		auto it = commandForDescription.find(node.Token(0));
+		if(it != commandForDescription.end() && node.Size() >= 2)
 		{
 			Command command = it->second;
 			int keycode = node.Value(1);
@@ -165,10 +131,10 @@ void Command::LoadSettings(const filesystem::path &path)
 	// Regenerate the lookup tables.
 	commandForKeycode.clear();
 	keycodeCount.clear();
-	for(const auto &it : keycodeForCommand)
+	for(const auto &[command, keyCode] : keycodeForCommand)
 	{
-		commandForKeycode[it.second] = it.first;
-		++keycodeCount[it.second];
+		commandForKeycode[keyCode] = command;
+		++keycodeCount[keyCode];
 	}
 }
 
@@ -179,11 +145,11 @@ void Command::SaveSettings(const filesystem::path &path)
 {
 	DataWriter out(path);
 
-	for(const auto &it : keycodeForCommand)
+	for(const auto &[command, keyCode] : keycodeForCommand)
 	{
-		auto dit = description.find(it.first);
-		if(dit != description.end())
-			out.Write(dit->second, it.second);
+		auto dit = descriptions.find(command);
+		if(dit != descriptions.end())
+			out.Write(dit->second, keyCode);
 	}
 }
 
@@ -200,11 +166,72 @@ void Command::SetKey(Command command, int keycode)
 	commandForKeycode.clear();
 	keycodeCount.clear();
 
-	for(const auto &it : keycodeForCommand)
+	for(const auto &[command, keyCode] : keycodeForCommand)
 	{
-		commandForKeycode[it.second] = it.first;
-		++keycodeCount[it.second];
+		commandForKeycode[keyCode] = command;
+		++keycodeCount[keyCode];
 	}
+}
+
+
+
+// In the given text, replace any instances of command names (in angle brackets)
+// with key names (in quotes).
+string Command::ReplaceNamesWithKeys(const string &text)
+{
+	map<string, string> subs;
+	for(const auto &[command, description] : descriptions)
+		subs['<' + description + '>'] = '"' + keyName[command] + '"';
+
+	return Format::Replace(text, subs);
+}
+
+
+
+// Create a command representing whatever is mapped to the given key code.
+Command::Command(SDL_Keycode keycode)
+{
+	auto it = commandForKeycode.find(keycode);
+	if(it != commandForKeycode.end())
+		*this = it->second;
+}
+
+
+
+Command::Command(const string &name)
+{
+	assert(!commandForDescription.empty() && "Must call Command::Init first.");
+	auto it = commandForDescription.find(name);
+	if(it != commandForDescription.end())
+		*this = it->second;
+}
+
+
+
+// Read the current keyboard state.
+void Command::ReadKeyboard()
+{
+	Clear();
+#ifdef ES_USE_SDL3
+	const bool *keyDown = SDL_GetKeyboardState(nullptr);
+#else
+	const Uint8 *keyDown = SDL_GetKeyboardState(nullptr);
+#endif
+
+	// Each command can only have one keycode, but one keycode can map to
+	// multiple commands. Also, more than one key can be held down at once.
+	for(const auto &[command, keyCode] : keycodeForCommand)
+#ifdef ES_USE_SDL3
+		// Use no modifiers for the scancode.
+		if(keyDown[SDL_GetScancodeFromKey(keyCode, nullptr)])
+#else
+		if(keyDown[SDL_GetScancodeFromKey(keyCode)])
+#endif
+			*this |= command;
+
+	// Check whether the `Shift` modifier key was pressed for this step.
+	if(SDL_GetModState() & KMOD_SHIFT)
+		*this |= SHIFT;
 }
 
 
@@ -213,9 +240,9 @@ void Command::SetKey(Command command, int keycode)
 // than one command, an empty string is returned.
 const string &Command::Description() const
 {
-	static const string empty;
-	auto it = description.find(*this);
-	return (it == description.end() ? empty : it->second);
+	static const string EMPTY;
+	auto it = descriptions.find(*this);
+	return (it == descriptions.end() ? EMPTY : it->second);
 }
 
 
@@ -224,10 +251,10 @@ const string &Command::Description() const
 // a combination of more than one command, an empty string is returned.
 const string &Command::KeyName() const
 {
-	static const string empty = "(none)";
+	static const string EMPTY = "(none)";
 	auto it = keyName.find(*this);
 
-	return (!HasBinding() ? empty : it->second);
+	return (!HasBinding() ? EMPTY : it->second);
 }
 
 
@@ -295,6 +322,7 @@ void Command::Load(const DataNode &node)
 			{"hold fire", Command::HOLD_FIRE},
 			{"gather", Command::GATHER},
 			{"hold", Command::HOLD_POSITION},
+			{"scan order", Command::SCAN_ORDER},
 			{"ammo", Command::AMMO},
 			{"nearest asteroid", Command::NEAREST_ASTEROID},
 			{"wait", Command::WAIT},
@@ -436,5 +464,5 @@ Command::Command(uint64_t state, const string &text)
 	: state(state)
 {
 	if(!text.empty())
-		description[*this] = text;
+		descriptions[*this] = text;
 }

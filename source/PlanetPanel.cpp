@@ -15,15 +15,22 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "PlanetPanel.h"
 
+<<<<<<< HEAD
 #include "text/Alignment.h"
+=======
+#include "Information.h"
+
+>>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 #include "audio/Audio.h"
 #include "BankPanel.h"
 #include "Command.h"
+#include "Conversation.h"
 #include "ConversationPanel.h"
 #include "DialogPanel.h"
 #include "text/FontSet.h"
 #include "text/Format.h"
 #include "GameData.h"
+#include "Gamerules.h"
 #include "HiringPanel.h"
 #include "Information.h"
 #include "Interface.h"
@@ -35,6 +42,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PlayerInfo.h"
 #include "PlayerInfoPanel.h"
 #include "Port.h"
+#include "Preferences.h"
 #include "Screen.h"
 #include "Ship.h"
 #include "ShipyardPanel.h"
@@ -65,9 +73,9 @@ PlanetPanel::PlanetPanel(PlayerInfo &player, function<void()> callback)
 	hiring = make_shared<HiringPanel>(player);
 
 	description = make_shared<TextArea>();
-	description->SetFont(FontSet::Get(14));
+	description->SetFont(FontSet::Get(Preferences::GetFontSize()));
 	description->SetColor(*GameData::Colors().Get("bright"));
-	description->SetAlignment(Alignment::JUSTIFIED);
+	description->SetAlignment(Preferences::GetTextAlignment());
 	AddChild(description);
 
 	// Since the loading of landscape images is deferred, make sure that the
@@ -98,7 +106,7 @@ void PlanetPanel::Step()
 		if(callback)
 			callback();
 		if(selectedPanel)
-			GetUI().Pop(selectedPanel);
+			GetUI().Pop(selectedPanel.get());
 		GetUI().Pop(this);
 		return;
 	}
@@ -157,16 +165,19 @@ void PlanetPanel::Step()
 				// thumbnails are only visible in the outfitter.
 				SpriteLoadManager::LoadDeferred(queue, ship->Thumbnail());
 				if(hasOutfitter)
-					for(const auto &outfit : ship->Outfits())
-						SpriteLoadManager::LoadDeferred(queue, outfit.first->Thumbnail());
+					for(const auto &outfit : ship->Outfits() | views::keys)
+						SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
 			}
 		}
 		if(hasOutfitter)
 		{
-			for(const auto &outfit : player.Storage().Outfits())
-				SpriteLoadManager::LoadDeferred(queue, outfit.first->Thumbnail());
-			for(const auto &outfit : player.Cargo().Outfits())
-				SpriteLoadManager::LoadDeferred(queue, outfit.first->Thumbnail());
+			for(const auto &outfit : player.Storage().Outfits() | views::keys)
+				SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
+			for(const auto &outfit : player.Cargo().Outfits() | views::keys)
+				SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
+			for(const auto &[outfit, count] : player.GetStock())
+				if(count > 0)
+					SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
 			for(const auto &license : player.Licenses())
 			{
 				const Outfit *outfit = GameData::Outfits().Find(license + " License");
@@ -180,7 +191,7 @@ void PlanetPanel::Step()
 	// treating them all as the landing location. This is mainly to
 	// handle the intro mission in the event the player moves away
 	// from the landing before buying a ship.
-	const Panel *activePanel = selectedPanel ? selectedPanel : this;
+	const Panel *activePanel = selectedPanel ? selectedPanel.get() : this;
 	if(activePanel != spaceport.get() && GetUI().IsTop(activePanel))
 	{
 		Mission *mission = player.MissionToOffer(Mission::LANDING);
@@ -238,13 +249,21 @@ void PlanetPanel::Draw()
 
 
 
+void PlanetPanel::UpdateTextDisplay()
+{
+	description->SetAlignment(Preferences::GetTextAlignment());
+	description->SetFont(FontSet::Get(Preferences::GetFontSize()));
+}
+
+
+
 // Only override the ones you need; the default action is to return false.
 bool PlanetPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
 {
 	if(player.IsDead())
 		return true;
 
-	Panel *oldPanel = selectedPanel;
+	Panel *oldPanel = selectedPanel.get();
 	const Ship *flagship = player.Flagship();
 
 	UI::UISound sound = UI::UISound::NORMAL;
@@ -278,21 +297,14 @@ bool PlanetPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, b
 	}
 	else if(key == 't' && hasAccess
 			&& planet.GetPort().HasService(Port::ServicesType::Trading) && system.HasTrade())
-	{
-		selectedPanel = trading.get();
-		GetUI().Push(trading);
-	}
+		selectedPanel = trading;
 	else if(key == 'b' && hasAccess && planet.GetPort().HasService(Port::ServicesType::Bank))
-	{
-		selectedPanel = bank.get();
-		GetUI().Push(bank);
-	}
+		selectedPanel = bank;
 	else if(key == 'p' && hasAccess && planet.HasNamedPort())
 	{
-		selectedPanel = spaceport.get();
+		selectedPanel = spaceport;
 		if(isNewPress)
 			spaceport->UpdateNews();
-		GetUI().Push(spaceport);
 	}
 	else if(key == 's' && hasAccess && hasShipyard)
 	{
@@ -312,17 +324,19 @@ bool PlanetPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, b
 		return true;
 	}
 	else if(key == 'h' && hasAccess && planet.GetPort().HasService(Port::ServicesType::HireCrew))
-	{
-		selectedPanel = hiring.get();
-		GetUI().Push(hiring);
-	}
+		selectedPanel = hiring;
 	else
 		return false;
 
 	// If we are here, it is because something happened to change the selected
-	// planet UI panel. So, we need to pop the old selected panel:
-	if(oldPanel)
-		GetUI().Pop(oldPanel);
+	// planet UI panel. So, we need to push the new and pop the old selected panel:
+	if(oldPanel != selectedPanel.get())
+	{
+		if(oldPanel)
+			GetUI().Pop(oldPanel);
+		if(selectedPanel)
+			GetUI().Push(selectedPanel);
+	}
 
 	UI::PlaySound(sound);
 
@@ -379,25 +393,25 @@ void PlanetPanel::TakeOffIfReady()
 	flightChecks = player.FlightCheck();
 	if(!flightChecks.empty())
 	{
-		for(const auto &result : flightChecks)
+		for(const auto &[ship, checks] : flightChecks)
 		{
 			// If there is a flight check error, it will be the first (and only) entry.
-			auto &check = result.second.front();
+			auto &check = checks.front();
 			if(check.back() == '!')
 			{
 				// If the ship with a flight check error is in another system, then the only thing the player
 				// can do is park it. But if the ship is with the player, then they may be able to make changes
 				// to rectify the error. As such, provide a conversation for any single present ship, but
 				// record and report all absent ships later.
-				if(result.first->GetSystem() != &system)
+				if(ship->GetSystem() != &system)
 				{
-					out << result.first->GivenName() << ", ";
-					absentCannotFly.push_back(result.first);
+					out << ship->GivenName() << ", ";
+					absentCannotFly.push_back(ship);
 				}
 				else
 				{
 					GetUI().Push(new ConversationPanel(player,
-						*GameData::Conversations().Get("flight check: " + check), nullptr, nullptr, result.first));
+						*GameData::Conversations().Get("flight check: " + check), nullptr, nullptr, ship));
 					return;
 				}
 			}
@@ -414,6 +428,14 @@ void PlanetPanel::TakeOffIfReady()
 			return;
 		}
 	}
+	if(player.FleetCost() > player.FleetCapacity())
+	{
+		bool shipCap = GameData::GetGamerules().GetFleetSizeLimitation() == Gamerules::FleetSizeLimitation::SHIP_CAP;
+		GetUI().Push(DialogPanel::Info("The escorts that you currently have active put you over your fleet capacity. "
+			"Park or sell your escorts to make room"s + (shipCap ? "." : ", or change your flagship to a ship with a "
+			"higher cost toward your limit, as your flagship does not count toward the fleet capacity.")));
+		return;
+	}
 
 	CheckWarningsAndTakeOff();
 }
@@ -428,6 +450,10 @@ void PlanetPanel::CheckWarningsAndTakeOff()
 	absentCannotFly.clear();
 
 	// Check for items that would be sold, or mission passengers that would be abandoned on-planet.
+	// Before distributing cargo to the player's fleet, determine if their pooled cargo hold is overflowing.
+	// If it isn't and later on we can't fit certain cargo, that's because the player has an item that's
+	// bigger than any one ship can store in their free space.
+	bool hasCargoOverflow = player.Cargo().FreePrecise() < 0.;
 	const Ship *flagship = player.Flagship();
 	const CargoHold &cargo = player.DistributeCargo();
 	// Are you overbooked? Don't count fireable flagship crew.
@@ -438,19 +464,19 @@ void PlanetPanel::CheckWarningsAndTakeOff()
 	const int commoditiesToSell = cargo.CommoditiesSize();
 	int outfitsToSell = 0;
 	map<const Outfit *, int> uniquesToSell;
-	for(auto &it : cargo.Outfits())
+	for(const auto &[outfit, count] : cargo.Outfits())
 	{
-		outfitsToSell += it.second;
-		if(it.first->Attributes().Get("unique"))
-			uniquesToSell[it.first] = it.second;
+		outfitsToSell += count;
+		if(outfit->GetPrecise("unique"))
+			uniquesToSell[outfit] = count;
 	}
 	// Have you left any unique items at the outfitter?
 	map<const Outfit *, int> leftUniques;
-	for(const auto &it : player.GetStock())
-		if(it.second > 0 && it.first->Attributes().Get("unique"))
-			leftUniques[it.first] = it.second;
+	for(const auto &[outfit, count] : player.GetStock())
+		if(count > 0 && outfit->GetPrecise("unique") && !outfitterStock.contains(outfit))
+			leftUniques[outfit] = count;
 	// Count how many active ships we have that cannot make the jump (e.g. due to lack of fuel,
-	// drive, or carrier). All such ships will have been logged in the player's flightcheck.
+	// drive, or carrier). All such ships will have been logged in the player's flight check.
 	size_t nonJumpCount = 0;
 	if(!flightChecks.empty())
 	{
@@ -458,8 +484,8 @@ void PlanetPanel::CheckWarningsAndTakeOff()
 		const auto jumpWarnings = set<string>{
 			"no bays?", "no fuel?", "no hyperdrive?"
 		};
-		for(const auto &result : flightChecks)
-			for(const auto &warning : result.second)
+		for(const auto &checks : flightChecks | views::values)
+			for(const auto &warning : checks)
 				if(jumpWarnings.contains(warning))
 				{
 					++nonJumpCount;
@@ -491,6 +517,16 @@ void PlanetPanel::CheckWarningsAndTakeOff()
 			else
 				out << ".";
 		};
+		if(missionCargoToSell > 0 || outfitsToSell > 0 || commoditiesToSell > 0)
+		{
+			if(hasCargoOverflow)
+				out << "Your fleet's cargo is overbooked.\n";
+			else
+			{
+				out << "Some cargo could not be distributed to your escorts due to their individual cargo hold sizes. "
+					"(For example, two ships with 20 ton cargo holds can't carry three 12 ton outfits.)\n";
+			}
+		}
 		out << "If you take off now, you will:";
 
 		// Warn about missions that will fail on takeoff.
@@ -570,12 +606,13 @@ void PlanetPanel::TakeOff(const bool distributeCargo)
 {
 	flightChecks.clear();
 	player.Save();
+	player.ApplyPermadeath();
 	if(player.TakeOff(GetUI(), distributeCargo))
 	{
 		if(callback)
 			callback();
 		if(selectedPanel)
-			GetUI().Pop(selectedPanel);
+			GetUI().Pop(selectedPanel.get());
 		GetUI().Pop(this);
 	}
 }

@@ -37,6 +37,9 @@ namespace {
 	thread_local uniform_real_distribution<double> real;
 	thread_local normal_distribution<double> normal;
 #endif
+
+	bool useFixedSeed = false;
+	uint64_t fixedSeed = 0;
 }
 
 
@@ -48,7 +51,15 @@ void Random::Seed(uint64_t seed)
 #ifndef __linux__
 	lock_guard<mutex> lock(workaroundMutex);
 #endif
-	gen.seed(seed);
+	gen.seed(useFixedSeed ? fixedSeed : seed);
+}
+
+
+
+void Random::SetFixedSeed(uint64_t seed)
+{
+	useFixedSeed = true;
+	fixedSeed = seed;
 }
 
 
@@ -63,13 +74,13 @@ uint32_t Random::Int()
 
 
 
-uint32_t Random::Int(uint32_t upper_bound)
+uint32_t Random::Int(uint32_t upperBound)
 {
 #ifndef __linux__
 	lock_guard<mutex> lock(workaroundMutex);
 #endif
 	const uint32_t x = uniform(gen);
-	return (static_cast<uint64_t>(x) * static_cast<uint64_t>(upper_bound)) >> 32;
+	return (static_cast<uint64_t>(x) * static_cast<uint64_t>(upperBound)) >> 32;
 }
 
 

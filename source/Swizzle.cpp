@@ -31,7 +31,7 @@ namespace {
 
 void Swizzle::Load(const DataNode &node)
 {
-	name = node.Token(1);
+	trueName = node.Token(1);
 
 	for(const DataNode &child : node)
 	{
@@ -44,7 +44,7 @@ void Swizzle::Load(const DataNode &node)
 			{"blue", 2},
 			{"alpha", 3}
 		}};
-		auto channel = find_if(channels.cbegin(), channels.cend(), [key](const auto &kv)
+		auto channel = ranges::find_if(channels, [key](const auto &kv)
 		{
 			return kv.first == key;
 		});
@@ -77,9 +77,16 @@ bool Swizzle::IsLoaded() const
 
 
 
-const string &Swizzle::Name() const
+const string &Swizzle::TrueName() const
 {
-	return name;
+	return trueName;
+}
+
+
+
+void Swizzle::SetTrueName(const string &name)
+{
+	trueName = name;
 }
 
 
@@ -134,7 +141,7 @@ const Swizzle *Swizzle::None()
 
 
 
-Swizzle::Swizzle(bool identity, bool loaded, bool overrideMask, array<float, 16> matrix)
+Swizzle::Swizzle(bool identity, bool loaded, bool overrideMask, const array<float, 16> &matrix)
 	: identity(identity), loaded(loaded), overrideMask(overrideMask), matrix(matrix)
 {
 }

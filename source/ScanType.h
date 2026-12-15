@@ -1,5 +1,5 @@
-/* FighterHitHelper.h
-Copyright (c) 2024 by tibetiroka
+/* ScanType.h
+Copyright (c) 2026 by Amazinite
 
 Endless Sky is free software: you can redistribute it and/or modify it under the
 terms of the GNU General Public License as published by the Free Software
@@ -15,26 +15,25 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "GameData.h"
-#include "Gamerules.h"
-#include "Ship.h"
 
 
-
-class FighterHitHelper
-{
+// All possible scanner types that a ship can have.
+class ScanType {
 public:
-	// Checks whether the given ship is a valid target for non-targeted projectiles.
-	static inline bool IsValidTarget(const Ship *ship)
-	{
-		if(!ship->CanBeCarried() || !ship->IsDisabled())
-			return true;
-		switch(GameData::GetGamerules().FightersHitWhenDisabled())
-		{
-			case Gamerules::FighterDodgePolicy::ALL: return false;
-			case Gamerules::FighterDodgePolicy::NONE: return true;
-			case Gamerules::FighterDodgePolicy::ONLY_PLAYER: return !ship->IsYours();
-		}
-		return false;
-	}
+	enum {
+		CARGO = 1 << 0,
+		OUTFIT = 1 << 1,
+		ASTEROID = 1 << 2,
+		TACTICAL = 1 << 3,
+		STRATEGIC = 1 << 4,
+		CREW = 1 << 5,
+		FUEL = 1 << 6,
+		ENERGY = 1 << 7,
+		THERMAL = 1 << 8,
+		MANEUVER = 1 << 9,
+		ACCELERATION = 1 << 10,
+		VELOCITY = 1 << 11,
+		WEAPON = 1 << 12,
+		RANGE = 1 << 13,
+	};
 };

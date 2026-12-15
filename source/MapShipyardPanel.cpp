@@ -20,13 +20,13 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "CoreStartData.h"
 #include "text/Format.h"
 #include "GameData.h"
+#include "Gamerules.h"
 #include "Information.h"
 #include "Planet.h"
 #include "PlayerInfo.h"
 #include "Point.h"
 #include "Screen.h"
 #include "Ship.h"
-#include "image/Sprite.h"
 #include "image/SpriteLoadManager.h"
 #include "StellarObject.h"
 #include "System.h"
@@ -34,6 +34,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <limits>
+#include <ranges>
 #include <set>
 
 using namespace std;
@@ -41,7 +42,8 @@ using namespace std;
 
 
 MapShipyardPanel::MapShipyardPanel(PlayerInfo &player)
-	: MapSalesPanel(player, false)
+	: MapSalesPanel(player, false),
+	hasFleetCapacity(GameData::GetGamerules().GetFleetSizeLimitation() != Gamerules::FleetSizeLimitation::NONE)
 {
 	Init();
 }
@@ -49,7 +51,8 @@ MapShipyardPanel::MapShipyardPanel(PlayerInfo &player)
 
 
 MapShipyardPanel::MapShipyardPanel(const MapPanel &panel, bool onlyHere)
-	: MapSalesPanel(panel, false)
+	: MapSalesPanel(panel, false),
+	hasFleetCapacity(GameData::GetGamerules().GetFleetSizeLimitation() != Gamerules::FleetSizeLimitation::NONE)
 {
 	Init();
 	onlyShowSoldHere = onlyHere;
@@ -60,23 +63,23 @@ MapShipyardPanel::MapShipyardPanel(const MapPanel &panel, bool onlyHere)
 
 void MapShipyardPanel::LoadCatalogThumbnails() const
 {
-	for(const auto &category : catalog)
-		for(const string &entry : category.second)
+	for(const auto &names : catalog | views::values)
+		for(const string &entry : names)
 			SpriteLoadManager::LoadDeferred(GetUI().AsyncQueue(), GameData::Ships().Get(entry)->Thumbnail());
 }
 
 
 
-const Sprite *MapShipyardPanel::SelectedSprite() const
+const Drawable &MapShipyardPanel::SelectedSprite() const
 {
-	return selected ? selected->Thumbnail() ? selected->Thumbnail() : selected->GetSprite() : nullptr;
+	return selected->Thumbnail();
 }
 
 
 
-const Sprite *MapShipyardPanel::CompareSprite() const
+const Drawable &MapShipyardPanel::CompareSprite() const
 {
-	return compare ? compare->Thumbnail() ? compare->Thumbnail() : compare->GetSprite() : nullptr;
+	return compare->Thumbnail();
 }
 
 
@@ -109,6 +112,16 @@ const ItemInfoDisplay &MapShipyardPanel::CompareInfo() const
 
 
 
+void MapShipyardPanel::Hovering(int index)
+{
+	if(index < 0 || index >= static_cast<int>(list.size()))
+		hovering = nullptr;
+	else
+		hovering = list[index];
+}
+
+
+
 void MapShipyardPanel::Select(int index)
 {
 	if(index < 0 || index >= static_cast<int>(list.size()))
@@ -116,7 +129,7 @@ void MapShipyardPanel::Select(int index)
 	else
 	{
 		selected = list[index];
-		selectedInfo.Update(*selected, player);
+		selectedInfo.Update(*selected, player, hasFleetCapacity);
 	}
 	UpdateCache();
 }
@@ -130,7 +143,7 @@ void MapShipyardPanel::Compare(int index)
 	else
 	{
 		compare = list[index];
-		compareInfo.Update(*compare, player);
+		compareInfo.Update(*compare, player, hasFleetCapacity);
 	}
 }
 
@@ -145,9 +158,9 @@ double MapShipyardPanel::SystemValue(const System *system) const
 	// a selected parked ship, the shipyard, parked ships.
 
 	const auto &systemShips = parkedShips.find(system);
-	if(systemShips != parkedShips.end() && systemShips->second.find(selected) != systemShips->second.end())
+	if(systemShips != parkedShips.end() && systemShips->second.contains(selected))
 		return .5;
-	else if(system->IsInhabited(player.Flagship()))
+	if(system->IsInhabited(player.Flagship()))
 	{
 		// Visiting a system is sufficient to know what ports are available on its planets.
 		double value = -1.;
@@ -190,11 +203,11 @@ int MapShipyardPanel::FindItem(const string &text) const
 
 
 
-void MapShipyardPanel::DrawKey(Information &info) const
+void MapShipyardPanel::DrawSalesKey(Information &info) const
 {
 	info.SetCondition("is shipyards");
 
-	MapSalesPanel::DrawKey(info);
+	MapSalesPanel::DrawSalesKey(info);
 }
 
 
@@ -250,17 +263,13 @@ void MapShipyardPanel::DrawItems()
 			if(!parkedInSystem && onlyShowStorageHere)
 				continue;
 
-			const Sprite *sprite = ship->Thumbnail();
-			if(!sprite)
-				sprite = ship->GetSprite();
-
 			const string parking_details =
 				onlyShowSoldHere || parkedInSystem == 0
 				? ""
 				: parkedInSystem == 1
 				? "1 ship parked"
 				: Format::Number(parkedInSystem) + " ships parked";
-			Draw(corner, sprite, ship->CustomSwizzle(), isForSale, ship == selected,
+			Draw(corner, ship->Thumbnail(), ship->CustomSwizzle(), isForSale, ship == selected, ship == hovering,
 					ship->DisplayModelName(), ship->VariantMapShopName(), price, info, parking_details);
 			list.push_back(ship);
 		}
@@ -274,9 +283,9 @@ void MapShipyardPanel::Init()
 {
 	catalog.clear();
 	set<const Ship *> seen;
-	for(const auto &it : GameData::Planets())
-		if(it.second.IsValid() && player.CanView(*it.second.GetSystem()))
-			for(const Ship *ship : it.second.ShipyardStock())
+	for(const auto &planet : GameData::Planets() | views::values)
+		if(planet.IsValid() && player.CanView(*planet.GetSystem()))
+			for(const Ship *ship : planet.ShipyardStock())
 				if(!seen.contains(ship))
 				{
 					catalog[ship->Attributes().Category()].push_back(ship->VariantName());
@@ -296,6 +305,6 @@ void MapShipyardPanel::Init()
 			}
 		}
 
-	for(auto &it : catalog)
-		sort(it.second.begin(), it.second.end(), BySeriesAndIndex<Ship>());
+	for(auto &names : catalog | views::values)
+		ranges::sort(names, BySeriesAndIndex<Ship>());
 }

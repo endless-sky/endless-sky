@@ -65,6 +65,8 @@ public:
 	// Wrap the given text. Use Draw() to draw it.
 	void Wrap(const std::string &str);
 	void Wrap(const char *str);
+	// Rewrap the most recently given text.
+	void Rewrap();
 
 	/// Get the height of the wrapped text.
 	/// With trailingBreak, include a paragraph break after the text.
@@ -78,6 +80,15 @@ public:
 
 
 private:
+<<<<<<< HEAD
+=======
+	void Wrap();
+	void AdjustLine(size_t &lineBegin, int &lineWidth, bool isEnd);
+	int Space(char c) const;
+
+
+private:
+>>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 	// The returned text is a series of words and (x, y) positions:
 	class Word {
 	public:
@@ -120,6 +131,7 @@ private:
 	Alignment alignment = Alignment::JUSTIFIED;
 	Truncate truncate = Truncate::NONE;
 
+	std::string original;
 	std::string text;
 	std::vector<Word> words;
 	int height = 0;

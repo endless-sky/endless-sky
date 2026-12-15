@@ -29,9 +29,12 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <string>
 #include <vector>
 
+class CapacityList;
 class CategoryList;
 class Color;
+class ConditionAlias;
 class ConditionsStore;
+class Confusion;
 class Conversation;
 class DataNode;
 class DataWriter;
@@ -52,6 +55,7 @@ class Mission;
 class News;
 class Outfit;
 class Panel;
+class Paragraphs;
 class Person;
 class Phrase;
 class Planet;
@@ -60,9 +64,11 @@ class Point;
 class Politics;
 class Shader;
 class Ship;
+class ShipEvent;
 class Sprite;
 class StarField;
 class StartConditions;
+class StellarObjectSpriteData;
 class System;
 class TaskQueue;
 class Test;
@@ -95,8 +101,8 @@ public:
 	// Get the list of resource sources (i.e. plugin folders).
 	static const std::vector<std::filesystem::path> &Sources();
 
-	// Get a reference to the UniverseObjects object.
-	static UniverseObjects &Objects();
+	// Set the reference to the UniverseObjects object.
+	static void SetUniverse(UniverseObjects &universe);
 
 	// Revert any changes that have been made to the universe.
 	static void Revert();
@@ -118,10 +124,13 @@ public:
 	// still alive.
 	static void ResetPersons();
 	// Mark all persons in the given list as dead.
-	static void DestroyPersons(std::vector<std::string> &names);
+	static void DestroyPersons(const std::vector<std::string> &names);
+	// Handle any events that may have been taken against a Person.
+	static void HandleEvent(const ShipEvent &event);
 
 	static const Set<Color> &Colors();
 	static const Set<Swizzle> &Swizzles();
+	static const Set<Confusion> &Confusions();
 	static const Set<Conversation> &Conversations();
 	static const Set<Effect> &Effects();
 	static const Set<GameEvent> &Events();
@@ -149,6 +158,7 @@ public:
 	static const Set<TestData> &TestDataSets();
 	static const Set<Wormhole> &Wormholes();
 	static const Set<Gamerules> &GamerulesPresets();
+	static const Set<ConditionAlias> &ConditionAliases();
 
 	static const std::set<std::string> &UniverseWormholeRequirements();
 
@@ -161,18 +171,14 @@ public:
 	static const std::vector<Trade::Commodity> &Commodities();
 	static const std::vector<Trade::Commodity> &SpecialCommodities();
 
-	// Custom messages to be shown when trying to land on certain stellar objects.
-	static bool HasLandingMessage(const Sprite *sprite);
-	static const std::string &LandingMessage(const Sprite *sprite);
-	// Get the solar power and wind output of the given stellar object sprite.
-	static double SolarPower(const Sprite *sprite);
-	static double SolarWind(const Sprite *sprite);
-	static const Sprite *StarIcon(const Sprite *sprite);
+	static const StellarObjectSpriteData &ObjectSpriteData(const Sprite *sprite);
 
 	// Strings for combat rating levels, etc.
 	static const std::string &Rating(const std::string &type, int level);
 	// Collections for ship, bay type, outfit, and other categories.
-	static const CategoryList &GetCategory(const CategoryType type);
+	static const CategoryList &GetCategory(CategoryType type);
+	// List of capacities to display in ShipInfoDisplay.
+	static const CapacityList &GetCapacities();
 
 	static const StarField &Background();
 	static void StepBackground(const Point &vel, double zoom = 1.);
@@ -180,9 +186,9 @@ public:
 	static void SetBackgroundPosition(const Point &position);
 	static void SetHaze(const Sprite *sprite, bool allowAnimation);
 
-	static const std::string &Tooltip(const std::string &label);
+	static std::string Tooltip(const std::string &label);
 	static std::string HelpMessage(const std::string &name);
-	static const std::map<std::string, std::string> &HelpTemplates();
+	static const std::map<std::string, Paragraphs> &HelpTemplates();
 
 	static MaskManager &GetMaskManager();
 

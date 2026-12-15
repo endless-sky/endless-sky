@@ -1,4 +1,4 @@
-/* Plugins.h
+/* Plugin.h
 Copyright (c) 2022 by Sam Gleske (samrocketman on GitHub)
 
 Endless Sky is free software: you can redistribute it and/or modify it under the
@@ -15,15 +15,19 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
+<<<<<<< HEAD:source/Plugins.h
 #include "LockedOrderedSet.h"
 #include "TaskQueue.h"
 
+=======
+>>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/Plugin.h
 #include <filesystem>
 #include <future>
 #include <set>
 #include <string>
 #include <vector>
 
+<<<<<<< HEAD:source/Plugins.h
 // Plugin class represents information about a single plugin.
 // Concepts:
 //  - Plugins are consumed by the game on start-up, this translates to `inUse = true`.
@@ -35,11 +39,21 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 class Plugin {
 public:
 	struct PluginDependencies {
+=======
+
+
+// Represents information about a single plugin.
+class Plugin {
+public:
+	class PluginDependencies {
+	public:
+>>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/Plugin.h
 		// Checks if there are any dependencies of any kind.
 		bool IsEmpty() const;
 		// Checks if there are any duplicate dependencies. E.g. the same dependency in both required and conflicted.
 		bool IsValid() const;
 
+	public:
 		// The game version to match against.
 		std::string gameVersion;
 		// The plugins, if any, which are required by this plugin.
@@ -50,6 +64,7 @@ public:
 		std::set<std::string> conflicted;
 	};
 
+<<<<<<< HEAD:source/Plugins.h
 
 public:
 	// Attempt to load a plugin at the given path.
@@ -77,6 +92,17 @@ public:
 
 
 protected:
+=======
+
+public:
+	// Checks whether this plugin is valid, i.e. whether it exists.
+	bool IsValid() const;
+	// Constructs a description of the plugin from its name, tags, dependencies, etc.
+	std::string CreateDescription() const;
+
+
+public:
+>>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/Plugin.h
 	// The name that identifies this plugin.
 	std::string name;
 	// The path to the plugin's folder.
@@ -117,6 +143,7 @@ protected:
 	friend class Plugins;
 	friend class PreferencesPanel;
 };
+<<<<<<< HEAD:source/Plugins.h
 
 
 
@@ -182,3 +209,5 @@ public:
 
 	static bool Download(const std::string &url, const std::filesystem::path &location);
 };
+=======
+>>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/Plugin.h

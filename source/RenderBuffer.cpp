@@ -30,8 +30,8 @@ namespace {
 	GLint sizeI = -1;
 	GLint positionI = -1;
 	GLint scaleI = -1;
-	GLint srcpositionI = -1;
-	GLint srcscaleI = -1;
+	GLint srcPositionI = -1;
+	GLint srcScaleI = -1;
 	GLint fadeI = -1;
 
 	GLint vertI;
@@ -51,14 +51,17 @@ namespace {
 // Initialize the shaders.
 void RenderBuffer::Init()
 {
+	if(OpenGL::GetFboSupport() == OpenGL::FeatureSupport::NONE)
+		throw runtime_error("OpenGL framebuffer object support is required!");
+
 	shader = GameData::Shaders().Get("renderBuffer");
 	if(!shader->Object())
 		throw runtime_error("Could not find render buffer shader!");
 	sizeI = shader->Uniform("size");
 	positionI = shader->Uniform("position");
 	scaleI = shader->Uniform("scale");
-	srcpositionI = shader->Uniform("srcposition");
-	srcscaleI = shader->Uniform("srcscale");
+	srcPositionI = shader->Uniform("srcposition");
+	srcScaleI = shader->Uniform("srcscale");
 	fadeI = shader->Uniform("fade");
 	vertI = shader->Attrib("vert");
 
@@ -117,9 +120,18 @@ RenderBuffer::RenderTargetGuard::RenderTargetGuard(RenderBuffer &b, int screenWi
 RenderBuffer::RenderBuffer(const Point &dimensions)
 	: size(dimensions)
 {
+	OpenGL::FeatureSupport fboSupport = OpenGL::GetFboSupport();
 	// Generate a framebuffer.
-	glGenFramebuffers(1, &framebuffer);
-	glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+	if(fboSupport == OpenGL::FeatureSupport::CORE)
+	{
+		glGenFramebuffers(1, &framebuffer);
+		glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+	}
+	else
+	{
+		glGenFramebuffersEXT(1, &framebuffer);
+		glBindFramebufferEXT(GL_FRAMEBUFFER, framebuffer);
+	}
 
 	// Generate the texture.
 	glGenTextures(1, &texid);
@@ -138,16 +150,24 @@ RenderBuffer::RenderBuffer(const Point &dimensions)
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, scaledSize.X(), scaledSize.Y(), 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
 
 	// Attach the texture to the frame buffer.
-	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texid, 0);
+	if(fboSupport == OpenGL::FeatureSupport::CORE)
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texid, 0);
+	else
+		glFramebufferTexture2DEXT(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texid, 0);
 	GLenum draw_buffers[] = {GL_COLOR_ATTACHMENT0};
 	glDrawBuffers(1, draw_buffers);
 
-	if(glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+	if(fboSupport == OpenGL::FeatureSupport::CORE ?
+			glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE
+			: glCheckFramebufferStatusEXT(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
 		Logger::Log("Failed to initialize framebuffer for RenderBuffer.", Logger::Level::WARNING);
 
 
 	glBindTexture(GL_TEXTURE_2D, 0);
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	if(fboSupport == OpenGL::FeatureSupport::CORE)
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	else
+		glBindFramebufferEXT(GL_FRAMEBUFFER, 0);
 
 	// Default to the current viewport size at the time of construction.
 	glGetIntegerv(GL_VIEWPORT, lastViewport);
@@ -155,11 +175,14 @@ RenderBuffer::RenderBuffer(const Point &dimensions)
 
 
 
-// Destructor. Frees the texture and renderbuffers.
+// Destructor. Frees the texture and render buffers.
 RenderBuffer::~RenderBuffer()
 {
 	glDeleteTextures(1, &texid);
-	glDeleteFramebuffers(1, &framebuffer);
+	if(OpenGL::GetFboSupport() == OpenGL::FeatureSupport::CORE)
+		glDeleteFramebuffers(1, &framebuffer);
+	else
+		glDeleteFramebuffersEXT(1, &framebuffer);
 }
 
 
@@ -175,12 +198,15 @@ RenderBuffer::RenderTargetGuard RenderBuffer::SetTarget()
 	//       are done.
 	glGetIntegerv(GL_FRAMEBUFFER_BINDING, reinterpret_cast<int*>(&lastFramebuffer));
 	glGetIntegerv(GL_VIEWPORT, lastViewport);
-	glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+	if(OpenGL::GetFboSupport() == OpenGL::FeatureSupport::CORE)
+		glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+	else
+		glBindFramebufferEXT(GL_FRAMEBUFFER, framebuffer);
 
 	const Point scaledSize = size * multiplier * Screen::Zoom() / 100.0;
 	glViewport(0, 0, scaledSize.X(), scaledSize.Y());
 
-	static const float CLEAR[] = {0, 0, 0, 0};
+	static constexpr float CLEAR[] = {0, 0, 0, 0};
 	if(OpenGL::HasClearBufferSupport())
 		glClearBufferfv(GL_COLOR, 0, CLEAR);
 	else
@@ -197,11 +223,14 @@ RenderBuffer::RenderTargetGuard RenderBuffer::SetTarget()
 
 
 // Reset the render target and viewport to the original settings.
-void RenderBuffer::Deactivate()
+void RenderBuffer::Deactivate() const
 {
 	// Restore the old settings.
 	glViewport(lastViewport[0], lastViewport[1], lastViewport[2], lastViewport[3]);
-	glBindFramebuffer(GL_FRAMEBUFFER, lastFramebuffer);
+	if(OpenGL::GetFboSupport() == OpenGL::FeatureSupport::CORE)
+		glBindFramebuffer(GL_FRAMEBUFFER, lastFramebuffer);
+	else
+		glBindFramebufferEXT(GL_FRAMEBUFFER, lastFramebuffer);
 }
 
 
@@ -214,7 +243,7 @@ void RenderBuffer::Draw(const Point &position)
 
 
 // Draw the contents of this buffer at the specified position.
-void RenderBuffer::Draw(const Point &position, const Point &clipsize, const Point &srcposition)
+void RenderBuffer::Draw(const Point &position, const Point &clipSize, const Point &srcPosition)
 {
 	glUseProgram(shader->Object());
 	if(OpenGL::HasVaoSupport())
@@ -227,18 +256,18 @@ void RenderBuffer::Draw(const Point &position, const Point &clipsize, const Poin
 
 	glBindTexture(GL_TEXTURE_2D, texid);
 
-	glUniform2f(sizeI, clipsize.X(), clipsize.Y());
+	glUniform2f(sizeI, clipSize.X(), clipSize.Y());
 	glUniform2f(positionI, position.X(), position.Y());
 	glUniform2f(scaleI, 2.f / Screen::Width(), -2.f / Screen::Height());
 
-	glUniform2f(srcpositionI, srcposition.X(), srcposition.Y());
-	glUniform2f(srcscaleI, 1.f / size.X(), 1.f / size.Y());
+	glUniform2f(srcPositionI, srcPosition.X(), srcPosition.Y());
+	glUniform2f(srcScaleI, 1.f / size.X(), 1.f / size.Y());
 
 	glUniform4f(fadeI,
-		fadePadding[0] / clipsize.Y(),
-		fadePadding[1] / clipsize.Y(),
-		fadePadding[2] / clipsize.X(),
-		fadePadding[3] / clipsize.X()
+		fadePadding[0] / clipSize.Y(),
+		fadePadding[1] / clipSize.Y(),
+		fadePadding[2] / clipSize.X(),
+		fadePadding[3] / clipSize.X()
 	);
 
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);

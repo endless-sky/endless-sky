@@ -25,6 +25,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/FontSet.h"
 #include "text/Format.h"
 #include "GameData.h"
+#include "Gamerules.h"
 #include "Government.h"
 #include "Mission.h"
 #include "Phrase.h"
@@ -41,26 +42,26 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "UI.h"
 
 #include <algorithm>
+#include <utility>
 
 class System;
 
 using namespace std;
 
 namespace {
-	// Label for the description field of the detail pane.
-	const string DESCRIPTION = "description";
+	constexpr int MAX_LIST = 20;
 }
 
 
 
-ShipyardPanel::ShipyardPanel(PlayerInfo &player, Sale<Ship> stock)
-	: ShopPanel(player, false), modifier(0), shipyard(stock)
+ShipyardPanel::ShipyardPanel(PlayerInfo &player, const Sale<Ship> &stock)
+	: ShopPanel(player, false), modifier(0), shipyard(stock), initialFleetUsage(player.FleetCost())
 {
-	for(const auto &it : GameData::Ships())
-		catalog[it.second.Attributes().Category()].push_back(it.first);
+	for(const auto &[name, ship] : GameData::Ships())
+		catalog[ship.Attributes().Category()].push_back(name);
 
-	for(pair<const string, vector<string>> &it : catalog)
-		sort(it.second.begin(), it.second.end(), BySeriesAndIndex<Ship>());
+	for(auto &names : catalog | views::values)
+		ranges::sort(names, BySeriesAndIndex<Ship>());
 }
 
 
@@ -70,8 +71,19 @@ void ShipyardPanel::Step()
 	ShopPanel::Step();
 	ShopPanel::CheckForMissions(Mission::SHIPYARD);
 	ShopPanel::ValidateSelectedShips();
-	if(GetUI().IsTop(this))
-		DoHelp("shipyard");
+	if(!GetUI().IsTop(this) || DoHelp("shipyard") || hasDoneFleetCapacityWarning)
+		return;
+
+	int capacity = player.FleetCapacity();
+	if(initialFleetUsage <= capacity && player.FleetCost() > capacity)
+	{
+		hasDoneFleetCapacityWarning = true;
+		bool shipCap = GameData::GetGamerules().GetFleetSizeLimitation() == Gamerules::FleetSizeLimitation::SHIP_CAP;
+		GetUI().Push(DialogPanel::Info("The escorts that you currently have active put you over your fleet capacity. "
+			"You will not be able to depart from this planet unless you park or sell your escorts to make room"s +
+			(shipCap ? "." : ", or change your flagship to a ship with a higher cost toward your limit, as "
+			"your flagship does not count toward the fleet capacity.")));
+	}
 }
 
 
@@ -106,7 +118,8 @@ void ShipyardPanel::DrawItem(const string &name, const Point &point)
 double ShipyardPanel::ButtonPanelHeight() const
 {
 	// The 50 = (3 x 10 (pad) + 20 x 1 (text)) for the credit information line.
-	return 50 + BUTTON_HEIGHT * 2 + BUTTON_ROW_PAD * 1;
+	// Add 20 to make room for the fleet capacity line if that gamerule is active.
+	return 50 + BUTTON_HEIGHT * 3 + BUTTON_ROW_PAD * 2 + 20 * hasFleetCapacity;
 }
 
 
@@ -120,7 +133,6 @@ double ShipyardPanel::DrawDetails(const Point &center)
 
 	if(selectedShip)
 	{
-		shipInfo.Update(*selectedShip, player, collapsed.contains(DESCRIPTION), true);
 		selectedItem = selectedShip->DisplayModelName();
 
 		const Point spriteCenter(center.X(), center.Y() + 20 + TileSize() / 2);
@@ -134,42 +146,10 @@ double ShipyardPanel::DrawDetails(const Point &center)
 			const float spriteScale = min(1.f, (INFOBAR_WIDTH - 60.f) / max(shipSprite->Width(), shipSprite->Height()));
 			const Swizzle *swizzle = selectedShip->CustomSwizzle()
 				? selectedShip->CustomSwizzle() : GameData::PlayerGovernment()->GetSwizzle();
-			SpriteShader::Draw(shipSprite, spriteCenter, spriteScale, swizzle);
+			DrawThumbnail(*selectedShip, true, spriteCenter, spriteScale, swizzle);
 		}
 
-		const bool hasDescription = shipInfo.DescriptionHeight();
-
-		double descriptionOffset = hasDescription ? 40. : 0.;
-
-		if(hasDescription)
-		{
-			if(!collapsed.contains(DESCRIPTION))
-			{
-				descriptionOffset = shipInfo.DescriptionHeight();
-				shipInfo.DrawDescription(startPoint);
-			}
-			else
-			{
-				const Color &dim = *GameData::Colors().Get("medium");
-				font.Draw(DESCRIPTION, startPoint + Point(35., 12.), dim);
-				const Sprite *collapsedArrow = SpriteSet::Get("ui/collapsed");
-				SpriteShader::Draw(collapsedArrow, startPoint + Point(20., 20.));
-			}
-
-			// Calculate the ClickZone for the description and add it.
-			const Point descriptionDimensions(INFOBAR_WIDTH, descriptionOffset);
-			const Point descriptionCenter(center.X(), startPoint.Y() + descriptionOffset / 2);
-			const ClickZone<string> collapseDescription = ClickZone<string>(
-				descriptionCenter, descriptionDimensions, DESCRIPTION);
-			categoryZones.emplace_back(collapseDescription);
-		}
-
-		const Point attributesPoint(startPoint.X(), startPoint.Y() + descriptionOffset);
-		const Point outfitsPoint(startPoint.X(), attributesPoint.Y() + shipInfo.AttributesHeight());
-		shipInfo.DrawAttributes(attributesPoint);
-		shipInfo.DrawOutfits(outfitsPoint);
-
-		heightOffset = outfitsPoint.Y() + shipInfo.OutfitsHeight();
+		heightOffset = startPoint.Y() + DrawShipInfo(startPoint, *selectedShip, true);
 	}
 
 	// Draw this string representing the selected ship (if any), centered in the details side panel.
@@ -185,12 +165,13 @@ double ShipyardPanel::DrawDetails(const Point &center)
 
 void ShipyardPanel::DrawButtons()
 {
-	// There will be two rows of buttons:
-	//  [    Buy    ] [    Sell    ] [ Sell Hull ]
-	//                               [   Leave   ]
-	const double rowOffsetY = BUTTON_HEIGHT + BUTTON_ROW_PAD;
-	const double rowBaseY = Screen::BottomRight().Y() - rowOffsetY - .5 * BUTTON_HEIGHT - BUTTON_ROW_START_PAD;
-	const double buttonOffsetX = BUTTON_WIDTH + BUTTON_COL_PAD;
+	// There will be three rows of buttons:
+	//  [    Buy    ] [    Sell    ] [   Rewire  ]
+	//                [  Sell Hull ]
+	//    Quantity [Dropdown]        [   Leave   ]
+	constexpr double rowOffsetY = BUTTON_HEIGHT + BUTTON_ROW_PAD;
+	const double rowBaseY = Screen::BottomRight().Y() - 2 * rowOffsetY - .5 * BUTTON_HEIGHT - BUTTON_ROW_START_PAD;
+	constexpr double buttonOffsetX = BUTTON_WIDTH + BUTTON_COL_PAD;
 	const double buttonCenterX = Screen::Right() - SIDEBAR_WIDTH / 2 - 1.;
 	const Point buttonSize{BUTTON_WIDTH, BUTTON_HEIGHT};
 
@@ -212,38 +193,47 @@ void ShipyardPanel::DrawButtons()
 		Screen::Right() - SIDEBAR_WIDTH + 10,
 		Screen::Bottom() - ButtonPanelHeight() + 10);
 	font.Draw("You have:", creditsPoint, dim);
-
 	const string credits = Format::CreditString(player.Accounts().Credits());
 	font.Draw({credits, {SIDEBAR_WIDTH - 20, Alignment::RIGHT}}, creditsPoint, bright);
+
+	// Draw the row for your fleet capacity.
+	if(hasFleetCapacity)
+	{
+		const Point fleetCapPoint(
+			Screen::Right() - SIDEBAR_WIDTH + 10,
+			Screen::Bottom() - ButtonPanelHeight() + 30);
+		font.Draw("Fleet Capacity:", fleetCapPoint, dim);
+		string limit = Format::AbbreviatedNumber(player.FleetCost()) + " / "
+			+ Format::AbbreviatedNumber(player.FleetCapacity());
+		font.Draw({limit, {SIDEBAR_WIDTH - 20, Alignment::RIGHT}}, fleetCapPoint, bright);
+	}
 
 	// Clear the buttonZones, they will be populated again as buttons are drawn.
 	buttonZones.clear();
 
-	// Row 1
+	// Row 1:
 	DrawButton("_Buy",
 		Rectangle(Point(buttonCenterX + buttonOffsetX * -1, rowBaseY + rowOffsetY * 0), buttonSize),
 		static_cast<bool>(CanDoBuyButton()), hoverButton == 'b', 'b');
 	DrawButton("_Sell",
 		Rectangle(Point(buttonCenterX + buttonOffsetX * 0, rowBaseY + rowOffsetY * 0), buttonSize),
-		static_cast<bool>(playerShips.size()), hoverButton == 's', 's');
-	DrawButton("Sell H_ull",
+		!playerShips.empty(), hoverButton == 's', 's');
+	DrawButton("_Rewire",
 		Rectangle(Point(buttonCenterX + buttonOffsetX * 1, rowBaseY + rowOffsetY * 0), buttonSize),
-		static_cast<bool>(playerShips.size()), hoverButton == 'r', 'r');
-	// Row 2
+		static_cast<bool>(CanRewire()), hoverButton == 'r', 'r');
+	// Row 2:
+	DrawButton("Sell H_ull",
+		Rectangle(Point(buttonCenterX + buttonOffsetX * 0, rowBaseY + rowOffsetY * 1), buttonSize),
+		!playerShips.empty(), hoverButton == 'u', 'u');
+	// Row 3:
 	DrawButton("_Leave",
-		Rectangle(Point(buttonCenterX + buttonOffsetX * 1, rowBaseY + rowOffsetY * 1), buttonSize),
+		Rectangle(Point(buttonCenterX + buttonOffsetX * 1, rowBaseY + rowOffsetY * 2), buttonSize),
 		true, hoverButton == 'l', 'l');
 
-	// Draw the Modifier hover text that appears below the buttons when a modifier
-	// is being applied.
-	int modifier = Modifier();
-	if(modifier > 1)
-	{
-		string mod = "x " + to_string(modifier);
-		int modWidth = font.Width(mod);
-		font.Draw(mod, Point(buttonCenterX + buttonOffsetX * -1, rowBaseY + rowOffsetY * 0)
-		+ Point(-.5 * modWidth, 10.), dim);
-	}
+	font.Draw("Quantity:", Screen::BottomRight() - Point(SIDEBAR_WIDTH - 10, 33), dim);
+
+	const Point sqCenter = Screen::BottomRight() - Point(135, 25);
+	selectedQuantity->SetPosition(Rectangle(sqCenter, {86, 20}));
 
 	// Draw tooltips for the button being hovered over:
 	string tooltip = GameData::Tooltip(string("shipyard: ") + hoverButton);
@@ -253,7 +243,7 @@ void ShipyardPanel::DrawButtons()
 		if(buttonsTooltip.ShouldDraw())
 		{
 			buttonsTooltip.SetZone(buttonsFooter);
-			buttonsTooltip.SetText(tooltip, true);
+			buttonsTooltip.SetText(tooltip);
 			buttonsTooltip.Draw();
 		}
 	}
@@ -261,14 +251,19 @@ void ShipyardPanel::DrawButtons()
 		buttonsTooltip.DecrementCount();
 
 	// Draw the tooltip for your full number of credits.
-	const Rectangle creditsBox = Rectangle::FromCorner(creditsPoint, Point(SIDEBAR_WIDTH - 20, 15));
+	const Rectangle creditsBox = Rectangle::FromCorner(creditsPoint,
+		Point(SIDEBAR_WIDTH - 20, 15 + 20 * hasFleetCapacity));
 	if(creditsBox.Contains(hoverPoint))
 	{
 		creditsTooltip.IncrementCount();
 		if(creditsTooltip.ShouldDraw())
 		{
 			creditsTooltip.SetZone(creditsBox);
-			creditsTooltip.SetText(Format::CreditString(player.Accounts().Credits(), false), true);
+			string tooltipText = Format::CreditString(player.Accounts().Credits(), false);
+			if(hasFleetCapacity)
+				tooltipText += '\n' + Format::Number(player.FleetCost()) + " out of "
+					+ Format::Number(player.FleetCapacity()) + " fleet capacity utilized";
+			creditsTooltip.SetText(tooltipText);
 			creditsTooltip.Draw();
 		}
 	}
@@ -294,11 +289,18 @@ ShopPanel::TransactionResult ShipyardPanel::HandleShortcuts(SDL_Keycode key)
 		if(playerShip)
 			Sell(false);
 	}
-	else if(key == 'r' || key == 'u')
+	else if(key == 'u')
 	{
 		// Sell selected ships and move outfits to Storage.
 		if(playerShip)
 			Sell(true);
+	}
+	else if(key == 'r')
+	{
+		// Repair selected ships if able.
+		result = CanRewire();
+		if(result)
+			Rewire();
 	}
 
 	return result;
@@ -355,7 +357,8 @@ void ShipyardPanel::DoBuyButton()
 	if(licenseCost < 0)
 		return;
 
-	modifier = Modifier();
+	const string &quantity = selectedQuantity->Text();
+	modifier = quantity.empty() ? 1 : stoi(quantity);
 	string message;
 	if(licenseCost)
 		message = "Note: you will need to pay " + Format::CreditString(licenseCost)
@@ -378,8 +381,6 @@ void ShipyardPanel::DoBuyButton()
 
 void ShipyardPanel::Sell(bool storeOutfits)
 {
-	static const int MAX_LIST = 20;
-
 	int count = playerShips.size();
 	int initialCount = count;
 	string message;
@@ -446,6 +447,89 @@ void ShipyardPanel::Sell(bool storeOutfits)
 
 
 
+ShopPanel::TransactionResult ShipyardPanel::CanRewire()
+{
+	shipsToRewire.clear();
+
+	if(!playerShip)
+		return "No ship selected.";
+
+	bool cannotUnlock = false;
+	for(Ship *selected : playerShips)
+	{
+		if(!selected->IsLocked())
+			continue;
+		if(selected->CannotUnlock())
+		{
+			cannotUnlock = true;
+			continue;
+		}
+		shipsToRewire.insert(selected);
+	}
+
+	if(shipsToRewire.empty())
+	{
+		bool singleSelection = playerShips.size() == 1;
+		if(cannotUnlock)
+			return (singleSelection ? "The selected ship" : "At least one of the selected ships")
+				+ " cannot be rewired."s;
+		return "The selected ship"s + (singleSelection ? " does" : "s do") + " not need rewired";
+	}
+
+	int64_t cost = 0;
+	int64_t minimum = 0;
+	for(const auto &it : shipsToRewire)
+	{
+		cost += it->RewiringCost();
+		minimum = min(minimum, it->RewiringCost());
+	}
+
+	int64_t credits = player.Accounts().Credits();
+	if(credits < cost)
+	{
+		if(shipsToRewire.size() == 1)
+			return "You do not have enough credits to rewire this ship. "
+					"Consider checking if the bank will offer you a loan.";
+
+		// Alert the player if any of the selected ships could be rewired individually.
+		if(credits >= minimum)
+		{
+			return "You do not have enough credits to rewire all the selected ships at once. "
+					"Select fewer ships if you want to rewire some of them.";
+		}
+
+		return "You do not have enough credits to rewire the selected ships. "
+				"Consider checking if the bank will offer you a loan.";
+	}
+
+	return true;
+}
+
+
+
+void ShipyardPanel::Rewire()
+{
+	int count = shipsToRewire.size();
+	string message = "Rewire the ";
+
+	if(count == 1)
+		message += (*shipsToRewire.begin())->GivenName() + "?";
+	else
+		message += "following ships?\n" + Format::IndentedList(shipsToRewire,
+			[](const Ship *ship) -> string { return ship->GivenName(); },
+			MAX_LIST);
+
+	int64_t total = 0;
+	for(const auto &it : shipsToRewire)
+		total += it->RewiringCost();
+
+	if(total)
+		message += (count > 1 ? "\n" : " ") + "It will cost "s + Format::CreditString(total) + ".";
+	GetUI().Push(DialogPanel::CallFunctionIfOk(this, &ShipyardPanel::RewireShips, message, Truncate::MIDDLE));
+}
+
+
+
 bool ShipyardPanel::BuyShip(const string &name)
 {
 	int64_t licenseCost = LicenseCost(&selectedShip->Attributes());
@@ -467,7 +551,8 @@ bool ShipyardPanel::BuyShip(const string &name)
 		else if(modifier > 1)
 			shipName += " " + to_string(i);
 
-		player.BuyShip(selectedShip, shipName);
+		if(!player.BuyShip(selectedShip, shipName))
+			break;
 	}
 
 	playerShip = &*player.Ships().back();
@@ -497,6 +582,19 @@ void ShipyardPanel::SellShipChassis()
 
 void ShipyardPanel::SellShip(bool storeOutfits)
 {
+	// Sell unlocked ships before selling locked ones so that the unlocked ships
+	// use the higher value depreciation records first.
+	for(auto it = playerShips.begin(); it != playerShips.end(); )
+	{
+		Ship *ship = *it;
+		if(!ship->IsLocked())
+		{
+			player.SellShip(ship, storeOutfits);
+			it = playerShips.erase(it);
+		}
+		else
+			++it;
+	}
 	for(Ship *ship : playerShips)
 		player.SellShip(ship, storeOutfits);
 	playerShips.clear();
@@ -509,6 +607,17 @@ void ShipyardPanel::SellShip(bool storeOutfits)
 		}
 	if(playerShip)
 		playerShips.insert(playerShip);
+}
+
+
+
+void ShipyardPanel::RewireShips()
+{
+	for(Ship *ship : shipsToRewire)
+	{
+		ship->SetLock(false);
+		player.Accounts().AddCredits(-ship->RewiringCost());
+	}
 }
 
 

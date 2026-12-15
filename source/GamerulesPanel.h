@@ -22,6 +22,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ScrollVar.h"
 #include "Tooltip.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -38,6 +39,9 @@ class GamerulesPanel : public Panel {
 public:
 	GamerulesPanel(Gamerules &gamerules, bool existingPilot);
 	virtual ~GamerulesPanel() override;
+
+	template<class T>
+	void SetCallback(T *t, void (T::*fun)());
 
 	// Draw this panel.
 	virtual void Draw() override;
@@ -64,21 +68,22 @@ private:
 
 	void DrawTooltips();
 
-	void HandleGamerulesString(const std::string &str);
+	void HandleGamerulesString(const std::string &str) const;
 	// Scroll the preset list until the selected preset is visible.
 	void ScrollSelectedPreset();
 
 	void HandleUp();
 	void HandleDown();
-	void HandleConfirm();
+	void HandleConfirm() const;
 
-	void SelectPreset(const std::string &name);
+	void SelectPreset(const std::string &name) const;
 
 
 private:
 	// The gamerules being modified.
 	Gamerules &gamerules;
 	bool existingPilot;
+	std::function<void()> callback = nullptr;
 
 	const Interface *gamerulesUi;
 	const Interface *presetUi;
@@ -91,7 +96,6 @@ private:
 	// Which page we're on. g = gamerules, p = presets.
 	char page = 'g';
 
-	Point hoverPoint;
 	Tooltip tooltip;
 	std::string selectedItem;
 	std::string hoverItem;
@@ -108,3 +112,11 @@ private:
 	ScrollVar<double> presetListScroll;
 	ScrollVar<double> presetDescriptionScroll;
 };
+
+
+
+template<class T>
+void GamerulesPanel::SetCallback(T *t, void (T::*fun)())
+{
+	callback = std::bind(fun, t);
+}

@@ -19,11 +19,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <chrono>
 #include <condition_variable>
 #include <exception>
+#include <thread>
 
 using namespace std;
 
 namespace {
-
 	// The main task queue used by the worker threads.
 	queue<TaskQueue::Task> tasks;
 	mutex asyncMutex;
@@ -32,9 +32,11 @@ namespace {
 
 	// Worker threads for executing tasks.
 	struct WorkerThreads {
-		WorkerThreads() noexcept
+		explicit WorkerThreads(uint64_t threadCount = 0) noexcept
 		{
-			threads.resize(max(4u, thread::hardware_concurrency()));
+			if(!threadCount)
+				threadCount = max(4u, thread::hardware_concurrency());
+			threads.resize(threadCount);
 			for(thread &t : threads)
 				t = thread(&TaskQueue::ThreadLoop);
 		}
@@ -51,6 +53,19 @@ namespace {
 
 		vector<thread> threads;
 	} threads;
+}
+
+
+
+void TaskQueue::SetWorkerThreadCount(uint64_t count)
+{
+	if(count == 0 || threads.threads.size() == count)
+		return;
+
+	threads.~WorkerThreads();
+	lock_guard<mutex> lock(asyncMutex);
+	shouldQuit = false;
+	new(&threads) WorkerThreads(count);
 }
 
 
@@ -106,7 +121,7 @@ void TaskQueue::ProcessSyncTasks()
 
 
 // Waits for all of this queue's task to finish. Ignores any sync tasks to be processed.
-void TaskQueue::Wait()
+void TaskQueue::Wait() const
 {
 	while(!IsDone())
 		this_thread::yield();
@@ -162,7 +177,7 @@ void TaskQueue::ThreadLoop() noexcept
 			// in the main thread.
 			if(task.sync)
 			{
-				unique_lock<mutex> lock(task.queue->syncMutex);
+				unique_lock<mutex> taskLock(task.queue->syncMutex);
 				task.queue->syncTasks.push(std::move(task.sync));
 			}
 

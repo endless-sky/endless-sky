@@ -47,14 +47,16 @@ public:
 		// HARVEST is related to MINE and is for picking up flotsam after
 		// ATTACK.
 		HARVEST,
+		// SCAN orders your fleet to follow a target while scanning it.
+		SCAN,
 		// The last element needed to determine the size of the enum.
 		TYPES_COUNT
 	};
 
 
 public:
-	void SetTargetShip(std::shared_ptr<Ship> ship);
-	void SetTargetAsteroid(std::shared_ptr<Minable> asteroid);
+	void SetTargetShip(const std::shared_ptr<Ship> &ship);
+	void SetTargetAsteroid(const std::shared_ptr<Minable> &asteroid);
 	void SetTargetPoint(const Point &point);
 	void SetTargetSystem(const System *system);
 	std::shared_ptr<Ship> GetTargetShip() const;

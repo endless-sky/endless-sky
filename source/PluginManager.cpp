@@ -1,4 +1,4 @@
-/* Plugins.cpp
+/* PluginManager.cpp
 Copyright (c) 2022 by Sam Gleske (samrocketman on GitHub)
 
 Endless Sky is free software: you can redistribute it and/or modify it under the
@@ -13,7 +13,7 @@ You should have received a copy of the GNU General Public License along with
 this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include "Plugins.h"
+#include "PluginManager.h"
 
 #include "DataFile.h"
 #include "DataNode.h"
@@ -21,12 +21,14 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Files.h"
 #include "text/Format.h"
 #include "Logger.h"
+#include "Plugin.h"
 #include "Set.h"
 #include "TaskQueue.h"
 
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
 
+<<<<<<< HEAD:source/Plugins.cpp
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
@@ -48,6 +50,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #else
 #include <unistd.h>
 #endif
+=======
+#include <ranges>
+>>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/PluginManager.cpp
 
 using namespace std;
 
@@ -100,6 +105,7 @@ namespace {
 
 
 
+<<<<<<< HEAD:source/Plugins.cpp
 // Checks if there are any dependencies of any kind.
 bool Plugin::PluginDependencies::IsEmpty() const
 {
@@ -273,6 +279,10 @@ bool Plugin::IsValid() const
 
 
 bool Plugin::IsDownloading() const
+=======
+// Attempt to load a plugin at the given path.
+const Plugin *PluginManager::Load(const filesystem::path &path)
+>>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/PluginManager.cpp
 {
 	lock_guard<mutex> guard(busyPluginsMutex);
 	return busyPlugins.contains(name);
@@ -437,11 +447,24 @@ string Plugins::Load(const filesystem::path &path)
 
 	plugin->name = std::move(name);
 	plugin->path = path;
+<<<<<<< HEAD:source/Plugins.cpp
 	// Read the deprecated about.txt content if no about text was specified in plugin.txt.
 	plugin->description = description.empty() ? Files::Read(path / "about.txt") : std::move(description);
 	// We will use the version that we have in our plugin management `plugins.txt` file if no version is specified.
 	if(!version.empty())
 		plugin->version = std::move(version);
+=======
+	// Read the deprecated about.txt content if no about text was specified.
+	if(aboutText.empty())
+	{
+		plugin->aboutText = Files::Read(path / "about.txt");
+		if(!plugin->aboutText.empty())
+			Logger::Log("about.txt is deprecated. Use plugin.txt instead.", Logger::Level::WARNING);
+	}
+	else
+		plugin->aboutText = std::move(aboutText);
+	plugin->version = std::move(version);
+>>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/PluginManager.cpp
 	plugin->authors = std::move(authors);
 	plugin->tags = std::move(tags);
 	plugin->dependencies = std::move(dependencies);
@@ -494,7 +517,7 @@ void Plugins::LoadAvailablePlugins(TaskQueue &queue, const filesystem::path &plu
 
 
 
-void Plugins::LoadSettings()
+void PluginManager::LoadSettings()
 {
 	// Global plugin settings
 	LoadSettingsFromFile(Files::Resources() / "plugins.txt");
@@ -504,7 +527,7 @@ void Plugins::LoadSettings()
 
 
 
-void Plugins::Save()
+void PluginManager::Save()
 {
 	auto iPlugins = GetPluginsLocked();
 	if(iPlugins->empty())
@@ -514,9 +537,15 @@ void Plugins::Save()
 	out.Write("state");
 	out.BeginChild();
 	{
+<<<<<<< HEAD:source/Plugins.cpp
 		for(const auto &it : *iPlugins)
 			if(it.second.IsValid() && !it.second.removed)
 				out.Write(it.first, it.second.desiredState, it.second.version);
+=======
+		for(const auto &[name, plugin] : plugins)
+			if(plugin.IsValid())
+				out.Write(name, plugin.currentState);
+>>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/PluginManager.cpp
 	}
 	out.EndChild();
 }
@@ -576,7 +605,7 @@ OrderedSet<pair<Plugins::Source, Plugins::Status>> Plugins::GetPluginLibraryUrls
 
 
 // Whether the path points to a valid plugin.
-bool Plugins::IsPlugin(const filesystem::path &path)
+bool PluginManager::IsPlugin(const filesystem::path &path)
 {
 	// A folder is a valid plugin if it contains one (or more) of the assets folders.
 	// (They can be empty too).
@@ -586,6 +615,7 @@ bool Plugins::IsPlugin(const filesystem::path &path)
 
 
 
+<<<<<<< HEAD:source/Plugins.cpp
 // Returns true if the next start-up will have different plugins inUse than this one.
 bool Plugins::HasChanged()
 {
@@ -593,13 +623,26 @@ bool Plugins::HasChanged()
 	auto iPlugins = GetPluginsLocked();
 	for(const auto &it : *iPlugins)
 		if(it.second.HasChanged())
+=======
+// Returns true if any plugin enabled or disabled setting has changed since
+// launched via user preferences.
+bool PluginManager::HasChanged()
+{
+	for(const auto &plugin : plugins | views::values)
+		if(plugin.enabled != plugin.currentState)
+>>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/PluginManager.cpp
 			return true;
 	return false;
 }
 
 
 
+<<<<<<< HEAD:source/Plugins.cpp
 bool Plugins::DownloadingInBackground()
+=======
+// Returns the list of plugins that have been identified by the game.
+const Set<Plugin> &PluginManager::Get()
+>>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/PluginManager.cpp
 {
 	lock_guard<mutex> guard(busyPluginsMutex);
 	return !busyPlugins.empty();
@@ -637,7 +680,7 @@ int Plugins::Move(int index, int offset)
 
 
 // Toggles enabling or disabling a plugin for the next game restart.
-void Plugins::TogglePlugin(const string &name)
+void PluginManager::TogglePlugin(const string &name)
 {
 	bool changed = false;
 	{
