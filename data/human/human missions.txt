@@ -695,15 +695,15 @@ mission "Smuggler's Den, Part 2"
 					goto end
 					to display
 						has "millrace is friendly"
-				`	(Volunteer to take them to somewhere else.)`
+				`	(Volunteer to take them somewhere else.)`
 					to display
 						not "millrace is friendly"
 				`	(Leave them here and hope for the best.)`
 					decline
 			
+			`	"<territory> <suggestion>"`
 			action
 				set "smuggler's den: suggested alternative"
-			`	"<territory> <suggestion>"`
 			
 			label end
 			`	Despite his shock and grief, Joe is quite grateful. "You know we can't pay you, right?"`
