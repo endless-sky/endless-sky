@@ -82,6 +82,15 @@ bool OrderSet::Empty() const noexcept
 
 
 
+bool OrderSet::AnyExcept(Types type) const noexcept
+{
+	auto copy = types;
+	copy.reset(static_cast<size_t>(type));
+	return copy.any();
+}
+
+
+
 void OrderSet::Add(const OrderSingle &newOrder, bool *hasMismatch, bool *alreadyHarvesting)
 {
 	// HOLD_ACTIVE cannot be given as manual order, but is used internally by ship AI.
@@ -157,8 +166,8 @@ void OrderSet::Validate(const Ship *ship, const PlayerInfo &player)
 		// this ship doesn't have scanners or the target is done being scanned.
 		if(!targetShipInvalid && Has(Types::SCAN))
 		{
-			bool cargo = ship->Attributes().Get("cargo scan power");
-			bool outfit = ship->Attributes().Get("outfit scan power");
+			bool cargo = ship->CargoScanPower();
+			bool outfit = ship->OutfitScanPower();
 			targetShipInvalid |= (!cargo || player.CargoScanFraction(tShip) >= 1.)
 				&& (!outfit || player.OutfitScanFraction(tShip) >= 1.);
 		}

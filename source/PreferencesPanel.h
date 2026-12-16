@@ -19,17 +19,18 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ClickZone.h"
 #include "Command.h"
-#include "Point.h"
+#include "ListDialogPanel.h"
 #include "ScrollVar.h"
 #include "Tooltip.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 class PlayerInfo;
+class Plugin;
 class RenderBuffer;
-struct Plugin;
 
 
 
@@ -37,12 +38,12 @@ struct Plugin;
 class PreferencesPanel : public Panel {
 public:
 	explicit PreferencesPanel(PlayerInfo &player);
-	virtual ~PreferencesPanel();
 
 	// Draw this panel.
 	virtual void Draw() override;
 
 	virtual void UpdateTooltipActivation() override;
+	virtual void UpdateTextDisplay() override;
 
 
 protected:
@@ -67,9 +68,10 @@ private:
 
 	void DrawTooltips();
 
-	void Exit();
+	void Exit() const;
+	bool CheckExit(SDL_Keycode nextAction);
 
-	void HandleSettingsString(const std::string &str, Point cursorPosition);
+	void HandleSettingsString(const std::string &str);
 
 	void HandleUp();
 	void HandleDown();
@@ -78,9 +80,22 @@ private:
 	// Scroll the plugin list until the selected plugin is visible.
 	void ScrollSelectedPlugin();
 
+	// Callbacks related to managing controls profiles.
+	void SaveControls(const std::string &profileName);
+	bool RequestSaveControls(const std::string& profileName);
+	bool DiscardControlChanges(const std::string &profileName);
+
+	void UpdateAvailableProfiles();
+	void SelectProfile();
+	bool LoadProfile(const std::string &profileName);
+	bool IsUserProfile(const std::string& profileName);
+	bool DeleteProfile(const std::string &profileName);
+
+
 
 private:
 	PlayerInfo &player;
+
 	// Determine if the player's mission deadlines need to be recached when
 	// this panel is closed due to the deadline blink preference changing.
 	bool recacheDeadlines = false;
@@ -88,19 +103,25 @@ private:
 	int editing = -1;
 	int selected = 0;
 	int hover = -1;
-	int oldSelected;
-	int oldHover;
-	int latest;
+	int oldSelected = 0;
+	int oldHover = 0;
+	int latest = 0;
 	// Which page of the preferences we're on.
 	char page = 'c';
 
-	Point hoverPoint;
 	Tooltip tooltip;
 	std::string selectedItem;
 	std::string hoverItem;
 
 	int currentControlsPage = 0;
 	int currentSettingsPage = 0;
+
+	std::shared_ptr<ListDialogPanel> modalListDialog;
+	SDL_Keycode postDialogAction = '\0';
+
+	std::vector<std::string> availableProfiles;
+	std::vector<std::string> immutableProfiles;
+	std::map<std::string, std::filesystem::path> profilePaths;
 
 	std::string selectedPlugin;
 

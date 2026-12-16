@@ -34,10 +34,12 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 class Angle;
 class AsteroidField;
 class Body;
+class CollisionSet;
 class ConditionsStore;
 class Flotsam;
 class Government;
 class Minable;
+class Outfit;
 class PlayerInfo;
 class Ship;
 class ShipEvent;
@@ -58,7 +60,8 @@ public:
 	template<class Type>
 	using List = std::list<std::shared_ptr<Type>>;
 	// Constructor, giving the AI access to the player and various object lists.
-	AI(PlayerInfo &player, const List<Ship> &ships, const List<Minable> &minables, const List<Flotsam> &flotsam);
+	AI(PlayerInfo &player, const List<Ship> &ships, const List<Minable> &minables, const List<Flotsam> &flotsam,
+		const CollisionSet &shipCollisions);
 
 	// Fleet commands from the player.
 	void IssueFormationChange(PlayerInfo &player);
@@ -76,11 +79,14 @@ public:
 	// Clear ship orders. This should be done when the player lands on a planet,
 	// but not when they jump from one system to another.
 	void ClearOrders();
+	// Certain orders force the ship's target to match the order's. Engine should
+	// call this if the player changes their flagship's target.
+	void ClearFlagshipTargetOrders();
 	// Issue AI commands to all ships for one game step.
 	void Step(Command &activeCommands);
 	// Process commands for the player only, called by Step in non-paused mode.
-	void MovePlayer(Ship &ship, Command &activeCommands);
-	void DisengageAutopilot();
+	void MovePlayer(Ship &ship, Command &activeCommands, Command &command);
+	void DisengageAutopilot(bool sendMessage = true);
 
 	// Set the mouse position for turning the player's flagship.
 	void SetMousePosition(Point position);
@@ -90,7 +96,7 @@ public:
 	int64_t EnemyStrength(const Government *government) const;
 
 	// Find nearest landing location.
-	static const StellarObject *FindLandingLocation(const Ship &ship, const bool refuel = true);
+	static const StellarObject *FindLandingLocation(const Ship &ship, bool refuel = true);
 
 
 private:
@@ -132,15 +138,15 @@ private:
 	bool CanPursue(const Ship &ship, const Ship &target) const;
 	// Disabled or stranded ships coordinate with other ships to get assistance.
 	void AskForHelp(Ship &ship, bool &isStranded, const Ship *flagship);
-	bool CanHelp(const Ship &ship, const Ship &helper, const bool needsFuel, const bool needsEnergy) const;
-	bool HasHelper(const Ship &ship, const bool needsFuel, const bool needsEnergy);
+	bool CanHelp(const Ship &ship, const Ship &helper, bool needsFuel, bool needsEnergy) const;
+	bool HasHelper(const Ship &ship, bool needsFuel, bool needsEnergy);
 	// Pick a new target for the given ship.
 	std::shared_ptr<Ship> FindTarget(const Ship &ship) const;
 	std::shared_ptr<Ship> FindNonHostileTarget(const Ship &ship) const;
 	// Obtain a list of ships matching the desired hostility.
 	std::vector<Ship *> GetShipsList(const Ship &ship, bool targetEnemies, double maxRange = -1.) const;
 
-	bool FollowOrders(Ship &ship, Command &command);
+	bool FollowOrders(Ship &ship, Command &command, bool isFlagship = false);
 	void MoveInFormation(Ship &ship, Command &command);
 	void MoveIndependent(Ship &ship, Command &command);
 	void MoveWithParent(Ship &ship, Command &command, const Ship &parent);
@@ -158,7 +164,7 @@ private:
 	// Determine the value to use in Command::SetTurn() to turn the ship towards the desired facing.
 	// "precision" is an optional argument corresponding to a value of the dot product of the current and target facing
 	// vectors above which no turning should be attempting, to reduce constant, minute corrections.
-	static double TurnToward(const Ship &ship, const Point &vector, const double precision = 0.9999);
+	static double TurnToward(const Ship &ship, const Point &vector, double precision = 0.9999);
 	static bool MoveToPlanet(const Ship &ship, Command &command, double cruiseSpeed = 0.);
 	static bool MoveTo(const Ship &ship, Command &command, const Point &targetPosition,
 		const Point &targetVelocity, double radius, double slow, double cruiseSpeed = 0.);
@@ -167,12 +173,10 @@ private:
 	static void CircleAround(const Ship &ship, Command &command, const Body &target);
 	static void Swarm(const Ship &ship, Command &command, const Body &target);
 	static void KeepStation(const Ship &ship, Command &command, const Body &target);
-	static void Attack(const Ship &ship, Command &command, const Ship &target);
-	static void AimToAttack(const Ship &ship, Command &command, const Body &target);
-	static void MoveToAttack(const Ship &ship, Command &command, const Body &target);
+	static void Attack(const Ship &ship, Command &command, const Ship &target, FireCommand &targeting);
+	static void AimToAttack(const Ship &ship, Command &command, const Body &target, FireCommand &targeting);
+	static void MoveToAttack(const Ship &ship, Command &command, const Body &target, FireCommand &targeting);
 	static void PickUp(const Ship &ship, Command &command, const Body &target);
-	// Special decisions a ship might make.
-	static bool ShouldUseAfterburner(const Ship &ship);
 	// Special personality behaviors.
 	void DoAppeasing(const std::shared_ptr<Ship> &ship, double *threshold) const;
 	void DoSwarming(Ship &ship, Command &command, std::shared_ptr<Ship> &target);
@@ -183,30 +187,41 @@ private:
 	void DoPatrol(Ship &ship, Command &command) const;
 	// Prevent ships from stacking on each other when many are moving in sync.
 	void DoScatter(const Ship &ship, Command &command, bool recheckCloseShips);
-	bool DoSecretive(Ship &ship, Command &command) const;
+	bool DoSecretive(const Ship &ship, Command &command) const;
 
 	static Point StoppingPoint(const Ship &ship, const Point &targetVelocity, bool &shouldReverse);
 	// Get a vector giving the direction this ship should aim in in order to do
 	// maximum damage to a target at the given position with its non-turret,
 	// non-homing weapons. If the ship has no non-homing weapons, this just
 	// returns the direction to the target.
-	static Point TargetAim(const Ship &ship);
-	static Point TargetAim(const Ship &ship, const Body &target);
+	// For only the player's flagship, which secondary weapons are currently selected should be provided
+	// so that the flagship doesn't try to aim with weapons that the player isn't even using.
+	static Point TargetAim(const Ship &ship, FireCommand &targeting,
+		const std::set<const Outfit *> *includeSecondaries = nullptr);
+	static Point TargetAim(const Ship &ship, const Body &target, FireCommand &targeting,
+		const std::set<const Outfit *> *includeSecondaries = nullptr);
 	// Aim the given ship's turrets.
 	void AimTurrets(const Ship &ship, FireCommand &command, bool opportunistic = false,
 			const std::optional<Point> &targetOverride = std::nullopt) const;
 	// Fire whichever of the given ship's weapons can hit a hostile target.
 	// Return a bitmask giving the weapons to fire.
-	void AutoFire(const Ship &ship, FireCommand &command, bool secondary = true, bool isFlagship = false) const;
+	void AutoFire(const Ship &ship, FireCommand &command, bool secondary = true,
+		bool isFlagship = false, const std::set<const Outfit *> *includeSecondaries = nullptr) const;
 	void AutoFire(const Ship &ship, FireCommand &command, const Body &target) const;
+	// Determine if a ship's line of fire is obstructed by a friendly if friendly fire is active.
+	bool ObstructedFire(const Ship &ship, const Point &from, const Point &to) const;
 
 	// Calculate how long it will take a projectile to reach a target given the
 	// target's relative position and velocity and the velocity of the
 	// projectile. If it cannot hit the target, this returns NaN.
 	static double RendezvousTime(const Point &p, const Point &v, double vp);
 
-	// True if found asteroid.
-	bool TargetMinable(Ship &ship) const;
+	// Only used by the player. Searches every asteroid within the player's
+	// asteroid scanning capabilities and sets the flagship's target to whichever
+	// asteroid is the best based on the player's preferences.
+	// Returns true if an asteroid was found.
+	bool PlayerTargetMinable(Ship &flagship) const;
+
 	// True if the ship performed the indicated event to the other ship.
 	bool Has(const Ship &ship, const std::weak_ptr<const Ship> &other, int type) const;
 	// True if the government performed the indicated event to the other ship.
@@ -236,6 +251,7 @@ private:
 	const List<Ship> &ships;
 	const List<Minable> &minables;
 	const List<Flotsam> &flotsam;
+	const CollisionSet &shipCollisions;
 
 	// The current step count for the AI, incremented once per frame.
 	// Its value helps limit how often certain actions occur (such as changing targets).
@@ -243,6 +259,8 @@ private:
 
 	// Command applied by the player's "autopilot."
 	Command autoPilot;
+	// If true, the autopilot is currently moving the flagship to follow an order that was issued to it.
+	bool flagshipFollowingOrders = false;
 	// Position of the cursor, for when the player is using mouse turning or manual turret aiming.
 	Point mousePosition;
 	// General firing command for ships. This is a data member to avoid
@@ -281,7 +299,7 @@ private:
 	std::map<const Ship *, const Ship *> boarders;
 	std::map<const Ship *, std::set<std::weak_ptr<const Ship>, std::owner_less<std::weak_ptr<const Ship>>>> closeBy;
 
-	// Records for formations flying around leadships and other objects.
+	// Records for formations flying around lead ships and other objects.
 	std::map<const Body *, std::map<const FormationPattern *, FormationPositioner>> formations;
 
 	// Records that affect the combat behavior of various governments.

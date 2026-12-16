@@ -15,6 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "Mission.h"
 
+#include "Conversation.h"
 #include "DataNode.h"
 #include "DataWriter.h"
 #include "DialogPanel.h"
@@ -36,6 +37,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <cmath>
 #include <limits>
+#include <ranges>
 #include <sstream>
 
 using namespace std;
@@ -107,8 +109,27 @@ namespace {
 				return "on daily";
 			case Mission::Trigger::DISABLED:
 				return "on disabled";
+			case Mission::Trigger::DEADLINE:
+				return "on deadline";
 			default:
 				return "unknown trigger";
+		}
+	}
+
+	bool LocationInFlight(Mission::Location location)
+	{
+		switch(location)
+		{
+			case Mission::Location::ASSISTING:
+				return true;
+			case Mission::Location::BOARDING:
+				return true;
+			case Mission::Location::ENTERING:
+				return true;
+			case Mission::Location::TRANSITION:
+				return true;
+			default:
+				return false;
 		}
 	}
 }
@@ -287,7 +308,7 @@ void Mission::Load(const DataNode &node, const ConditionsStore *playerConditions
 		else if(key == "complete")
 		{
 			if(!hasValue)
-				child.PrintTrace("Incomplete \"complete\" option. Follow \"complete\" with \"at\".");
+				child.PrintTrace(R"(Incomplete "complete" option. Follow "complete" with "at".)");
 			else if(child.Token(1) == "at")
 			{
 				LocationFilter loaded(child, visitedSystems, visitedPlanets);
@@ -297,7 +318,7 @@ void Mission::Load(const DataNode &node, const ConditionsStore *playerConditions
 					completionFilter = loaded;
 			}
 			else
-				child.PrintTrace("Unknown \"complete\" option \"" + child.Token(1) + '"');
+				child.PrintTrace(R"(Unknown "complete" option ")" + child.Token(1) + '"');
 		}
 		else if(key == "waypoint" && hasValue)
 		{
@@ -368,6 +389,7 @@ void Mission::Load(const DataNode &node, const ConditionsStore *playerConditions
 				{"waypoint", WAYPOINT},
 				{"daily", DAILY},
 				{"disabled", DISABLED},
+				{"deadline", DEADLINE},
 			};
 			auto it = trigger.find(child.Token(1));
 			if(it != trigger.end())
@@ -431,8 +453,8 @@ void Mission::Save(DataWriter &out, const string &tag) const
 			out.Write("stealth");
 		if(!isVisible)
 			out.Write("invisible");
-		auto saveColor = [&out](const ExclusiveItem<Color> &color, string tokenName) noexcept -> void {
-			if(!color->IsLoaded())
+		auto saveColor = [&out](const ExclusiveItem<Color> &color, const string &tokenName) noexcept -> void {
+			if(!color || !color->IsLoaded())
 				return;
 			if(!color->TrueName().empty())
 				out.Write("color", tokenName, color->TrueName());
@@ -562,16 +584,16 @@ void Mission::Save(DataWriter &out, const string &tag) const
 
 		// Save all the actions, because this might be an "available mission" that
 		// has not been received yet but must still be included in the saved game.
-		for(const auto &it : actions)
-			it.second.Save(out);
+		for(const MissionAction &action : actions | views::values)
+			action.Save(out);
 		// Save any "on enter" actions that have not been performed.
-		for(const auto &it : onEnter)
-			if(!didEnter.contains(&it.second))
-				it.second.Save(out);
+		for(const MissionAction &action : onEnter | views::values)
+			if(!didEnter.contains(&action))
+				action.Save(out);
 		for(const MissionAction &action : genericOnEnter)
 			if(!didEnter.contains(&action))
 				action.Save(out);
-		for(const auto &[planet, action] : onLand)
+		for(const MissionAction &action : onLand | views::values)
 			if(!didLand.contains(&action))
 				action.Save(out);
 		for(const MissionAction &action : genericOnLand)
@@ -633,23 +655,23 @@ bool Mission::IsVisible() const
 
 // The colors that should be used to display the mission name if it is shown
 // in your mission list.
-const Color &Mission::Unavailable() const
+const Color *Mission::Unavailable() const
 {
-	return *unavailable;
+	return unavailable.Ptr();
 }
 
 
 
-const Color &Mission::Unselected() const
+const Color *Mission::Unselected() const
 {
-	return *unselected;
+	return unselected.Ptr();
 }
 
 
 
-const Color &Mission::Selected() const
+const Color *Mission::Selected() const
 {
-	return *selected;
+	return selected.Ptr();
 }
 
 
@@ -692,20 +714,20 @@ bool Mission::IsValid() const
 			return false;
 
 	// Actions triggered when entering a system should reference valid systems.
-	for(auto &&it : onEnter)
-		if(!it.first->IsValid() || !it.second.Validate().empty())
+	for(const auto &[system, action] : onEnter)
+		if(!system->IsValid() || !action.Validate().empty())
 			return false;
 	for(const auto &[planet, action] : onLand)
 		if(!planet->IsValid() || !action.Validate().empty())
 			return false;
-	for(auto &&it : actions)
-		if(!it.second.Validate().empty())
-			return false;
-	// Generic "on enter" or "on land" may use a LocationFilter that exclusively references invalid content.
-	for(auto &&action : genericOnEnter)
+	for(const MissionAction &action : actions | views::values)
 		if(!action.Validate().empty())
 			return false;
-	for(const auto &action : genericOnLand)
+	// Generic "on enter" or "on land" may use a LocationFilter that exclusively references invalid content.
+	for(const MissionAction &action : genericOnEnter)
+		if(!action.Validate().empty())
+			return false;
+	for(const MissionAction &action : genericOnLand)
 		if(!action.Validate().empty())
 			return false;
 	if(!clearanceFilter.IsValid())
@@ -918,7 +940,7 @@ int64_t Mission::DisplayedPayment() const
 
 
 
-const int Mission::ExpectedJumps() const
+int Mission::ExpectedJumps() const
 {
 	return expectedJumps;
 }
@@ -1012,20 +1034,21 @@ bool Mission::CanOffer(const PlayerInfo &player, const shared_ptr<Ship> &boardin
 		return false;
 
 	bool isFailed = IsFailed();
+	bool offersInFlight = LocationInFlight(location);
 	auto it = actions.find(OFFER);
-	if(it != actions.end() && !it->second.CanBeDone(player, isFailed, boardingShip))
+	if(it != actions.end() && !it->second.CanBeDone(player, isFailed, !offersInFlight, boardingShip))
 		return false;
 
 	it = actions.find(ACCEPT);
-	if(it != actions.end() && !it->second.CanBeDone(player, isFailed, boardingShip))
+	if(it != actions.end() && !it->second.CanBeDone(player, isFailed, !offersInFlight, boardingShip))
 		return false;
 
 	it = actions.find(DECLINE);
-	if(it != actions.end() && !it->second.CanBeDone(player, isFailed, boardingShip))
+	if(it != actions.end() && !it->second.CanBeDone(player, isFailed, !offersInFlight, boardingShip))
 		return false;
 
 	it = actions.find(DEFER);
-	if(it != actions.end() && !it->second.CanBeDone(player, isFailed, boardingShip))
+	if(it != actions.end() && !it->second.CanBeDone(player, isFailed, !offersInFlight, boardingShip))
 		return false;
 
 	return true;
@@ -1039,12 +1062,13 @@ bool Mission::CanAccept(const PlayerInfo &player) const
 		return false;
 
 	bool isFailed = IsFailed();
+	bool offersInFlight = LocationInFlight(location);
 	auto it = actions.find(OFFER);
-	if(it != actions.end() && !it->second.CanBeDone(player, isFailed))
+	if(it != actions.end() && !it->second.CanBeDone(player, isFailed, !offersInFlight))
 		return false;
 
 	it = actions.find(ACCEPT);
-	if(it != actions.end() && !it->second.CanBeDone(player, isFailed))
+	if(it != actions.end() && !it->second.CanBeDone(player, isFailed, !offersInFlight))
 		return false;
 	return HasSpace(player);
 }
@@ -1095,7 +1119,7 @@ bool Mission::IsSatisfied(const PlayerInfo &player) const
 
 	// Determine if any fines or outfits that must be transferred, can.
 	auto it = actions.find(COMPLETE);
-	if(it != actions.end() && !it->second.CanBeDone(player, IsFailed()))
+	if(it != actions.end() && !it->second.CanBeDone(player, IsFailed(), true))
 		return false;
 
 	// NPCs which must be accompanied or evaded must be present (or not),
@@ -1121,7 +1145,7 @@ bool Mission::IsSatisfied(const PlayerInfo &player) const
 			return false;
 		// Check for all mission cargo, including that which has 0 mass.
 		auto &cargo = ship->Cargo().MissionCargo();
-		if(cargo.find(this) != cargo.end())
+		if(cargo.contains(this))
 			return false;
 	}
 
@@ -1206,8 +1230,8 @@ string Mission::BlockedMessage(const PlayerInfo &player)
 		out << "no additional space";
 	subs["<capacity>"] = out.str();
 
-	for(const auto &keyValue : subs)
-		subs[keyValue.first] = Phrase::ExpandPhrases(keyValue.second);
+	for(const auto &[from, to] : subs)
+		subs[from] = Phrase::ExpandPhrases(to);
 	Format::Expand(subs);
 
 	string message = Format::Replace(blocked, subs);
@@ -1291,7 +1315,7 @@ bool Mission::Do(Trigger trigger, PlayerInfo &player, UI *ui, const shared_ptr<S
 	}
 
 	// Don't update any further conditions if this action exists and can't be completed.
-	if(it != actions.end() && !it->second.CanBeDone(player, IsFailed(), boardingShip))
+	if(it != actions.end() && !it->second.CanBeDone(player, IsFailed(), player.GetPlanet(), boardingShip))
 		return false;
 
 	if(trigger == ACCEPT)
@@ -1300,7 +1324,7 @@ bool Mission::Do(Trigger trigger, PlayerInfo &player, UI *ui, const shared_ptr<S
 		++player.Conditions()[trueName + ": active"];
 		// Any potential on offer conversation has been finished, so update
 		// the active NPCs for the first time and cache any necessary information.
-		UpdateNPCs(player);
+		UpdateNPCs();
 		DistanceMap here(player);
 		player.CacheMissionInformation(*this, here);
 	}
@@ -1351,8 +1375,8 @@ bool Mission::RequiresGiftedShip(const string &shipId) const
 		if(!waypoints.empty())
 			requiredActions.insert(Trigger::WAYPOINT);
 	}
-	for(const auto &it : actions)
-		if(requiredActions.contains(it.first) && it.second.RequiresGiftedShip(shipId))
+	for(const auto &[trigger, action] : actions)
+		if(requiredActions.contains(trigger) && action.RequiresGiftedShip(shipId))
 			return true;
 
 	return false;
@@ -1369,11 +1393,13 @@ const list<NPC> &Mission::NPCs() const
 
 
 
-// Update which NPCs are active based on their spawn and despawn conditions.
-void Mission::UpdateNPCs(const PlayerInfo &player)
+vector<const NPC *> Mission::UpdateNPCs()
 {
+	vector<const NPC *> spawn;
 	for(auto &npc : npcs)
-		npc.UpdateSpawning(player);
+		if(npc.UpdateSpawning())
+			spawn.emplace_back(&npc);
+	return spawn;
 }
 
 
@@ -1411,17 +1437,17 @@ void Mission::Do(const ShipEvent &event, PlayerInfo &player, UI &ui)
 		{
 			// Destroyed ships carrying mission cargo result in failed missions.
 			// Mission cargo may have a quantity of zero (i.e. 0 mass).
-			for(const auto &it : event.Target()->Cargo().MissionCargo())
-				failed |= (it.first == this);
+			for(const auto &mission : event.Target()->Cargo().MissionCargo() | views::keys)
+				failed |= (mission == this);
 			// If any mission passengers were present, this mission is failed.
-			for(const auto &it : event.Target()->Cargo().PassengerList())
-				failed |= (it.first == this && it.second);
+			for(const auto &[mission, count] : event.Target()->Cargo().PassengerList())
+				failed |= (mission == this && count);
 		}
 		else if(event.Type() & ShipEvent::BOARD)
 		{
 			// Fail missions whose cargo is stolen by a boarding vessel.
-			for(const auto &it : event.Actor()->Cargo().MissionCargo())
-				failed |= (it.first == this);
+			for(const auto &mission : event.Actor()->Cargo().MissionCargo() | views::keys)
+				failed |= (mission == this);
 			if(failed)
 				message = "Your " + event.Target()->DisplayModelName() +
 					" \"" + event.Target()->GivenName() + "\" has been plundered. ";
@@ -1450,10 +1476,8 @@ void Mission::Do(const ShipEvent &event, PlayerInfo &player, UI &ui)
 			Do(WAYPOINT, player, &ui);
 		}
 
-		// Perform an "on enter" action for this system, if possible, and if
-		// any was performed, update this mission's NPC spawn states.
-		if(Enter(system, player, ui))
-			UpdateNPCs(player);
+		// Perform an "on enter" action for this system, if possible.
+		Enter(system, player, ui);
 	}
 
 	for(NPC &npc : npcs)
@@ -1670,8 +1694,8 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 		subs["<marks>"] = Format::List<set, const System *>(result.markedSystems, getDisplayName);
 
 	// Done making subs, so expand the phrases and recursively substitute.
-	for(const auto &keyValue : subs)
-		subs[keyValue.first] = Phrase::ExpandPhrases(keyValue.second);
+	for(const auto &[from, to] : subs)
+		subs[from] = Phrase::ExpandPhrases(to);
 	Format::Expand(subs);
 
 	// Instantiate the NPCs. This also fills in the "<npc>" substitution.
@@ -1739,7 +1763,7 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 		reason = action.Validate();
 		if(!reason.empty())
 		{
-			Logger::Log("Instantiation Error: Generic \"on enter\" action in mission \""
+			Logger::Log(R"(Instantiation Error: Generic "on enter" action in mission ")"
 				+ TrueName() + "\" uses invalid " + std::move(reason), Logger::Level::WARNING);
 			return result;
 		}
@@ -1751,7 +1775,7 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 		reason = action.Validate();
 		if(!reason.empty())
 		{
-			Logger::Log("Instantiation Error: Generic \"on land\" action in mission \""
+			Logger::Log(R"(Instantiation Error: Generic "on land" action in mission ")"
 				+ TrueName() + "\" uses invalid " + std::move(reason), Logger::Level::WARNING);
 			return result;
 		}
@@ -1829,7 +1853,7 @@ bool Mission::Enter(const System *system, PlayerInfo &player, UI &ui)
 {
 	const auto eit = onEnter.find(system);
 	const auto originalSize = didEnter.size();
-	if(eit != onEnter.end() && !didEnter.contains(&eit->second) && eit->second.CanBeDone(player, IsFailed()))
+	if(eit != onEnter.end() && !didEnter.contains(&eit->second) && eit->second.CanBeDone(player, IsFailed(), false))
 	{
 		eit->second.Do(player, &ui, this);
 		didEnter.insert(&eit->second);
@@ -1838,7 +1862,7 @@ bool Mission::Enter(const System *system, PlayerInfo &player, UI &ui)
 	// which may use a LocationFilter to govern which systems it can be performed in.
 	else
 		for(MissionAction &action : genericOnEnter)
-			if(!didEnter.contains(&action) && action.CanBeDone(player, IsFailed()))
+			if(!didEnter.contains(&action) && action.CanBeDone(player, IsFailed(), false))
 			{
 				action.Do(player, &ui, this);
 				didEnter.insert(&action);
@@ -1854,14 +1878,14 @@ bool Mission::Land(const Planet *planet, PlayerInfo &player, UI &ui)
 {
 	const auto lit = onLand.find(planet);
 	const auto originalSize = didLand.size();
-	if(lit != onLand.end() && !didLand.contains(&lit->second) && lit->second.CanBeDone(player, IsFailed()))
+	if(lit != onLand.end() && !didLand.contains(&lit->second) && lit->second.CanBeDone(player, IsFailed(), true))
 	{
 		lit->second.Do(player, &ui, this);
 		didLand.insert(&lit->second);
 	}
 	else
 		for(MissionAction &action : genericOnLand)
-			if(!didLand.contains(&action) && action.CanBeDone(player, IsFailed()))
+			if(!didLand.contains(&action) && action.CanBeDone(player, IsFailed(), true))
 			{
 				action.Do(player, &ui, this);
 				didLand.insert(&action);

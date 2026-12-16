@@ -16,20 +16,22 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #pragma once
 
 #include "ConditionSet.h"
-#include "Conversation.h"
 #include "DialogSettings.h"
 #include "ExclusiveItem.h"
 #include "GameAction.h"
 #include "LocationFilter.h"
 
+#include <cstdint>
 #include <map>
 #include <string>
 
 class ConditionsStore;
+class Conversation;
 class DataNode;
 class DataWriter;
 class Mission;
 class Outfit;
+class Phrase;
 class Planet;
 class PlayerInfo;
 class System;
@@ -50,7 +52,7 @@ public:
 
 	void Load(const DataNode &node, const ConditionsStore *playerConditions,
 		const std::set<const System *> *visitedSystems, const std::set<const Planet *> *visitedPlanets);
-	void LoadSingle(const DataNode &node, const ConditionsStore *playerConditions,
+	void LoadSingle(const DataNode &child, const ConditionsStore *playerConditions,
 		const std::set<const System *> *visitedSystems, const std::set<const Planet *> *visitedPlanets);
 	// Note: the Save() function can assume this is an instantiated mission, not
 	// a template, so it only has to save a subset of the data.
@@ -59,20 +61,21 @@ public:
 	// Determine if this MissionAction references content that is not fully defined.
 	std::string Validate() const;
 
-	const std::string &DialogText() const;
+	std::string DialogText() const;
 
 	// Check if this action can be completed right now. It cannot be completed
 	// if it takes away money or outfits that the player does not have, or should
 	// take place in a system that does not match the specified LocationFilter.
 	// It can also not be done if the mission is failed, and the trigger doesn't support it.
-	bool CanBeDone(const PlayerInfo &player, bool isFailed, const std::shared_ptr<Ship> &boardingShip = nullptr) const;
+	bool CanBeDone(const PlayerInfo &player, bool isFailed, bool executeWhenLanded,
+		const std::shared_ptr<Ship> &boardingShip = nullptr) const;
 	// Check if this action requires this ship to exist in order to ever be completed.
 	bool RequiresGiftedShip(const std::string &shipId) const;
 	// Perform this action. If a conversation is shown, the given destination
 	// will be highlighted in the map if you bring it up.
 	void Do(PlayerInfo &player, UI *ui, const Mission *caller,
 		const System *destination = nullptr, const std::shared_ptr<Ship> &ship = nullptr,
-		const bool isUnique = true) const;
+		bool isUnique = true) const;
 
 	// "Instantiate" this action by filling in the wildcard text for the actual
 	// destination, payment, cargo, etc.

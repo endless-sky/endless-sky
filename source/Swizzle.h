@@ -31,7 +31,8 @@ public:
 	void Load(const DataNode &node);
 	bool IsLoaded() const;
 
-	const std::string &Name() const;
+	const std::string &TrueName() const;
+	void SetTrueName(const std::string &name);
 
 	bool IsIdentity() const;
 	bool OverrideMask() const;
@@ -43,18 +44,18 @@ public:
 
 
 private:
-	explicit Swizzle(bool identity, bool loaded, bool overrideMask, std::array<float, 16> matrix);
+	explicit Swizzle(bool identity, bool loaded, bool overrideMask, const std::array<float, 16> &matrix);
 
 
 private:
-	static constexpr inline std::array<float, 16> IDENTITY_MATRIX = {
+	static constexpr std::array<float, 16> IDENTITY_MATRIX = {
 		1, 0, 0, 0,
 		0, 1, 0, 0,
 		0, 0, 1, 0,
 		0, 0, 0, 1
 	};
 
-	std::string name;
+	std::string trueName;
 	// Special case for when a swizzle does not actually need to be calculated.
 	bool identity = true;
 	bool loaded = false;

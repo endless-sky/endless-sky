@@ -15,6 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "SpriteLoadManager.h"
 
+#include "../Drawable.h"
 #include "ImageSet.h"
 #include "../Preferences.h"
 #include "Sprite.h"
@@ -24,6 +25,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <atomic>
 #include <map>
 #include <queue>
+#include <ranges>
 #include <set>
 
 using namespace std;
@@ -46,11 +48,11 @@ namespace {
 	// The sprites that use deferred loading.
 	map<const Sprite *, shared_ptr<ImageSet>> deferred;
 	// Up to 20 landscape images will be preloaded at a time, with the oldest being culled to make room for new ones.
-	const int LANDSCAPE_LIMIT = 20;
+	constexpr int LANDSCAPE_LIMIT = 20;
 	map<const Sprite *, int> preloadedLandscapes;
 	// Stellar objects and thumbnails remain loaded for up to 100 in-game days before they're culled. This prevents
 	// us from repeatedly reloading sprites that the player is frequently encountering.
-	const int DAY_LIMIT = 100;
+	constexpr int DAY_LIMIT = 100;
 	map<const Sprite *, int> loadedStellarObjects;
 	map<const Sprite *, int> loadedThumbnails;
 	// Scenes remain loaded for only one in-game day before they're culled, as they are not commonly requested.
@@ -173,7 +175,7 @@ void SpriteLoadManager::PreventSpriteUpload()
 void SpriteLoadManager::FindDeferredFolders()
 {
 	// Landscape images are always deferred.
-	if(Preferences::Has("Defer loading images"))
+	if(Preferences::Has(Preferences::DEFER_LOADING_IMAGES))
 		deferredFolders = {"land", "thumbnail", "outfit", "scene", "star", "planet"};
 	else
 		deferredFolders = {"land"};
@@ -207,6 +209,13 @@ void SpriteLoadManager::LoadSprite(TaskQueue &queue, const shared_ptr<ImageSet> 
 bool SpriteLoadManager::IsDeferred(const Sprite *sprite)
 {
 	return deferred.contains(sprite);
+}
+
+
+
+void SpriteLoadManager::LoadDeferred(TaskQueue &queue, const Drawable &drawable)
+{
+	LoadDeferred(queue, drawable.GetSprite());
 }
 
 
@@ -299,9 +308,9 @@ void SpriteLoadManager::LoadLandscape(TaskQueue &queue, const Sprite *sprite, co
 	map<const Sprite *, int>::iterator pit = preloadedLandscapes.find(sprite);
 	if(pit != preloadedLandscapes.end())
 	{
-		for(pair<const Sprite *const, int> &it : preloadedLandscapes)
-			if(it.second < pit->second)
-				++it.second;
+		for(auto &lastSeen : preloadedLandscapes | views::values)
+			if(lastSeen < pit->second)
+				++lastSeen;
 
 		pit->second = 0;
 		return;

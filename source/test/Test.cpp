@@ -26,12 +26,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "TestContext.h"
 #include "TestData.h"
 
-#include <SDL2/SDL.h>
-
 #include <algorithm>
 #include <iostream>
 #include <map>
 #include <numeric>
+#include <ranges>
 #include <set>
 #include <stdexcept>
 
@@ -84,12 +83,21 @@ namespace {
 		// Construct the event to send (from keyboard code and modifiers)
 		SDL_Event event;
 		event.type = SDL_KEYDOWN;
+#ifdef ES_USE_SDL3
+		event.key.down = true;
+		event.key.repeat = false;
+		event.key.key = SDL_GetKeyFromName(keyName);
+		if(event.key.key == SDLK_UNKNOWN)
+			return false;
+		event.key.mod = modKeys;
+#else
 		event.key.state = SDL_PRESSED;
 		event.key.repeat = 0;
 		event.key.keysym.sym = SDL_GetKeyFromName(keyName);
 		if(event.key.keysym.sym == SDLK_UNKNOWN)
 			return false;
 		event.key.keysym.mod = modKeys;
+#endif
 		return SDL_PushEvent(&event);
 	}
 
@@ -107,11 +115,11 @@ namespace {
 		const Planet *planet = ship.GetPlanet();
 		description += ", system: " + (system ? system->TrueName() : "<not set>");
 		description += ", planet: " + (planet ? planet->TrueName() : "<not set>");
-		description += ", hull: " + Format::Number(ship.Hull());
-		description += ", shields: " + Format::Number(ship.Shields());
-		description += ", energy: " + Format::Number(ship.Energy());
-		description += ", fuel: " + Format::Number(ship.Fuel());
-		description += ", heat: " + Format::Number(ship.Heat());
+		description += ", hull: " + Format::Number(ship.HullFraction());
+		description += ", shields: " + Format::Number(ship.ShieldFraction());
+		description += ", energy: " + Format::Number(ship.EnergyFraction());
+		description += ", fuel: " + Format::Number(ship.FuelFraction());
+		description += ", heat: " + Format::Number(ship.HeatFraction());
 		return description;
 	}
 }
@@ -205,7 +213,7 @@ void Test::LoadSequence(const DataNode &node, const ConditionsStore *playerCondi
 	for(const DataNode &child : node)
 	{
 		const string &typeName = child.Token(0);
-		auto it = find_if(STEPTYPE_TO_TEXT.begin(), STEPTYPE_TO_TEXT.end(),
+		auto it = ranges::find_if(STEPTYPE_TO_TEXT,
 			[&typeName](const pair<TestStep::Type, const string> &e) {
 				return e.second == typeName;
 			});
@@ -278,7 +286,7 @@ void Test::LoadSequence(const DataNode &node, const ConditionsStore *playerCondi
 				else
 				{
 					step.nameOrLabel = child.Token(1);
-					if(jumpTable.find(step.nameOrLabel) != jumpTable.end())
+					if(jumpTable.contains(step.nameOrLabel))
 					{
 						child.PrintTrace("Duplicate label");
 						status = Status::BROKEN;
@@ -314,13 +322,13 @@ void Test::LoadSequence(const DataNode &node, const ConditionsStore *playerCondi
 	// Check if all jump-labels are present after loading the sequence.
 	for(const TestStep &step : steps)
 	{
-		if(!step.jumpOnTrueTarget.empty() && jumpTable.find(step.jumpOnTrueTarget) == jumpTable.end())
+		if(!step.jumpOnTrueTarget.empty() && !jumpTable.contains(step.jumpOnTrueTarget))
 		{
 			node.PrintTrace("Missing label " + step.jumpOnTrueTarget);
 			status = Status::BROKEN;
 			return;
 		}
-		if(!step.jumpOnFalseTarget.empty() && jumpTable.find(step.jumpOnFalseTarget) == jumpTable.end())
+		if(!step.jumpOnFalseTarget.empty() && !jumpTable.contains(step.jumpOnFalseTarget))
 		{
 			node.PrintTrace("Missing label " + step.jumpOnFalseTarget);
 			status = Status::BROKEN;
@@ -361,7 +369,7 @@ void Test::Load(const DataNode &node, const ConditionsStore *playerConditions)
 		if(key == "status" && child.Size() >= 2)
 		{
 			const string &statusText = child.Token(1);
-			auto it = find_if(STATUS_TO_TEXT.begin(), STATUS_TO_TEXT.end(),
+			auto it = ranges::find_if(STATUS_TO_TEXT,
 				[&statusText](const pair<Status, const string> &e) {
 					return e.second == statusText;
 				});
@@ -487,7 +495,7 @@ void Test::Step(TestContext &context, PlayerInfo &player, Command &commandToGive
 					if(nullptr == calledTest)
 						Fail(context, player, "Calling non-existing test \"" + stepToRun.nameOrLabel + "\"");
 					// Put the called test on the stack and start it from 0.
-					context.callstack.push_back({calledTest, 0});
+					context.callstack.emplace_back(calledTest, 0);
 					// Break the loop to switch to the test just pushed.
 				}
 				continueGameLoop = true;
@@ -593,7 +601,7 @@ void Test::Fail(const TestContext &context, const PlayerInfo &player, const stri
 	string message = "Test failed";
 	if(!testFailReason.empty())
 		message += ": " + testFailReason;
-	message += "\n";
+	message += '\n';
 
 	Logger::Log(message, Logger::Level::ERROR);
 
@@ -602,12 +610,12 @@ void Test::Fail(const TestContext &context, const PlayerInfo &player, const stri
 	if(context.callstack.empty())
 		stackMessage += "  No callstack info at moment of failure.";
 
-	for(auto i = context.callstack.rbegin(); i != context.callstack.rend(); ++i)
+	for(auto [test, step] : context.callstack | views::reverse)
 	{
-		stackMessage += "- \"" + i->test->Name() + "\", step: " + to_string(1 + i->step);
-		if(i->step < i->test->steps.size())
-			stackMessage += " (" + STEPTYPE_TO_TEXT.at(((i->test->steps)[i->step]).stepType) + ")";
-		stackMessage += "\n";
+		stackMessage += "- \"" + test->Name() + "\", step: " + to_string(1 + step);
+		if(step < test->steps.size())
+			stackMessage += " (" + STEPTYPE_TO_TEXT.at(((test->steps)[step]).stepType) + ")";
+		stackMessage += '\n';
 	}
 	Logger::Log(stackMessage, Logger::Level::ERROR);
 

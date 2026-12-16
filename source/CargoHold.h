@@ -62,6 +62,9 @@ public:
 	int MissionCargoSize() const;
 	bool HasMissionCargo() const;
 	bool IsEmpty() const;
+	// Get the size of the smallest item in the hold that could be transferred
+	// to another ship while in flight.
+	double SmallestItem() const;
 
 	// Set the number of free bunks for passengers.
 	void SetBunks(int count);
@@ -104,9 +107,6 @@ public:
 	// Add or remove any cargo or passengers associated with the given mission.
 	void AddMissionCargo(const Mission *mission);
 	void RemoveMissionCargo(const Mission *mission);
-
-	// Get the total value of all this cargo, in the given system.
-	int64_t Value(const System *system) const;
 
 	// If anything you are carrying is illegal, return the maximum fine you can
 	// be charged for any illegal outfits plus the sum of the fines for all

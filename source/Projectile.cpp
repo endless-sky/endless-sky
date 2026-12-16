@@ -19,7 +19,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "CollisionType.h"
 #include "Effect.h"
 #include "Entity.h"
-#include "FighterHitHelper.h"
+#include "HitHelper.h"
 #include "Minable.h"
 #include "pi.h"
 #include "Random.h"
@@ -41,7 +41,7 @@ namespace {
 
 	// Given the probability of losing a lock in five tries, check randomly
 	// whether it should be lost on this try.
-	inline bool Check(double probability, double base)
+	bool Check(double probability, double base)
 	{
 		return (Random::Real() < base * probability);
 	}
@@ -62,26 +62,28 @@ namespace {
 
 
 Projectile::Projectile(const Ship &parent, Point position, Angle angle, const Weapon *weapon)
-	: Body(weapon->WeaponSprite(), position, parent.Velocity(), angle),
-	weapon(weapon), lifetime(weapon->Lifetime())
+	: Body(weapon->ProjectileSprite(), position, parent.Velocity(), angle),
+	weapon(weapon), parentShip(parent.weak_from_this()), lifetime(weapon->Lifetime())
 {
 	shared_ptr<Ship> targetShip = parent.GetTargetShip();
-	targetIsShip = static_cast<bool>(targetShip);
-	target = targetIsShip ? static_pointer_cast<Entity>(targetShip)
+	target = targetShip ? static_pointer_cast<Entity>(targetShip)
 		: static_pointer_cast<Entity>(parent.GetTargetAsteroid());
 
 	government = parent.GetGovernment();
 	hitsRemaining = weapon->PenetrationCount();
 
 	// If you are boarding your target, do not fire on it.
+	// A fire command sent while boarding is likely the result of
+	// AutoFire trying to hit an untargeted hostile nearby while
+	// this ship is boarding a friendly.
 	if(parent.IsBoarding() || parent.Commands().Has(Command::BOARD))
 		target.reset();
 
 	cachedTarget = TargetPtr().get();
-	if(cachedTarget && targetIsShip)
+	if(cachedTarget)
 	{
-		targetGovernment = targetShip->GetGovernment();
-		targetDisabled = targetShip->IsDisabled();
+		targetGovernment = cachedTarget->GetGovernment();
+		targetDisabled = cachedTarget->IsDisabled();
 	}
 
 	dV = this->angle.Unit() * (weapon->Velocity() + Random::Real() * weapon->RandomVelocity());
@@ -95,7 +97,7 @@ Projectile::Projectile(const Ship &parent, Point position, Angle angle, const We
 	if(weapon->Homing() && cachedTarget)
 	{
 		confusionDirection = Random::Int(2) ? -1 : 1;
-		CheckLock(cachedTarget, targetIsShip);
+		CheckLock(*cachedTarget);
 		CheckConfused(*cachedTarget);
 	}
 }
@@ -103,9 +105,9 @@ Projectile::Projectile(const Ship &parent, Point position, Angle angle, const We
 
 
 Projectile::Projectile(const Projectile &parent, const Point &offset, const Angle &angle, const Weapon *weapon)
-	: Body(weapon->WeaponSprite(), parent.position + parent.velocity + parent.angle.Rotate(offset),
+	: Body(weapon->ProjectileSprite(), parent.position + parent.velocity + parent.angle.Rotate(offset),
 	parent.velocity, parent.angle + angle),
-	weapon(weapon), targetIsShip(parent.targetIsShip), target(parent.target), lifetime(weapon->Lifetime())
+	weapon(weapon), parentShip(parent.parentShip), target(parent.target), lifetime(weapon->Lifetime())
 {
 	government = parent.government;
 	targetGovernment = parent.targetGovernment;
@@ -129,7 +131,7 @@ Projectile::Projectile(const Projectile &parent, const Point &offset, const Angl
 	if(weapon->Homing() && cachedTarget)
 	{
 		confusionDirection = Random::Int(2) ? -1 : 1;
-		CheckLock(cachedTarget, targetIsShip);
+		CheckLock(*cachedTarget);
 		CheckConfused(*cachedTarget);
 	}
 }
@@ -159,9 +161,9 @@ void Projectile::Move(vector<Visual> &visuals, vector<Projectile> &projectiles)
 			// 0.5x comes from the behavior of BatchDrawList::Add drawing the projectile sprite
 			// half way between its current position and its next position.
 			Point effectPosition = position + 1.5 * velocity;
-			for(const auto &it : weapon->DieEffects())
-				for(int i = 0; i < it.second; ++i)
-					visuals.emplace_back(*it.first, effectPosition, velocity, angle);
+			for(const auto &[effect, count] : weapon->DieEffects())
+				for(int i = 0; i < count; ++i)
+					visuals.emplace_back(*effect, effectPosition, velocity, angle);
 		}
 
 		for(const auto &it : weapon->Submunitions())
@@ -185,28 +187,19 @@ void Projectile::Move(vector<Visual> &visuals, vector<Projectile> &projectiles)
 	// adding any offset from the projectile's velocity, effects will appear to spawn
 	// from behind the projectile, as by the time the effect is visible, the projectile
 	// will have moved one frame forward from this position.
-	for(const auto &it : weapon->LiveEffects())
-		if(!Random::Int(it.second))
-			visuals.emplace_back(*it.first, position, velocity, angle);
+	for(const auto &[effect, period] : weapon->LiveEffects())
+		if(!Random::Int(period))
+			visuals.emplace_back(*effect, position, velocity, angle);
 
-	// If the target has left the system, stop following it. Also stop if the
-	// target has been captured by a different government.
-	// Also stop targeting fighters that have become disabled after this projectile was fired.
+	// Check if the lock on the current target should be broken.
 	const Entity *currentTarget = cachedTarget;
 	if(currentTarget)
 	{
 		currentTarget = TargetPtr().get();
-		if(!currentTarget)
-			BreakTarget();
-		else if(targetIsShip)
+		if(ShouldBreakTarget(currentTarget))
 		{
-			auto targetShip = static_cast<const Ship *>(currentTarget);
-			if(!targetShip->IsTargetable() || targetShip->GetGovernment() != targetGovernment
-				|| (!targetDisabled && !FighterHitHelper::IsValidTarget(targetShip)))
-			{
-				BreakTarget();
-				currentTarget = nullptr;
-			}
+			BreakTarget();
+			currentTarget = nullptr;
 		}
 	}
 
@@ -215,7 +208,7 @@ void Projectile::Move(vector<Visual> &visuals, vector<Projectile> &projectiles)
 	bool homing = weapon->Homing();
 	if(currentTarget && homing && !Random::Int(30))
 	{
-		CheckLock(currentTarget, targetIsShip);
+		CheckLock(*currentTarget);
 		CheckConfused(*currentTarget);
 	}
 	if(turn)
@@ -404,7 +397,13 @@ Projectile::ImpactInfo Projectile::GetInfo(double intersection) const
 
 
 
-// Find out which entity this projectile is targeting.
+const weak_ptr<const Ship> &Projectile::ParentShip() const
+{
+	return parentShip;
+}
+
+
+
 const Entity *Projectile::Target() const
 {
 	return cachedTarget;
@@ -437,9 +436,23 @@ void Projectile::BreakTarget()
 
 
 
-bool Projectile::IsTargetingShip() const
+bool Projectile::ShouldBreakTarget(const Entity *target) const
 {
-	return targetIsShip;
+	// The target no longer exists.
+	if(!target)
+		return true;
+	// The target has become untargetable in some way (e.g. jumped out of the system or cloaked).
+	if(!target->IsTargetable())
+		return true;
+	// The target has been captured by a different government.
+	if(target->GetGovernment() != targetGovernment)
+		return true;
+	// The target has become disabled and this projectile shouldn't hit disabled targets.
+	shared_ptr<const Ship> parent = parentShip.lock();
+	if(target->EntityType() == Entity::Type::SHIP && !targetDisabled && target->IsDisabled()
+			&& !HitHelper::IsValid(*static_cast<const Ship *>(target), parent.get(), weapon))
+		return true;
+	return false;
 }
 
 
@@ -448,9 +461,9 @@ bool Projectile::IsTargetingShip() const
 // and their brightness could could cause IR missiles to lose their locks more
 // often, and dense asteroid fields could do the same for radar and optically
 // guided missiles.
-void Projectile::CheckLock(const Entity *target, bool targetIsShip)
+void Projectile::CheckLock(const Entity &target)
 {
-	static const double RELOCK_RATE = .3;
+	static constexpr double RELOCK_RATE = .3;
 	double base = hasLock ? 1. : RELOCK_RATE;
 	hasLock = false;
 
@@ -469,13 +482,11 @@ void Projectile::CheckLock(const Entity *target, bool targetIsShip)
 	// Optical jamming decreases the effective size of a ship.
 	if(weapon->OpticalTracking())
 	{
-		double opticalJamming = 0.;
-		if(!targetIsShip || !static_cast<const Ship *>(target)->IsDisabled())
-			opticalJamming = target->Attributes().Get("optical jamming");
+		double opticalJamming = target.IsDisabled() ? 0. : target.OpticalJamming();
 		if(opticalJamming)
-			opticalJamming *= RangeFraction(position.Distance(target->Position()), opticalJamming);
-		double targetMass = target->Mass() / (1. + opticalJamming);
-		double weight = targetMass * targetMass * targetMass / 1e9;
+			opticalJamming *= RangeFraction(position.Distance(target.Position()), opticalJamming);
+		double opticalSize = target.OpticalSize() / (1. + opticalJamming);
+		double weight = opticalSize * opticalSize * opticalSize / 1e9;
 		double lockChance = weapon->OpticalTracking() * weight / (1. + weight);
 		double probability = lockChance / (RELOCK_RATE - (lockChance * RELOCK_RATE) + lockChance);
 		hasLock |= Check(probability, base);
@@ -487,12 +498,12 @@ void Projectile::CheckLock(const Entity *target, bool targetIsShip)
 	// wavelengths of IR radiation are easier to distinguish at closer distances.
 	if(weapon->InfraredTracking())
 	{
-		double distance = position.Distance(target->Position());
+		double distance = position.Distance(target.Position());
 		double shortRange = weapon->Range() * 0.33;
 		double multiplier = 1.;
 		if(distance <= shortRange)
 			multiplier = 2. - distance / shortRange;
-		double lockChance = weapon->InfraredTracking() * min(1., target->Heat() * multiplier);
+		double lockChance = weapon->InfraredTracking() * min(1., target.HeatFraction() * multiplier);
 		double probability = lockChance / (RELOCK_RATE - (lockChance * RELOCK_RATE) + lockChance);
 		hasLock |= Check(probability, base);
 	}
@@ -504,11 +515,9 @@ void Projectile::CheckLock(const Entity *target, bool targetIsShip)
 	// time. Jamming of 10 will increase that to about 60%.
 	if(weapon->RadarTracking())
 	{
-		double radarJamming = 0.;
-		if(!targetIsShip || !static_cast<const Ship *>(target)->IsDisabled())
-			radarJamming = target->Attributes().Get("radar jamming");
+		double radarJamming = target.IsDisabled() ? 0. : target.RadarJamming();
 		if(radarJamming)
-			radarJamming *= RangeFraction(position.Distance(target->Position()), radarJamming);
+			radarJamming *= RangeFraction(position.Distance(target.Position()), radarJamming);
 		double lockChance = weapon->RadarTracking() / (1. + radarJamming);
 		double probability = lockChance / (RELOCK_RATE - (lockChance * RELOCK_RATE) + lockChance);
 		hasLock |= Check(probability, base);
@@ -549,14 +558,14 @@ void Projectile::CheckConfused(const Entity &target)
 	if(weapon->OpticalTracking())
 	{
 		double opticalTracking = weapon->OpticalTracking();
-		double opticalJamming = target.Attributes().Get("optical jamming");
+		double opticalJamming = target.OpticalJamming();
 		opticalConfused = ConfusedTracking(opticalTracking, opticalJamming, distance);
 	}
 
 	if(weapon->RadarTracking())
 	{
 		double radarTracking = weapon->RadarTracking();
-		double radarJamming = target.Attributes().Get("radar jamming");
+		double radarJamming = target.RadarJamming();
 		radarConfused = ConfusedTracking(radarTracking, radarJamming, distance);
 	}
 
