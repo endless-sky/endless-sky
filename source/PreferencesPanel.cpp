@@ -401,7 +401,8 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 	else if(key == SDLK_PAGEDOWN && (page == PLUGINS || page == LIBRARY))
 	{
 		{
-			auto plugins = (page == PLUGINS) ? PluginManager::GetInstalledPluginsLocked() : PluginManager::GetOnlinePluginsLocked();
+			auto plugins = (page == PLUGINS) ? PluginManager::GetInstalledPluginsLocked() :
+				PluginManager::GetOnlinePluginsLocked();
 			selected = min(plugins->size() - 1, selected + 20);
 		}
 		selectedPlugin = GetPluginNameByIndex(selected);
@@ -1383,7 +1384,8 @@ void PreferencesPanel::DrawPluginInstalls()
 // Render the selected plugin's description into the pluginDescriptionBuffer.
 void PreferencesPanel::RenderSelectedPluginDescription()
 {
-	auto plugins = (page == PLUGINS) ? PluginManager::GetInstalledPluginsLocked() : PluginManager::GetOnlinePluginsLocked();
+	auto plugins = (page == PLUGINS) ? PluginManager::GetInstalledPluginsLocked() :
+		PluginManager::GetOnlinePluginsLocked();
 	if(auto *plugin = plugins->Find(selectedPlugin))
 		RenderPluginDescription(*plugin);
 	else
@@ -2050,7 +2052,8 @@ void PreferencesPanel::DoSearch(const string &search)
 	// Keep our last search for repeat searching.
 	searchFor = search;
 	{
-		auto plugins = (page == PLUGINS) ? PluginManager::GetInstalledPluginsLocked() : PluginManager::GetOnlinePluginsLocked();
+		auto plugins = (page == PLUGINS) ? PluginManager::GetInstalledPluginsLocked() :
+			PluginManager::GetOnlinePluginsLocked();
 
 		// Handle case of no plugins in list.
 		if(plugins->empty())
@@ -2104,7 +2107,8 @@ void PreferencesPanel::DoSearch(const string &search)
 string PreferencesPanel::GetPluginNameByIndex(int findIndex) const
 {
 	int index = 0;
-	auto plugins = (page == PLUGINS) ? PluginManager::GetInstalledPluginsLocked() : PluginManager::GetOnlinePluginsLocked();
+	auto plugins = (page == PLUGINS) ? PluginManager::GetInstalledPluginsLocked() :
+		PluginManager::GetOnlinePluginsLocked();
 	for(const auto &it : *plugins)
 	{
 		if(index == findIndex)

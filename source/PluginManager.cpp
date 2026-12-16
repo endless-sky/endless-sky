@@ -27,7 +27,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
 
-#include <ranges>
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
