@@ -84,6 +84,11 @@ public:
 	virtual void Step() override;
 	virtual void Draw() override;
 
+	// Draw the planet orbits in the currently selected system, on the current day.
+	void DrawOrbits();
+	// Draw the legend, correlating between a system's color and the value of the
+	// selected "commodity," which may be reputation level, outfitter size, etc.
+	virtual void DrawKey() const;
 	// Draw elements common for all map panels that need to be placed
 	// on top of everything else. This includes distance info, map mode buttons,
 	// escort/storage tooltips, and the non-routable system warning.
@@ -113,6 +118,7 @@ protected:
 
 	virtual double SystemValue(const System *system) const;
 
+	const System *ClickedSystem(int x, int y) const;
 	void Select(const System *system);
 	void Find(const std::string &name);
 
@@ -152,6 +158,11 @@ protected:
 	int step = 0;
 	std::string buttonCondition;
 
+	// Default display scaling for orbits within the currently displayed system.
+	double scale = .03;
+	// Vector offsets from the center of the "orbits" UI.
+	std::map<const Planet *, Point> planets;
+
 	// Distance from the screen center to the nearest owned system,
 	// for use in determining which governments are in the legend.
 	std::map<const Government *, double> closeGovernments;
@@ -170,6 +181,9 @@ protected:
 	Tooltip tooltip;
 
 	bool fromMission = false;
+	// A simplified map panel shows less buttons and has less features.
+	// Used for panels where the map is a backdrop rather than being the main focus.
+	bool isSimplified = false;
 
 
 private:
@@ -200,18 +214,19 @@ private:
 
 
 private:
-	void DrawTravelPlan();
+	void DrawTravelPlan() const;
 	// Display the name of and distance to the selected system.
-	void DrawSelectedSystem();
+	void DrawSelectedSystem() const;
 	// Indicate which other systems have player escorts.
-	void DrawEscorts();
-	void DrawWormholes();
-	void DrawLinks();
+	void DrawEscorts() const;
+	void DrawWormholes() const;
+	void DrawLinks() const;
 	// Draw systems in accordance to the set commodity color scheme.
 	void DrawSystems();
-	void DrawNames();
-	void DrawMissions();
-	void DrawPointer(const System *system, unsigned &systemCount, unsigned max, const Color &color, bool bigger = false);
+	void DrawNames() const;
+	void DrawMissions() const;
+	void DrawPointer(const System *system, unsigned &systemCount, unsigned max, const Color &color,
+		bool bigger = false) const;
 
 	void IncrementZoom();
 	void DecrementZoom();

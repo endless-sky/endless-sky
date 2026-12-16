@@ -22,6 +22,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "CargoHold.h"
 #include "DialogPanel.h"
 #include "text/DisplayText.h"
+#include "Fleet.h"
 #include "shader/FogShader.h"
 #include "text/Font.h"
 #include "text/FontSet.h"
@@ -42,6 +43,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "shader/PointerShader.h"
 #include "Politics.h"
 #include "Preferences.h"
+#include "Radar.h"
 #include "shader/RingShader.h"
 #include "RoutePlan.h"
 #include "Screen.h"
@@ -63,14 +65,13 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <cctype>
 #include <cmath>
 #include <limits>
+#include <ranges>
 
 using namespace std;
 
 namespace {
-	const string SHOW_ESCORT_SYSTEMS = "Show escort systems on map";
-	const string SHOW_STORED_OUTFITS = "Show stored outfits on map";
-	const double MISSION_POINTERS_ANGLE_DELTA = 30.;
-	const int MAX_STARS = 5;
+	constexpr double MISSION_POINTERS_ANGLE_DELTA = 30.;
+	constexpr int MAX_STARS = 5;
 
 	// Class to track per system how many pointers are drawn and still
 	// need to be drawn.
@@ -141,26 +142,25 @@ namespace {
 	void TallyOutfits(const map<const Planet *, CargoHold> &outfits,
 		map<const System *, MapPanel::SystemTooltipData> &locations)
 	{
-		for(const auto &hold : outfits)
+		for(const auto &[planet, storage] : outfits)
 		{
 			// Get the system in which the planet storage is located.
-			const Planet *planet = hold.first;
 			const System *system = planet->GetSystem();
 			// Skip outfits stored on planets without a system or an outfitter.
 			if(!system || !planet->HasOutfitter())
 				continue;
 
-			for(const auto &outfit : hold.second.Outfits())
+			for(const auto &count : storage.Outfits() | views::values)
 				// Only count a system if it actually stores outfits.
-				if(outfit.second)
-					locations[system].outfits[planet] += outfit.second;
+				if(count)
+					locations[system].outfits[planet] += count;
 		}
 	}
 
 	const Color black(0.f, 1.f);
 
 	// Length in frames of the recentering animation.
-	const int RECENTER_TIME = 20;
+	constexpr int RECENTER_TIME = 20;
 
 	bool HasMultipleLandablePlanets(const System &system)
 	{
@@ -249,12 +249,14 @@ MapPanel::MapPanel(PlayerInfo &player, int commodity, const System *special, boo
 	// Recalculate escort positions every time the map is opened, as they may
 	// be changing systems even if the player does not.
 	// The player cannot toggle any preferences without closing the map panel.
-	if(Preferences::Has(SHOW_ESCORT_SYSTEMS) || Preferences::Has(SHOW_STORED_OUTFITS))
+	bool showEscorts = Preferences::Has(Preferences::MAP_SHOW_ESCORTS);
+	bool showOutfits = Preferences::Has(Preferences::MAP_SHOW_OUTFITS);
+	if(showEscorts || showOutfits)
 	{
 		escortSystems.clear();
-		if(Preferences::Has(SHOW_ESCORT_SYSTEMS))
+		if(showEscorts)
 			TallyEscorts(player.Ships(), escortSystems);
-		if(Preferences::Has(SHOW_STORED_OUTFITS))
+		if(showOutfits)
 			TallyOutfits(player.PlanetaryStorage(), escortSystems);
 	}
 
@@ -297,19 +299,16 @@ void MapPanel::Step()
 
 	// The mouse should be pointing to the same map position before and after zooming.
 	bool needsRecenter = !zoom.IsAnimationDone();
-	Point mouse, anchor;
+	Point anchor;
 	if(needsRecenter)
-	{
-		mouse = UI::GetMouse();
-		anchor = mouse / Zoom() - center;
-	}
+		anchor = hoverPoint / Zoom() - center;
 
 	zoom.Step();
 
 	// Now, Zoom() has changed (unless at one of the limits). But, we still want
 	// anchor to be the same, so:
 	if(needsRecenter)
-		center = mouse / Zoom() - anchor;
+		center = hoverPoint / Zoom() - anchor;
 }
 
 
@@ -318,10 +317,10 @@ void MapPanel::Draw()
 {
 	glClear(GL_COLOR_BUFFER_BIT);
 
-	for(const auto &it : GameData::Galaxies())
-		SpriteShader::Draw(it.second.GetSprite(), Zoom() * (center + it.second.Position()), Zoom());
+	for(const auto &galaxy : GameData::Galaxies() | views::values)
+		SpriteShader::Draw(galaxy.GetSprite(), Zoom() * (center + galaxy.Position()), Zoom());
 
-	if(Preferences::Has("Hide unexplored map regions"))
+	if(Preferences::Has(Preferences::MAP_HIDE_UNEXPLORED))
 		FogShader::Draw(center, Zoom(), player);
 
 	// Draw the "visible range" circle around your current location.
@@ -349,12 +348,307 @@ void MapPanel::Draw()
 		tooltip.DecrementCount();
 
 	DrawWormholes();
-	DrawTravelPlan();
+	// Simplified maps do not include travel plans.
+	if(!isSimplified)
+		DrawTravelPlan();
 	DrawEscorts();
 	DrawLinks();
 	DrawSystems();
 	DrawNames();
-	DrawMissions();
+	// Or available missions.
+	if(!isSimplified)
+		DrawMissions();
+}
+
+
+
+void MapPanel::DrawOrbits()
+{
+	if(commodity == SHOW_STARS && !player.CanView(*selectedSystem))
+		return;
+
+	planets.clear();
+	const Sprite *orbitSprite = SpriteSet::Get("ui/orbits and key");
+	SpriteShader::Draw(orbitSprite, Screen::TopRight() + .5 * Point(-orbitSprite->Width(), orbitSprite->Height()));
+	Point orbitCenter = Screen::TopRight() + Point(-120., 160.);
+
+	if(!player.CanView(*selectedSystem))
+		return;
+
+	const Font &font = FontSet::Get(14);
+
+	// Figure out what the largest orbit in this system is.
+	double maxDistance = 0.;
+	for(const StellarObject &object : selectedSystem->Objects())
+	{
+		double distance = object.Distance();
+		int activeParent = object.Parent();
+		while(activeParent >= 0)
+		{
+			distance += selectedSystem->Objects()[activeParent].Distance();
+			activeParent = selectedSystem->Objects()[activeParent].Parent();
+		}
+		maxDistance = max(maxDistance, distance);
+	}
+	// 2400 -> 120.
+	scale = .03;
+	maxDistance *= scale;
+
+	if(maxDistance > 115.)
+		scale *= 115. / maxDistance;
+
+	// Draw the orbits.
+	static const Color habitColor[7] = {
+		Color(.4, .2, .2, 1.),
+		Color(.3, .3, 0., 1.),
+		Color(0., .4, 0., 1.),
+		Color(0., .3, .4, 1.),
+		Color(.1, .2, .5, 1.),
+		Color(.2, .2, .2, 1.),
+		Color(1., 1., 1., 1.)
+	};
+	for(const StellarObject &object : selectedSystem->Objects())
+	{
+		if(object.Radius() <= 0.)
+			continue;
+
+		Point parentPos;
+		int habit = 5;
+		if(object.Parent() >= 0)
+			parentPos = selectedSystem->Objects()[object.Parent()].Position();
+		else
+		{
+			double warmth = object.Distance() / selectedSystem->HabitableZone();
+			habit = (warmth > .5) + (warmth > .8) + (warmth > 1.2) + (warmth > 2.0);
+		}
+
+		double radius = object.Distance() * scale;
+		RingShader::Draw(orbitCenter + parentPos * scale,
+			radius + .7, radius - .7,
+			habitColor[habit]);
+	}
+
+	// Draw the planets themselves.
+	for(const StellarObject &object : selectedSystem->Objects())
+	{
+		if(object.Radius() <= 0.)
+			continue;
+
+		Point pos = orbitCenter + object.Position() * scale;
+		// Special case: wormholes which would lead to an inaccessible location should not
+		// be drawn as landable.
+		bool hasPlanet = object.HasValidPlanet();
+		bool inaccessible = hasPlanet && object.GetPlanet()->GetWormhole()
+			&& object.GetPlanet()->GetWormhole()->WormholeDestination(*selectedSystem).Inaccessible();
+		if(hasPlanet && object.GetPlanet()->IsAccessible(player.Flagship()) && !inaccessible)
+			planets[object.GetPlanet()] = pos;
+
+		// The above wormhole check prevents the wormhole from being selected, but does not change its color
+		// on the orbits radar.
+		const float *rgb = inaccessible ? Radar::GetColor(Radar::INACTIVE).Get()
+			: Radar::GetColor(object.RadarType(player.Flagship())).Get();
+		// Darken and saturate the color, and make it opaque.
+		Color color(max(0.f, rgb[0] * 1.2f - .2f), max(0.f, rgb[1] * 1.2f - .2f), max(0.f, rgb[2] * 1.2f - .2f), 1.f);
+		RingShader::Draw(pos, object.Radius() * scale + 1., 0.f, color);
+	}
+
+	// If the player has a pending order for escorts to move to a new system, draw it.
+	if(player.HasEscortDestination())
+	{
+		auto pendingOrder = player.GetEscortDestination();
+		if(pendingOrder.first == selectedSystem)
+		{
+			// Draw an X (to mark the spot, of course).
+			auto uiPoint = (pendingOrder.second * scale) + orbitCenter;
+			const Color *color = GameData::Colors().Get("map orbits fleet destination");
+			// TODO: Add a "batch pointer shader" method that takes
+			// the shape description, a count, and a reference point+orientation.
+			// Use that method below and in Engine for drawing target reticles.
+			auto a = Angle{45.};
+			auto inc = Angle{90.};
+
+			PointerShader::Bind();
+			for(int i = 0; i < 4; ++i)
+			{
+				PointerShader::Add(uiPoint, a.Unit(), 6.f, 6.f, -3.f, *color);
+				a += inc;
+			}
+			PointerShader::Unbind();
+		}
+	}
+
+	// Draw the selection ring on top of everything else.
+	for(const StellarObject &object : selectedSystem->Objects())
+		if(selectedPlanet && object.GetPlanet() == selectedPlanet)
+			RingShader::Draw(orbitCenter + object.Position() * scale,
+				object.Radius() * scale + 5., object.Radius() * scale + 4.,
+				habitColor[6]);
+
+	// Draw the name of the selected planet.
+	const string &name = selectedPlanet ? selectedPlanet->DisplayName() : selectedSystem->DisplayName();
+	Point namePos(Screen::Right() - 190., Screen::Top() + 7.);
+	font.Draw({name, {180, Alignment::CENTER, Truncate::BACK}},
+		namePos, *GameData::Colors().Get("medium"));
+}
+
+
+
+void MapPanel::DrawKey() const
+{
+	const Color &dim = *GameData::Colors().Get("dim");
+	const Color &medium = *GameData::Colors().Get("medium");
+	const Font &font = FontSet::Get(14);
+
+	Point pos = Screen::TopRight() + Point(-130., 310.);
+	Point headerOff(-5., -.5 * font.Height());
+	Point textOff(10., -.5 * font.Height());
+
+	static const string HEADER[] = {
+		"Trade prices:",
+		"Ships for sale:",
+		"Outfits for sale:",
+		"You have visited:",
+		"", // Special should never be active in this mode.
+		"Government:",
+		"System:",
+		"Danger level:",
+		"" // Temporary blank tile for the starry map mode.
+	};
+	const string &header = HEADER[-min(0, max(-8, commodity))];
+	font.Draw(header, pos + headerOff, medium);
+	pos.Y() += 20.;
+
+	if(commodity >= 0)
+	{
+		// Each system is colored by the selected commodity's price. Draw
+		// four distinct colors and the price each color represents.
+		const vector<Trade::Commodity> &commodities = GameData::Commodities();
+		const auto &range = commodities[commodity];
+		if(static_cast<unsigned>(commodity) >= commodities.size())
+			return;
+
+		for(int i = 3; i >= 0; --i)
+		{
+			RingShader::Draw(pos, OUTER, INNER, MapColor(i * (2. / 3.) - 1.));
+			int price = range.low + ((range.high - range.low) * i) / 3;
+			font.Draw(to_string(price), pos + textOff, dim);
+			pos.Y() += 20.;
+		}
+	}
+	else if(commodity >= SHOW_OUTFITTER)
+	{
+		// Each system is colored by the number of outfits for sale.
+		static const string LABEL[2][4] = {
+			{"10+", "5", "1", "None"},
+			{"60+", "30", "1", "None"}};
+		static constexpr double VALUE[4] = {1., .5, 0., -1.};
+
+		for(int i = 0; i < 4; ++i)
+		{
+			RingShader::Draw(pos, OUTER, INNER, MapColor(VALUE[i]));
+			font.Draw(LABEL[commodity == SHOW_OUTFITTER][i], pos + textOff, dim);
+			pos.Y() += 20.;
+		}
+	}
+	else if(commodity == SHOW_VISITED)
+	{
+		static const string LABEL[3] = {
+			"All planets",
+			"Some",
+			"None"
+		};
+		for(int i = 0; i < 3; ++i)
+		{
+			RingShader::Draw(pos, OUTER, INNER, MapColor(1 - i));
+			font.Draw(LABEL[i], pos + textOff, dim);
+			pos.Y() += 20.;
+		}
+	}
+	else if(commodity == SHOW_GOVERNMENT)
+	{
+		// Each system is colored by the government of the system. Only the
+		// four largest visible governments are labeled in the legend.
+		vector<pair<double, const Government *>> distances;
+		for(const auto &[government, distance] : closeGovernments)
+		{
+			if(!government)
+				continue;
+			distances.emplace_back(distance, government);
+		}
+		ranges::sort(distances);
+		int drawn = 0;
+		vector<pair<string, Color>> alreadyDisplayed;
+		for(const auto &government : distances | views::values)
+		{
+			const string &displayName = government->DisplayName();
+			const Color &displayColor = government->GetColor();
+			auto foundIt = ranges::find(alreadyDisplayed, make_pair(displayName, displayColor));
+			if(foundIt != alreadyDisplayed.end())
+				continue;
+			RingShader::Draw(pos, OUTER, INNER, GovernmentColor(government));
+			font.Draw(displayName, pos + textOff, dim);
+			pos.Y() += 20.;
+			alreadyDisplayed.emplace_back(displayName, displayColor);
+			++drawn;
+			if(drawn >= 4)
+				break;
+		}
+	}
+	else if(commodity == SHOW_REPUTATION)
+	{
+		// Each system is colored in accordance with the player's reputation
+		// with its owning government. The specific colors associated with a
+		// given reputation (0.1, 100, and 10000) are shown for each sign.
+		RingShader::Draw(pos, OUTER, INNER, ReputationColor(1e-1, true, false));
+		RingShader::Draw(pos + Point(12., 0.), OUTER, INNER, ReputationColor(1e2, true, false));
+		RingShader::Draw(pos + Point(24., 0.), OUTER, INNER, ReputationColor(1e4, true, false));
+		font.Draw("Friendly", pos + textOff + Point(24., 0.), dim);
+		pos.Y() += 20.;
+
+		RingShader::Draw(pos, OUTER, INNER, ReputationColor(-1e-1, false, false));
+		RingShader::Draw(pos + Point(12., 0.), OUTER, INNER, ReputationColor(-1e2, false, false));
+		RingShader::Draw(pos + Point(24., 0.), OUTER, INNER, ReputationColor(-1e4, false, false));
+		font.Draw("Hostile", pos + textOff + Point(24., 0.), dim);
+		pos.Y() += 20.;
+
+		RingShader::Draw(pos, OUTER, INNER, ReputationColor(0., false, false));
+		font.Draw("Restricted", pos + textOff, dim);
+		pos.Y() += 20.;
+
+		RingShader::Draw(pos, OUTER, INNER, ReputationColor(0., false, true));
+		font.Draw("Dominated", pos + textOff, dim);
+		pos.Y() += 20.;
+	}
+	else if(commodity == SHOW_DANGER)
+	{
+		RingShader::Draw(pos, OUTER, INNER, DangerColor(numeric_limits<double>::quiet_NaN()));
+		font.Draw("None", pos + textOff, dim);
+		pos.Y() += 20.;
+		// Each system is colored in accordance with its danger to the player,
+		// including threats from any "raid fleet" presence.
+		static const string LABELS[4] = {"Minimal", "Low", "Moderate", "High"};
+		for(int i = 0; i < 4; ++i)
+		{
+			RingShader::Draw(pos, OUTER, INNER, DangerColor(i / 3.));
+			font.Draw(LABELS[i], pos + textOff, dim);
+			pos.Y() += 20.;
+		}
+	}
+	else if(commodity == SHOW_STARS)
+	{
+		// The starry map mode leave the legend panel blank.
+	}
+	if(commodity != SHOW_DANGER && commodity != SHOW_STARS)
+	{
+		RingShader::Draw(pos, OUTER, INNER, UninhabitedColor());
+		font.Draw("Uninhabited", pos + textOff, dim);
+		pos.Y() += 20.;
+	}
+	if(commodity != SHOW_STARS)
+	{
+		RingShader::Draw(pos, OUTER, INNER, UnexploredColor());
+		font.Draw("Unexplored", pos + textOff, dim);
+	}
 }
 
 
@@ -376,8 +670,8 @@ void MapPanel::FinishDrawing(const string &buttonCondition)
 		info.SetCondition("max zoom");
 	if(player.MapZoom() <= static_cast<int>(mapInterface->GetValue("min zoom")))
 		info.SetCondition("min zoom");
-	const Interface *mapButtonUi = GameData::Interfaces().Get(Screen::Width() < 1300
-		? "map buttons (small screen)" : "map buttons");
+	const Interface *mapButtonUi = GameData::Interfaces().Get(isSimplified ? "map buttons (simplified)" :
+		(Screen::Width() < 1300 ? "map buttons (small screen)" : "map buttons"));
 	mapButtonUi->Draw(info, this);
 
 	// Draw the tooltips.
@@ -409,17 +703,17 @@ void MapPanel::FinishDrawing(const string &buttonCondition)
 			if(!t.outfits.empty())
 			{
 				if(t.activeShips || t.parkedShips)
-					text += "\n";
+					text += '\n';
 
 				unsigned sum = 0;
-				for(const auto &it : t.outfits)
-					sum += it.second;
+				for(const auto &count : t.outfits | views::values)
+					sum += count;
 
 				text += to_string(sum) + (sum == 1 ? " stored outfit" : " stored outfits");
 
 				if(HasMultipleLandablePlanets(*hoverSystem) || t.outfits.size() > 1)
-					for(const auto &it : t.outfits)
-						text += "\n - " + to_string(it.second) + " on " + it.first->DisplayName();
+					for(const auto &[planet, count] : t.outfits)
+						text += "\n - " + to_string(count) + " on " + planet->DisplayName();
 			}
 
 			tooltip.SetText(text);
@@ -428,8 +722,9 @@ void MapPanel::FinishDrawing(const string &buttonCondition)
 		tooltip.Draw();
 	}
 
-	// Draw a warning if the selected system is not routable.
-	if(selectedSystem != &playerSystem && !distance.HasRoute(*selectedSystem))
+	// Draw a warning if the selected system is not routable and this is a map that
+	// can display travel plans.
+	if(!isSimplified && selectedSystem != &playerSystem && !distance.HasRoute(*selectedSystem))
 	{
 		static const string NO_SHIP = "You do not have a flagship to jump with!";
 		static const string NO_DRIVE = "You do not have a drive installed to be able to jump!";
@@ -476,31 +771,31 @@ bool MapPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool
 	if(command.Has(Command::MAP) || key == 'd' || key == SDLK_ESCAPE
 			|| (key == 'w' && (mod & (KMOD_CTRL | KMOD_GUI))))
 		GetUI().Pop(this);
-	else if(key == 's' && buttonCondition != "is shipyards")
+	else if(key == 's' && buttonCondition != "is shipyards" && !isSimplified)
 	{
 		GetUI().Pop(this);
 		removeChildren();
 		GetUI().Push(new MapShipyardPanel(*this));
 	}
-	else if(key == 'o' && buttonCondition != "is outfitters")
+	else if(key == 'o' && buttonCondition != "is outfitters" && !isSimplified)
 	{
 		GetUI().Pop(this);
 		removeChildren();
 		GetUI().Push(new MapOutfitterPanel(*this));
 	}
-	else if(key == 'i' && buttonCondition != "is missions")
+	else if(key == 'i' && buttonCondition != "is missions" && !isSimplified)
 	{
 		GetUI().Pop(this);
 		removeChildren();
 		GetUI().Push(new MissionPanel(*this));
 	}
-	else if(key == 'p' && buttonCondition != "is ports")
+	else if(key == 'p' && buttonCondition != "is ports" && !isSimplified)
 	{
 		GetUI().Pop(this);
 		removeChildren();
 		GetUI().Push(new MapDetailPanel(*this, false));
 	}
-	else if(key == 't' && buttonCondition != "is stars")
+	else if(key == 't' && buttonCondition != "is stars" && !isSimplified)
 	{
 		GetUI().Pop(this);
 		removeChildren();
@@ -515,6 +810,8 @@ bool MapPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool
 		IncrementZoom();
 	else if(key == SDLK_MINUS || key == SDLK_KP_MINUS)
 		DecrementZoom();
+	else if(key == SDLK_SPACE || key == SDLK_HOME)
+		CenterOnSystem(&playerSystem);
 	else
 		return false;
 
@@ -530,17 +827,9 @@ bool MapPanel::Click(int x, int y, MouseButton button, int clicks)
 		return false;
 
 	// Figure out if a system was clicked on.
-	Point click = Point(x, y) / Zoom() - center;
-	for(const auto &it : GameData::Systems())
-	{
-		const System &system = it.second;
-		if(system.IsValid() && !system.Inaccessible() && click.Distance(system.Position()) < 10.
-				&& (player.HasSeen(system) || &system == specialSystem))
-		{
-			Select(&system);
-			break;
-		}
-	}
+	const System *clickedOn = ClickedSystem(x, y);
+	if(clickedOn)
+		Select(clickedOn);
 
 	return true;
 }
@@ -569,11 +858,10 @@ bool MapPanel::Hover(int x, int y)
 	}
 
 	// Check if the new position supports a tooltip.
-	for(const auto &squad : escortSystems)
+	for(const System *system : escortSystems | views::keys)
 	{
-		const System *system = squad.first;
 		if(pos.Distance(system->Position()) < maxDistance
-				&& (player.HasSeen(*system) || system == specialSystem))
+				&& (player.HasSeen(*system, isSimplified) || system == specialSystem))
 		{
 			// Start tracking this system.
 			hoverSystem = system;
@@ -701,6 +989,20 @@ double MapPanel::SystemValue(const System *system) const
 
 
 
+const System *MapPanel::ClickedSystem(int x, int y) const
+{
+	Point click = Point(x, y) / Zoom() - center;
+	for(const auto &system : GameData::Systems() | views::values)
+	{
+		if(system.IsValid() && !system.Inaccessible() && click.Distance(system.Position()) < 10.
+				&& (player.HasSeen(system) || &system == specialSystem))
+			return &system;
+	}
+	return nullptr;
+}
+
+
+
 void MapPanel::Select(const System *system)
 {
 	if(!system)
@@ -709,6 +1011,10 @@ void MapPanel::Select(const System *system)
 	selectedSystem = system;
 	// Update the cache to apply any visual changes needed after the selected system was changed.
 	UpdateCache();
+
+	// You can't route travel plans from a simplified map.
+	if(isSimplified)
+		return;
 
 	vector<const System *> &plan = player.TravelPlan();
 	Ship *flagship = player.Flagship();
@@ -765,12 +1071,11 @@ void MapPanel::Select(const System *system)
 void MapPanel::Find(const string &name)
 {
 	int bestIndex = 9999;
-	for(const auto &it : GameData::Systems())
+	for(const System &system : GameData::Systems() | views::values)
 	{
-		const System &system = it.second;
 		if(system.IsValid() && !system.Inaccessible() && player.CanView(system))
 		{
-			int index = Format::Search(it.first, name);
+			int index = Format::Search(system.DisplayName(), name);
 			if(index >= 0 && index < bestIndex)
 			{
 				bestIndex = index;
@@ -785,12 +1090,11 @@ void MapPanel::Find(const string &name)
 			}
 		}
 	}
-	for(const auto &it : GameData::Planets())
+	for(const Planet &planet : GameData::Planets() | views::values)
 	{
-		const Planet &planet = it.second;
 		if(planet.IsValid() && player.CanView(*planet.GetSystem()))
 		{
-			int index = Format::Search(it.first, name);
+			int index = Format::Search(planet.DisplayName(), name);
 			if(index >= 0 && index < bestIndex)
 			{
 				bestIndex = index;
@@ -892,10 +1196,8 @@ void MapPanel::UpdateCache()
 		// as those can greatly skew the range once they start having a chance of appearing,
 		// leading to silly (and not very useful) displays.
 		double dangerMin = numeric_limits<double>::max();
-		for(const auto &it : GameData::Systems())
+		for(const auto &system : GameData::Systems() | views::values)
 		{
-			const System &system = it.second;
-
 			// Only check displayed systems.
 			if(!system.IsValid() || system.Inaccessible() || !player.HasVisited(system))
 				continue;
@@ -917,14 +1219,14 @@ void MapPanel::UpdateCache()
 	// which may be government, services, or commodity prices.
 	const Color &closeNameColor = *GameData::Colors().Get("map name");
 	const Color &farNameColor = closeNameColor.Transparent(.5);
-	for(const auto &it : GameData::Systems())
+	for(const auto &system : GameData::Systems() | views::values)
 	{
-		const System &system = it.second;
 		// Ignore systems which are inaccessible or have been referred to, but not actually defined.
 		if(!system.IsValid() || system.Inaccessible())
 			continue;
-		// Ignore systems the player has never seen, unless they have a pending mission that lets them see it.
-		if(!player.HasSeen(system) && &system != specialSystem)
+		// Ignore systems the player has never seen, unless they have a pending mission that lets them see it and
+		// this isn't a simplified map view that excludes mission data.
+		if(!player.HasSeen(system, isSimplified) && &system != specialSystem)
 			continue;
 
 		Color color = UninhabitedColor();
@@ -1035,7 +1337,7 @@ void MapPanel::UpdateCache()
 
 		const bool canViewSystem = player.CanView(system);
 		nodes.emplace_back(system.Position(), color,
-			player.KnowsName(system) ? system.DisplayName() : "",
+			player.KnowsName(system, isSimplified) ? system.DisplayName() : "",
 			(&system == &playerSystem || &system == selectedSystem) ? closeNameColor : farNameColor,
 			canViewSystem ? system.GetGovernment() : nullptr,
 			canViewSystem ? system.GetMapIcons() : unmappedSystem);
@@ -1047,14 +1349,14 @@ void MapPanel::UpdateCache()
 	// The link color depends on whether it's connected to the current system or not.
 	const Color &closeColor = *GameData::Colors().Get("map link");
 	const Color &farColor = closeColor.Transparent(.5);
-	for(const auto &it : GameData::Systems())
+	for(const auto &s : GameData::Systems() | views::values)
 	{
-		const System *system = &it.second;
-		if(!system->IsValid() || !player.HasSeen(*system))
+		const System *system = &s;
+		if(!system->IsValid() || !player.HasSeen(*system, isSimplified))
 			continue;
 
 		for(const System *link : system->Links())
-			if(link < system || !player.HasSeen(*link))
+			if(link < system || !player.HasSeen(*link, isSimplified))
 			{
 				// Only draw links between two systems if one of the two is
 				// viewable. Also, avoid drawing twice by only drawing in the
@@ -1070,18 +1372,20 @@ void MapPanel::UpdateCache()
 
 
 
-void MapPanel::DrawTravelPlan()
+void MapPanel::DrawTravelPlan() const
 {
+	if(player.TravelPlan().empty())
+		return;
+
+	const Ship *flagship = player.Flagship();
+	if(!flagship)
+		return;
+
 	const Set<Color> &colors = GameData::Colors();
 	const Color &defaultColor = *colors.Get("map travel ok flagship");
 	const Color &outOfFlagshipFuelRangeColor = *colors.Get("map travel ok none");
 	const Color &withinFleetFuelRangeColor = *colors.Get("map travel ok fleet");
-
-	// At each point in the path, keep track of how many ships in the
-	// fleet are able to make it this far.
-	const Ship *flagship = player.Flagship();
-	if(!flagship)
-		return;
+	const Color &jumpInProgressColor = *colors.Get("map travel jumping flagship");
 
 	bool stranded = false;
 	bool hasEscort = false;
@@ -1095,14 +1399,19 @@ void MapPanel::DrawTravelPlan()
 				continue;
 			}
 
-			fuel[it.get()] = it->Fuel() * it->Attributes().Get("fuel capacity");
+			// If a ship is currently in the process of jumping, account for the
+			// fuel spent on the current jump so that the map can accurately draw
+			// which links a ship has the fuel to jump across.
+			fuel[it.get()] = it->FuelLevel() + it->FuelUsedForHyperspacing();
 			hasEscort |= (it.get() != flagship);
 		}
 	stranded |= !hasEscort;
 
+	// At each point in the path, check if any ships in the
+	// fleet are unable to make it this far.
 	const double jumpRange = flagship->JumpNavigation().JumpRange();
 	const System *previous = &playerSystem;
-	const System *next = nullptr;
+	const System *next;
 	for(int i = player.TravelPlan().size() - 1; i >= 0; --i, previous = next)
 	{
 		next = player.TravelPlan()[i];
@@ -1117,24 +1426,27 @@ void MapPanel::DrawTravelPlan()
 		// Wormholes cost nothing to go through. If this is not a wormhole,
 		// check how much fuel every ship will expend to go through it.
 		if(!isWormhole)
-			for(auto &it : fuel)
-				if(it.second >= 0.)
+			for(auto &[ship, fuel] : fuel)
+				if(fuel >= 0.)
 				{
-					double cost = it.first->JumpNavigation().GetCheapestJumpType(previous, next).second;
-					if(!cost || cost > it.second)
+					double cost = ship->JumpNavigation().GetCheapestJump(previous, next).fuelCost;
+					if(!cost || cost > fuel)
 					{
-						it.second = -1.;
+						fuel = -1.;
 						stranded = true;
 					}
 					else
-						it.second -= cost;
+						fuel -= cost;
 				}
 
 		// Color the path green if all ships can make it. Color it yellow if
-		// the flagship can make it, and red if the flagship cannot.
+		// the flagship can make it, red if the flagship cannot, and blue if
+		// it is currently being jumped along.
 		Color drawColor = outOfFlagshipFuelRangeColor;
 		if(isWormhole)
 			drawColor = wormholeColor;
+		else if(i == (static_cast<int>(player.TravelPlan().size()) - 1) && flagship->IsEnteringHyperspace())
+			drawColor = jumpInProgressColor;
 		else if(!stranded)
 			drawColor = withinFleetFuelRangeColor;
 		else if(fuel[flagship] >= 0.)
@@ -1157,22 +1469,22 @@ void MapPanel::DrawTravelPlan()
 
 
 // Display the name of and distance to the selected system.
-void MapPanel::DrawSelectedSystem()
+void MapPanel::DrawSelectedSystem() const
 {
 	const Sprite *sprite = SpriteSet::Get("ui/selected system");
 	SpriteShader::Draw(sprite, Point(0., Screen::Top() + .5f * sprite->Height()));
 
 	string text;
-	if(!player.KnowsName(*selectedSystem))
+	if(!player.KnowsName(*selectedSystem, isSimplified))
 		text = "Selected system: unexplored system";
 	else
 		text = "Selected system: " + selectedSystem->DisplayName();
 
 	int jumps = 0;
 	const vector<const System *> &plan = player.TravelPlan();
-	auto it = find(plan.begin(), plan.end(), selectedSystem);
+	auto it = ranges::find(plan, selectedSystem);
 	if(it != plan.end())
-		jumps = plan.end() - it;
+		jumps = static_cast<int>(plan.end() - it);
 	else if(distance.HasRoute(*selectedSystem))
 		jumps = distance.Days(*selectedSystem);
 
@@ -1190,7 +1502,7 @@ void MapPanel::DrawSelectedSystem()
 
 
 // Communicate the location of non-destroyed, player-owned ships.
-void MapPanel::DrawEscorts()
+void MapPanel::DrawEscorts() const
 {
 	if(escortSystems.empty())
 		return;
@@ -1200,16 +1512,16 @@ void MapPanel::DrawEscorts()
 	const Color &active = *GameData::Colors().Get("map link");
 	const Color &parked = *GameData::Colors().Get("dim");
 	double zoom = Zoom();
-	for(const auto &squad : escortSystems)
-		if(player.HasSeen(*squad.first) || squad.first == specialSystem)
+	for(const auto &[system, tooltipData] : escortSystems)
+		if(player.HasSeen(*system, isSimplified) || system == specialSystem)
 		{
-			Point pos = zoom * (squad.first->Position() + center);
+			Point pos = zoom * (system->Position() + center);
 
 			// Active and parked ships are drawn/indicated by a ring in the center.
-			if(squad.second.activeShips || squad.second.parkedShips)
-				RingShader::Draw(pos, INNER - 1.f, 0.f, squad.second.activeShips ? active : parked);
+			if(tooltipData.activeShips || tooltipData.parkedShips)
+				RingShader::Draw(pos, INNER - 1.f, 0.f, tooltipData.activeShips ? active : parked);
 
-			if(!squad.second.outfits.empty())
+			if(!tooltipData.outfits.empty())
 				// Stored outfits are drawn/indicated by 8 short rays out of the system center.
 				for(int i = 0; i < 8; ++i)
 				{
@@ -1227,31 +1539,31 @@ void MapPanel::DrawEscorts()
 
 
 
-void MapPanel::DrawWormholes()
+void MapPanel::DrawWormholes() const
 {
 	// Keep track of what arrows and links need to be drawn.
 	vector<WormholeArrow> arrowsToDraw;
 
 	// A system can host more than one set of wormholes (e.g. Cardea), and some wormholes may even
 	// share a link vector.
-	for(auto &&it : GameData::Wormholes())
+	for(const auto &wormhole : GameData::Wormholes() | views::values)
 	{
-		if(!it.second.IsValid())
+		if(!wormhole.IsValid())
 			continue;
 
-		const Planet &p = *it.second.GetPlanet();
-		if(!p.IsValid() || !player.HasVisited(p) || !it.second.IsMappable())
+		const Planet &p = *wormhole.GetPlanet();
+		if(!p.IsValid() || !player.HasVisited(p) || !wormhole.IsMappable())
 			continue;
 
-		for(auto &&link : it.second.Links())
-			if(!link.first->Inaccessible() && !link.second->Inaccessible() && p.IsInSystem(link.first)
-					&& player.CanView(*link.first) && player.CanView(*link.second))
-				arrowsToDraw.emplace_back(link.first, link.second, it.second.GetLinkColor());
+		for(const auto &[from, to] : wormhole.Links())
+			if(!from->Inaccessible() && !to->Inaccessible() && p.IsInSystem(from)
+					&& player.CanView(*from) && player.CanView(*to))
+				arrowsToDraw.emplace_back(from, to, wormhole.GetLinkColor());
 
 	}
 
-	static const double ARROW_LENGTH = 4.;
-	static const double ARROW_RATIO = .3;
+	static constexpr double ARROW_LENGTH = 4.;
+	static constexpr double ARROW_RATIO = .3;
 	static const Angle LEFT(30.);
 	static const Angle RIGHT(-30.);
 	const double zoom = Zoom();
@@ -1271,10 +1583,9 @@ void MapPanel::DrawWormholes()
 
 		// If an arrow is being drawn, the link will always be drawn too. Draw
 		// the link only for the first instance of it in this set.
-		if(link.from < link.to || !count_if(arrowsToDraw.begin(), arrowsToDraw.end(),
-			[&link](const WormholeArrow &cmp)
-			{ return cmp.from == link.to && cmp.to == link.from; }))
-				LineShader::Draw(from, to, LINK_WIDTH, wormholeDim);
+		if(link.from < link.to || !ranges::count_if(arrowsToDraw,
+				[&link](const WormholeArrow &cmp) { return cmp.from == link.to && cmp.to == link.from; }))
+			LineShader::Draw(from, to, LINK_WIDTH, wormholeDim);
 
 		// Compute the start and end positions of the arrow edges.
 		Point arrowStem = zoom * ARROW_LENGTH * offset;
@@ -1291,7 +1602,7 @@ void MapPanel::DrawWormholes()
 
 
 
-void MapPanel::DrawLinks()
+void MapPanel::DrawLinks() const
 {
 	double zoom = Zoom();
 	for(const Link &link : links)
@@ -1372,7 +1683,7 @@ void MapPanel::DrawSystems()
 
 
 
-void MapPanel::DrawNames()
+void MapPanel::DrawNames() const
 {
 	// Draw names for all systems you have visited.
 	double zoom = Zoom();
@@ -1389,7 +1700,7 @@ void MapPanel::DrawNames()
 
 
 
-void MapPanel::DrawMissions()
+void MapPanel::DrawMissions() const
 {
 	// Draw a pointer for each active or available mission.
 	map<const System *, PointerDrawCount> missionCount;
@@ -1422,7 +1733,7 @@ void MapPanel::DrawMissions()
 		else
 			++it.unavailable;
 	}
-	for_each(missionCount.begin(), missionCount.end(), [](auto &it) { it.second.Reserve(); });
+	ranges::for_each(missionCount, [](auto &it) { it.second.Reserve(); });
 	for(const Mission &mission : player.Missions())
 	{
 		if(!mission.IsVisible())
@@ -1455,10 +1766,8 @@ void MapPanel::DrawMissions()
 			DrawPointer(mark, missionCount[mark].drawn, missionCount[mark].MaximumActive(), waypointColor);
 	}
 	// Draw the available and unavailable jobs.
-	for(auto &&it : missionCount)
+	for(auto &[system, counters] : missionCount)
 	{
-		const auto &system = it.first;
-		auto &&counters = it.second;
 		for(unsigned i = 0; i < counters.available; ++i)
 			DrawPointer(system, counters.drawn, MAX_MISSION_POINTERS_DRAWN, availableColor);
 		for(unsigned i = 0; i < counters.unavailable; ++i)
@@ -1468,7 +1777,8 @@ void MapPanel::DrawMissions()
 
 
 
-void MapPanel::DrawPointer(const System *system, unsigned &systemCount, unsigned max, const Color &color, bool bigger)
+void MapPanel::DrawPointer(const System *system, unsigned &systemCount, unsigned max, const Color &color,
+	bool bigger) const
 {
 	if(systemCount >= max)
 		return;

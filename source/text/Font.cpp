@@ -39,7 +39,8 @@ using namespace std;
 
 namespace {
 	bool showUnderlines = false;
-	const int KERN = 2;
+	constexpr int KERN = 2;
+	constexpr float UNDERLINE_OFFSET = 2.f;
 
 	/// Shared VAO and VBO quad (0,0) -> (1,1)
 	GLuint vao = 0;
@@ -167,7 +168,8 @@ void Font::DrawAliased(DisplayText &text, double x, double y, const Color &color
 	int previous = 0;
 	bool isAfterSpace = true;
 	bool underlineChar = false;
-	const int underscoreGlyph = max(0, min(GLYPHS - 1, '_' - 32));
+	bool doubleUnderlineChar = false;
+	constexpr int underscoreGlyph = max(0, min(GLYPHS - 1, '_' - 32));
 
 	string str = truncText.GetText();
 	int spriteNum = 0;
@@ -175,6 +177,8 @@ void Font::DrawAliased(DisplayText &text, double x, double y, const Color &color
 	{
 		if(c == '_')
 		{
+			if(underlineChar)
+				doubleUnderlineChar = true;
 			underlineChar = showUnderlines;
 			continue;
 		}
@@ -216,8 +220,16 @@ void Font::DrawAliased(DisplayText &text, double x, double y, const Color &color
 				/ (advance[underscoreGlyph * GLYPHS] + KERN));
 
 			glUniform2fv(positionI, 1, textPos);
-
 			glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+			if(doubleUnderlineChar)
+			{
+				GLfloat underlinePos[2] = {textPos[0], textPos[1] + UNDERLINE_OFFSET};
+				glUniform2fv(positionI, 1, underlinePos);
+				glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+				doubleUnderlineChar = false;
+			}
+
 			underlineChar = false;
 		}
 
@@ -271,7 +283,7 @@ int Font::Space() const noexcept
 
 void Font::ShowUnderlines(bool show) noexcept
 {
-	showUnderlines = show || Preferences::Has("Always underline shortcuts");
+	showUnderlines = show || Preferences::Has(Preferences::UNDERLINE_SHORTCUTS);
 }
 
 
@@ -330,7 +342,7 @@ void Font::CalculateAdvances(ImageBuffer &image)
 				uint32_t *pend = begin + previous * width;
 				uint32_t *pit = pend + width;
 				while(pit != pend && (*--pit & mask) < half) {}
-				int distance = (pit - pend) + 1;
+				int distance = static_cast<int>(pit - pend) + 1;
 				glyphWidth = max(distance, glyphWidth);
 
 				// Special case: if "next" is zero (i.e. end of line of text),
@@ -347,7 +359,7 @@ void Font::CalculateAdvances(ImageBuffer &image)
 					// pend + width - pit   <- pixels after the previous glyph.
 					// nit - (nend - width) <- pixels before the next glyph.
 					// So for zero kerning distance, you would want:
-					distance += 1 - (nit - (nend - width));
+					distance += 1 - static_cast<int>(nit - (nend - width));
 				}
 				maxD = max(maxD, distance);
 
@@ -501,9 +513,9 @@ string Font::TruncateText(const DisplayText &text, int &width) const
 string Font::TruncateBack(const string &str, int &width) const
 {
 	return TruncateEndsOrMiddle(str, width,
-		[](const string &str, int charCount)
+		[](const string &s, int charCount)
 		{
-			return str.substr(0, charCount) + "...";
+			return s.substr(0, charCount) + "...";
 		});
 }
 
@@ -512,9 +524,9 @@ string Font::TruncateBack(const string &str, int &width) const
 string Font::TruncateFront(const string &str, int &width) const
 {
 	return TruncateEndsOrMiddle(str, width,
-		[](const string &str, int charCount)
+		[](const string &s, int charCount)
 		{
-			return "..." + str.substr(str.size() - charCount);
+			return "..." + s.substr(s.size() - charCount);
 		});
 }
 
@@ -523,16 +535,16 @@ string Font::TruncateFront(const string &str, int &width) const
 string Font::TruncateMiddle(const string &str, int &width) const
 {
 	return TruncateEndsOrMiddle(str, width,
-		[](const string &str, int charCount)
+		[](const string &s, int charCount)
 		{
-			return str.substr(0, (charCount + 1) / 2) + "..." + str.substr(str.size() - charCount / 2);
+			return s.substr(0, (charCount + 1) / 2) + "..." + s.substr(s.size() - charCount / 2);
 		});
 }
 
 
 
 string Font::TruncateEndsOrMiddle(const string &str, int &width,
-	function<string(const string &, int)> getResultString) const
+	const function<string(const string &, int)> &getResultString) const
 {
 	int firstWidth = WidthRawString(str.c_str());
 	if(firstWidth <= width)

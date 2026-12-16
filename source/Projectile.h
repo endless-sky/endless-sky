@@ -22,7 +22,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <cstdint>
 #include <memory>
-#include <set>
 #include <vector>
 
 class Collision;
@@ -44,12 +43,13 @@ class Projectile : public Body {
 public:
 	class ImpactInfo {
 	public:
-		ImpactInfo(const Weapon &weapon, Point position, double distanceTraveled)
-			: weapon(weapon), position(std::move(position)), distanceTraveled(distanceTraveled) {}
+		ImpactInfo(const Weapon &weapon, const Point &position, double distanceTraveled)
+			: weapon(weapon), position(position), distanceTraveled(distanceTraveled) {}
 
 		const Weapon &weapon;
 		Point position;
 		double distanceTraveled;
+		double scaling = 1.;
 	};
 
 	enum DeathType {
@@ -66,14 +66,6 @@ public:
 	Projectile(const Projectile &parent, const Point &offset, const Angle &angle, const Weapon *weapon);
 	// Ship explosion.
 	Projectile(const Point &position, const Angle &angle, const Weapon *weapon);
-
-	// Functions provided by the Body base class:
-	// Frame GetFrame(int step = -1) const;
-	// const Point &Position() const;
-	// const Point &Velocity() const;
-	// const Angle &Facing() const;
-	// Point Unit() const;
-	// const Government *GetGovernment() const;
 
 	// Move the projectile. It may create effects or submunitions.
 	void Move(std::vector<Visual> &visuals, std::vector<Projectile> &projectiles);
@@ -95,6 +87,9 @@ public:
 	// Get information on how this projectile impacted a ship.
 	ImpactInfo GetInfo(double intersection) const;
 
+	// Get the ship that initially fired this projectile.
+	const std::weak_ptr<const Ship> &ParentShip() const;
+
 	// Find out which entity or government this projectile is targeting. Note:
 	// this pointer is not guaranteed to be dereferenceable, so only use it
 	// for comparing.
@@ -105,8 +100,6 @@ public:
 	std::shared_ptr<Entity> TargetPtr() const;
 	// Clear the targeting information on this projectile.
 	void BreakTarget();
-	// Whether the target of this projectile is a ship.
-	bool IsTargetingShip() const;
 
 	// Get the distance that this projectile has traveled.
 	double DistanceTraveled() const;
@@ -123,7 +116,10 @@ public:
 
 
 private:
-	void CheckLock(const Entity *target, bool targetIsShip);
+	// Determine if this projectile should entirely break its lock on the current target.
+	bool ShouldBreakTarget(const Entity *target) const;
+	// Check if the lock is temporarily lost, and whether the projectile goes haywire when that occurs.
+	void CheckLock(const Entity &target);
 	void CheckConfused(const Entity &target);
 
 
@@ -131,7 +127,8 @@ private:
 	const Weapon *weapon = nullptr;
 	bool isShipExplosion = false;
 
-	bool targetIsShip = false;
+	std::weak_ptr<const Ship> parentShip;
+
 	std::weak_ptr<Entity> target;
 	const Entity *cachedTarget = nullptr;
 	bool targetDisabled = false;

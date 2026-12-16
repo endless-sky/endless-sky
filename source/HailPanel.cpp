@@ -15,7 +15,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "HailPanel.h"
 
-#include "text/Alignment.h"
 #include "audio/Audio.h"
 #include "DialogPanel.h"
 #include "shader/DrawList.h"
@@ -32,12 +31,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Politics.h"
 #include "Preferences.h"
 #include "Ship.h"
-#include "image/Sprite.h"
 #include "StellarObject.h"
 #include "System.h"
+#include "TextArea.h"
 #include "UI.h"
-#include "Weapon.h"
-#include "text/WrappedText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -62,7 +59,7 @@ HailPanel::HailPanel(PlayerInfo &player, const shared_ptr<Ship> &ship, function<
 	// Drones are always unpiloted, so they never respond to hails.
 	bool isMute = ship->GetPersonality().IsMute() || (ship->Attributes().Category() == "Drone");
 	hasLanguage = !isMute && (gov->Language().empty() || player.Conditions().Get("language: " + gov->Language()));
-	canAssistPlayer = !ship->CanBeCarried();
+	canAssistPlayer = !ship->CanBeCarried() && !ship->IsLocked();
 
 	if(isMute)
 		SetMessage("(There is no response to your hail.)");
@@ -85,7 +82,7 @@ HailPanel::HailPanel(PlayerInfo &player, const shared_ptr<Ship> &ship, function<
 	else if(ship->IsDisabled())
 	{
 		const Ship *flagship = player.Flagship();
-		if(flagship->NeedsFuel(false) || flagship->IsDisabled())
+		if(flagship->NeedsFuel(false) || flagship->IsDisabled() || flagship->NeedsEnergy())
 			SetMessage("Sorry, we can't help you, because our ship is disabled.");
 	}
 	else
@@ -118,7 +115,7 @@ HailPanel::HailPanel(PlayerInfo &player, const shared_ptr<Ship> &ship, function<
 
 		if(ship->GetShipToAssist() == player.FlagshipPtr())
 			SetMessage("Hang on, we'll be there in a minute.");
-		else if(canGiveFuel || canRepair)
+		else if(canGiveFuel || canGiveEnergy || canRepair)
 		{
 			string helpOffer = "Looks like you've gotten yourself into a bit of trouble. "
 				"Would you like us to ";
@@ -133,10 +130,15 @@ HailPanel::HailPanel(PlayerInfo &player, const shared_ptr<Ship> &ship, function<
 			SetMessage(helpOffer);
 		}
 		else if(playerNeedsHelp && !canAssistPlayer)
-			SetMessage("Sorry, my ship is too small to have the right equipment to assist you.");
+		{
+			if(ship->CanBeCarried())
+				SetMessage("Sorry, my ship is too small to have the right equipment to assist you.");
+			else if(ship->IsLocked())
+				SetMessage("Sorry, my ship cannot access its equipment to assist you.");
+		}
 	}
 
-	if(message.empty())
+	if(!message)
 		SetMessage(ship->GetHail(player.GetSubstitutions()));
 }
 
@@ -154,17 +156,19 @@ HailPanel::HailPanel(PlayerInfo &player, const StellarObject *object)
 		header = gov->DisplayName() + " " + planet->Noun() + " \"" + planet->DisplayName() + "\":";
 	hasLanguage = (gov->Language().empty() || player.Conditions().Get("language: " + gov->Language()));
 
-	// If the player is hailing a planet, determine if a mission grants them clearance before checking
+	// If the player is hailing a planet, determine if they have clearance to land before checking
 	// if they have a language that matches the planet's government. This allows mission clearance
 	// to bypass language barriers.
 	if(planet && player.Flagship())
-		for(const Mission &mission : player.Missions())
-			if(mission.HasClearance(planet) && mission.ClearanceMessage() != "auto")
-			{
-				planet->Bribe(mission.HasFullClearance());
-				SetMessage(mission.ClearanceMessage());
-				return;
-			}
+	{
+		optional<pair<bool, string>> clearance = player.HasClearance(planet);
+		if(clearance.has_value() && clearance->second != "auto")
+		{
+			planet->Bribe(clearance->first);
+			SetMessage(clearance->second);
+			return;
+		}
+	}
 
 	if(!hasLanguage)
 		SetMessage("(An alien voice says something in a language you do not recognize.)");
@@ -237,10 +241,15 @@ void HailPanel::Draw()
 	const Interface *hailUi = GameData::Interfaces().Get("hail panel");
 	hailUi->Draw(info, this);
 
-	const Sprite *sprite = ship ? ship->GetSprite() : object->GetSprite();
+	// Get the height and width of the Drawable instead of the underlying Sprite
+	// so that scaling is accounted for.
+	float height = ship ? ship->Height() : object->Height();
+	float width = ship ? ship->Width() : object->Width();
 
 	// Draw the sprite, rotated, scaled, and swizzled as necessary.
-	float zoom = min(2.f, 400.f / max(sprite->Width(), sprite->Height()));
+	// The Height and Width functions on Drawable are for world-coordinates.
+	// Multiply by 2 to account for the half-scaling of objects drawn in the world.
+	float zoom = min(2.f, 400.f / max(width * 2.f, height * 2.f));
 	Point center(-170., -10.);
 
 	DrawList draw;
@@ -248,68 +257,11 @@ void HailPanel::Draw()
 	// If this is a ship, copy its swizzle, animation settings, etc.
 	// Also draw its fighters and weapon hardpoints.
 	if(ship)
-	{
-		bool hasFighters = ship->PositionFighters();
-		auto addHardpoint = [this, &draw, &center, zoom](const Hardpoint &hardpoint) -> void
-		{
-			const Weapon *weapon = hardpoint.GetWeapon();
-			if(!weapon)
-				return;
-			const Body &sprite = weapon->HardpointSprite();
-			if(!sprite.HasSprite())
-				return;
-			Body body(
-				sprite,
-				center + zoom * facing.Rotate(hardpoint.GetPoint()),
-				Point(),
-				facing + hardpoint.GetAngle(),
-				zoom);
-			if(body.InheritsParentSwizzle())
-				body.SetSwizzle(ship->GetSwizzle());
-			draw.Add(body);
-		};
-		auto addFighter = [this, &draw, &center, zoom](const Ship::Bay &bay) -> void
-		{
-			if(bay.ship)
-			{
-				Body body(
-					*bay.ship,
-					center + zoom * facing.Rotate(bay.point),
-					Point(),
-					facing + bay.facing,
-					zoom);
-				draw.Add(body);
-			}
-		};
-
-		if(hasFighters)
-			for(const Ship::Bay &bay : ship->Bays())
-				if(bay.side == Ship::Bay::UNDER)
-					addFighter(bay);
-		for(const Hardpoint &hardpoint : ship->Weapons())
-			if(hardpoint.GetSide() == Hardpoint::Side::UNDER)
-				addHardpoint(hardpoint);
-		draw.Add(Body(*ship, center, Point(), facing, zoom));
-		for(const Hardpoint &hardpoint : ship->Weapons())
-			if(hardpoint.GetSide() == Hardpoint::Side::OVER)
-				addHardpoint(hardpoint);
-		if(hasFighters)
-			for(const Ship::Bay &bay : ship->Bays())
-				if(bay.side == Ship::Bay::OVER)
-					addFighter(bay);
-	}
+		ship->Draw(draw, std::nullopt, center, facing, zoom);
 	else
 		draw.Add(Body(*object, center, Point(), facing, zoom));
 
 	draw.Draw();
-
-	// Draw the current message.
-	WrappedText wrap;
-	wrap.SetAlignment(Preferences::GetTextAlignment());
-	wrap.SetWrapWidth(330);
-	wrap.SetFont(FontSet::Get(14));
-	wrap.Wrap(message);
-	wrap.Draw(Point(-50., -50.), *GameData::Colors().Get("medium"));
 
 	++step;
 }
@@ -372,14 +324,14 @@ bool HailPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 			}
 			else if(player.Flagship()->NeedsFuel(false))
 			{
-				if(ship->Fuel())
+				if(ship->FuelFraction())
 					SetMessage("Sorry, but if we give you fuel we won't have enough to make it to the next system.");
 				else
 					SetMessage("Sorry, we don't have any fuel.");
 			}
 			else if(player.Flagship()->NeedsEnergy())
 			{
-				if(ship->Energy())
+				if(ship->EnergyFraction())
 					SetMessage("Sorry, but if we give you energy we won't have enough for our ship.");
 				else
 					SetMessage("Sorry, we don't have any energy.");
@@ -472,8 +424,17 @@ void HailPanel::SetBribe(double scale)
 
 void HailPanel::SetMessage(const string &text)
 {
-	message = text;
-	if(!message.empty())
-		Messages::Add({"(Response to your hail) " + header + " " + message,
+	if(!message)
+	{
+		message = make_shared<TextArea>();
+		message->SetAlignment(Preferences::GetTextAlignment());
+		message->SetFont(FontSet::Get(Preferences::GetFontSize()));
+		message->SetColor(*GameData::Colors().Get("medium"));
+		message->SetRect(GameData::Interfaces().Get("hail panel")->GetBox("message"));
+		AddChild(message);
+	}
+	message->SetText(text);
+	if(!text.empty())
+		Messages::Add({"(Response to your hail) " + header + " " + text,
 			GameData::MessageCategories().Get("log only")});
 }

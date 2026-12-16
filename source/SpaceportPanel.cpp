@@ -15,7 +15,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "SpaceportPanel.h"
 
-#include "text/Alignment.h"
 #include "text/FontSet.h"
 #include "text/Format.h"
 #include "GameData.h"
@@ -39,13 +38,10 @@ SpaceportPanel::SpaceportPanel(PlayerInfo &player)
 	SetTrapAllEvents(false);
 
 	description = make_shared<TextArea>();
-	description->SetFont(FontSet::Get(14));
+	description->SetFont(FontSet::Get(Preferences::GetFontSize()));
 	description->SetColor(*GameData::Colors().Get("bright"));
 	description->SetAlignment(Preferences::GetTextAlignment());
 	AddChild(description);
-
-	newsMessage.SetFont(FontSet::Get(14));
-	newsMessage.SetAlignment(Preferences::GetTextAlignment());
 }
 
 
@@ -56,12 +52,8 @@ void SpaceportPanel::UpdateNews()
 	if(!news)
 		return;
 	hasNews = true;
-
-	// Query the news interface to find out the wrap width.
-	// TODO: Allow Interface to handle wrapped text directly.
-	const Interface *newsUi = GameData::Interfaces().Get("news");
-	portraitWidth = newsUi->GetBox("message portrait").Width();
-	normalWidth = newsUi->GetBox("message").Width();
+	if(!newsMessage)
+		InitNewsTextArea();
 
 	// Randomly pick which portrait, if any, is to be shown. Depending on if
 	// this news has a portrait, different interface information gets filled in.
@@ -70,11 +62,10 @@ void SpaceportPanel::UpdateNews()
 	hasPortrait = portrait;
 	newsInfo.SetSprite("portrait", portrait);
 	newsInfo.SetString("name", news->SpeakerName() + ':');
-	newsMessage.SetWrapWidth(hasPortrait ? portraitWidth : normalWidth);
 	map<string, string> subs;
 	GameData::GetTextReplacements().Substitutions(subs);
 	player.AddPlayerSubstitutions(subs);
-	newsMessage.Wrap(Format::Replace(news->Message(), subs));
+	newsMessage->SetText(Format::Replace(news->Message(), subs));
 }
 
 
@@ -119,10 +110,6 @@ void SpaceportPanel::Draw()
 	{
 		const Interface *newsUi = GameData::Interfaces().Get("news");
 		newsUi->Draw(newsInfo);
-		// Depending on if the news has a portrait, the interface box that
-		// gets filled in changes.
-		newsMessage.Draw(newsUi->GetBox(hasPortrait ? "message portrait" : "message").TopLeft(),
-			*GameData::Colors().Get("medium"));
 	}
 }
 
@@ -131,7 +118,12 @@ void SpaceportPanel::Draw()
 void SpaceportPanel::UpdateTextDisplay()
 {
 	description->SetAlignment(Preferences::GetTextAlignment());
-	newsMessage.SetAlignment(Preferences::GetTextAlignment());
+	description->SetFont(FontSet::Get(Preferences::GetFontSize()));
+	if(newsMessage)
+	{
+		newsMessage->SetAlignment(Preferences::GetTextAlignment());
+		newsMessage->SetFont(FontSet::Get(Preferences::GetFontSize()));
+	}
 }
 
 
@@ -140,6 +132,34 @@ void SpaceportPanel::Resize()
 {
 	const Interface *ui = GameData::Interfaces().Get("spaceport");
 	description->SetRect(ui->GetBox("content"));
+
+	ResizeNewsTextArea();
+}
+
+
+
+void SpaceportPanel::InitNewsTextArea()
+{
+	newsMessage = make_shared<TextArea>();
+	newsMessage->SetFont(FontSet::Get(Preferences::GetFontSize()));
+	newsMessage->SetColor(*GameData::Colors().Get("bright"));
+	newsMessage->SetAlignment(Preferences::GetTextAlignment());
+	AddChild(newsMessage);
+
+	ResizeNewsTextArea();
+}
+
+
+
+void SpaceportPanel::ResizeNewsTextArea() const
+{
+	if(!newsMessage)
+		return;
+	// TODO: Allow Interface to handle wrapped text directly.
+	const Interface *newsUi = GameData::Interfaces().Get("news");
+	Rectangle portraitWidth = newsUi->GetBox("message portrait");
+	Rectangle normalWidth = newsUi->GetBox("message");
+	newsMessage->SetRect(hasPortrait ? portraitWidth : normalWidth);
 }
 
 
@@ -153,9 +173,9 @@ const News *SpaceportPanel::PickNews() const
 
 	vector<const News *> matches;
 	const Planet *planet = player.GetPlanet();
-	for(const auto &it : GameData::SpaceportNews())
-		if(!it.second.IsEmpty() && it.second.Matches(planet))
-			matches.push_back(&it.second);
+	for(const auto &news : GameData::SpaceportNews() | views::values)
+		if(!news.IsEmpty() && news.Matches(planet))
+			matches.push_back(&news);
 
 	return matches.empty() ? nullptr : matches[Random::Int(matches.size())];
 }

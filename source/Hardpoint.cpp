@@ -35,11 +35,12 @@ using namespace std;
 
 namespace {
 	// Create all the effects in the given list, at the given location, velocity, and angle.
-	void CreateEffects(const map<const Effect *, int> &m, Point pos, Point vel, Angle angle, vector<Visual> &visuals)
+	void CreateEffects(const map<const Effect *, int> &effects, Point pos, Point vel, Angle angle,
+		vector<Visual> &visuals)
 	{
-		for(const auto &it : m)
-			for(int i = 0; i < it.second; ++i)
-				visuals.emplace_back(*it.first, pos, vel, angle);
+		for(const auto &[effect, count] : effects)
+			for(int i = 0; i < count; ++i)
+				visuals.emplace_back(*effect, pos, vel, angle);
 	}
 }
 
@@ -141,7 +142,7 @@ double Hardpoint::TurnRate(const Ship &ship) const
 	if(!outfit)
 		return 0.;
 	return outfit->GetWeapon()->TurretTurn()
-		* (1. + ship.Attributes().Get("turret turn multiplier") + baseAttributes.turnMultiplier);
+		* (ship.TurretTurnMultiplier() + baseAttributes.turnMultiplier);
 }
 
 
@@ -190,7 +191,7 @@ bool Hardpoint::IsSpecial() const
 	if(!outfit)
 		return false;
 	const Weapon *weapon = outfit->GetWeapon().get();
-	return weapon->AntiMissile() || weapon->TractorBeam();
+	return weapon->AntiMissile() || weapon->TractorBeam() || weapon->IsDecorative();
 }
 
 
@@ -213,8 +214,8 @@ bool Hardpoint::IsReady() const
 // Check if this weapon can't fire because of its blindspots.
 bool Hardpoint::IsBlind() const
 {
-	return any_of(baseAttributes.blindspots.begin(), baseAttributes.blindspots.end(),
-		[this](pair<Angle, Angle> blindspot)
+	return ranges::any_of(baseAttributes.blindspots,
+		[this](const pair<Angle, Angle> &blindspot)
 		{
 			return angle.IsInRange(blindspot.first + baseAngle, blindspot.second + baseAngle);
 		});

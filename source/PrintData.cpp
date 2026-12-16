@@ -28,11 +28,13 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Port.h"
 #include "Ship.h"
 #include "Shop.h"
+#include "image/Sprite.h"
 #include "System.h"
 #include "Weapon.h"
 
 #include <iostream>
 #include <map>
+#include <ranges>
 #include <set>
 
 using namespace std;
@@ -155,14 +157,13 @@ namespace {
 				<< DataWriter::Quote("gun mounts") << ',' << DataWriter::Quote("turret mounts") << ','
 				<< DataWriter::Quote("fighter bays") << ',' << DataWriter::Quote("drone bays") << '\n';
 
-			for(auto &it : GameData::Ships())
+			for(const auto &[name, ship] : GameData::Ships())
 			{
 				// Skip variants and unnamed / partially-defined ships.
-				if(it.second.TrueModelName() != it.first)
+				if(ship.TrueModelName() != name)
 					continue;
 
-				const Ship &ship = it.second;
-				cout << DataWriter::Quote(it.first) << ',';
+				cout << DataWriter::Quote(name) << ',';
 
 				const Outfit &attributes = ship.BaseAttributes();
 				cout << DataWriter::Quote(attributes.Category()) << ',';
@@ -213,14 +214,13 @@ namespace {
 				<< DataWriter::Quote("gun mounts") << ',' << DataWriter::Quote("turret mounts") << ','
 				<< DataWriter::Quote("fighter bays") << ',' << DataWriter::Quote("drone bays") << ',' << "deterrence" << '\n';
 
-			for(auto &it : GameData::Ships())
+			for(const auto &[name, ship] : GameData::Ships())
 			{
 				// Skip variants and unnamed / partially-defined ships, unless specified otherwise.
-				if(it.second.TrueModelName() != it.first && !variants)
+				if(ship.TrueModelName() != name && !variants)
 					continue;
 
-				const Ship &ship = it.second;
-				cout << DataWriter::Quote(it.first) << ',';
+				cout << DataWriter::Quote(name) << ',';
 
 				const Outfit &attributes = ship.Attributes();
 				cout << DataWriter::Quote(attributes.Category()) << ',';
@@ -262,23 +262,23 @@ namespace {
 					+ attributes.Get("solar heat")
 					+ attributes.Get("cloaking heat");
 
-				for(const auto &oit : ship.Outfits())
+				for(const auto &[outfit, count] : ship.Outfits())
 				{
-					const Weapon *weapon = oit.first->GetWeapon().get();
+					const Weapon *weapon = outfit->GetWeapon().get();
 					if(weapon && weapon->Reload())
 					{
 						double reload = weapon->Reload();
-						energyConsumed += oit.second * weapon->FiringEnergy() / reload;
-						heatProduced += oit.second * weapon->FiringHeat() / reload;
+						energyConsumed += count * weapon->FiringEnergy() / reload;
+						heatProduced += count * weapon->FiringHeat() / reload;
 					}
 				}
 				cout << 60. * (attributes.Get("energy generation") + attributes.Get("solar collection")) << ',';
 				cout << 60. * energyConsumed << ',';
 				cout << attributes.Get("energy capacity") << ',';
-				cout << ship.IdleHeat() / max(1., ship.MaximumHeat()) << ',';
+				cout << ship.IdleHeat() / max(1., ship.MaxHeat()) << ',';
 				cout << 60. * heatProduced << ',';
 				// Maximum heat is 100 degrees per ton. Bleed off rate is 1/1000 per 60th of a second, so:
-				cout << 60. * ship.HeatDissipation() * ship.MaximumHeat() << ',';
+				cout << 60. * ship.HeatDissipation() * ship.MaxHeat() << ',';
 
 				int numTurrets = 0;
 				int numGuns = 0;
@@ -315,13 +315,13 @@ namespace {
 
 		auto PrintShipList = [](bool variants) -> void
 		{
-			for(auto &it : GameData::Ships())
+			for(const auto &[name, ship] : GameData::Ships())
 			{
 				// Skip variants and unnamed / partially-defined ships, unless specified otherwise.
-				if(it.second.TrueModelName() != it.first && !variants)
+				if(ship.TrueModelName() != name && !variants)
 					continue;
 
-				cout << DataWriter::Quote(it.first) << "\n";
+				cout << DataWriter::Quote(name) << "\n";
 			}
 		};
 
@@ -368,15 +368,14 @@ namespace {
 				<< DataWriter::Quote("leak dmg/s") << ',' << "push/s" << ',' << ',' << "strength" << ','
 				<< "deterrence" << '\n';
 
-			for(auto &it : GameData::Outfits())
+			for(const auto &[name, outfit] : GameData::Outfits())
 			{
 				// Skip non-weapons and submunitions.
-				const Outfit &outfit = it.second;
 				const Weapon *weapon = outfit.GetWeapon().get();
 				if(!weapon || outfit.Category().empty())
 					continue;
 
-				cout << DataWriter::Quote(it.first)<< ',';
+				cout << DataWriter::Quote(name)<< ',';
 				cout << DataWriter::Quote(outfit.Category()) << ',';
 				cout << outfit.Cost() << ',';
 				cout << -outfit.Get("weapon capacity") << ',';
@@ -432,8 +431,8 @@ namespace {
 				cout << fuelDmg << ',';
 				double leakDmg = weapon->LeakDamage() * 100. * fireRate;
 				cout << leakDmg << ',';
-				double hitforce = weapon->HitForce() * fireRate;
-				cout << hitforce << ',';
+				double hitForce = weapon->HitForce() * fireRate;
+				cout << hitForce << ',';
 
 				double strength = weapon->MissileStrength() + weapon->AntiMissile();
 				cout << strength << ',';
@@ -456,14 +455,13 @@ namespace {
 				<< DataWriter::Quote("afterburner thrust/s") << ',' << DataWriter::Quote("afterburner energy/s") << ','
 				<< DataWriter::Quote("afterburner heat/s") << ',' << DataWriter::Quote("afterburner fuel/s") << '\n';
 
-			for(auto &it : GameData::Outfits())
+			for(const auto &[name, outfit] : GameData::Outfits())
 			{
 				// Skip non-engines.
-				if(it.second.Category() != "Engines")
+				if(outfit.Category() != "Engines")
 					continue;
 
-				const Outfit &outfit = it.second;
-				cout << DataWriter::Quote(it.first) << ',';
+				cout << DataWriter::Quote(name) << ',';
 				cout << outfit.Cost() << ',';
 				cout << outfit.Mass() << ',';
 				cout << outfit.Get("outfit space") << ',';
@@ -492,14 +490,13 @@ namespace {
 				<< DataWriter::Quote("energy generation") << ',' << DataWriter::Quote("heat generation") << ','
 				<< DataWriter::Quote("energy capacity") << '\n';
 
-			for(auto &it : GameData::Outfits())
+			for(const auto &[name, outfit] : GameData::Outfits())
 			{
 				// Skip non-power.
-				if(it.second.Category() != "Power")
+				if(outfit.Category() != "Power")
 					continue;
 
-				const Outfit &outfit = it.second;
-				cout << DataWriter::Quote(it.first) << ',';
+				cout << DataWriter::Quote(name) << ',';
 				cout << outfit.Cost() << ',';
 				cout << outfit.Mass() << ',';
 				cout << outfit.Get("outfit space") << ',';
@@ -514,27 +511,23 @@ namespace {
 		auto PrintOutfitsAllStats = []() -> void
 		{
 			set<string> attributes;
-			for(auto &it : GameData::Outfits())
-			{
-				const Outfit &outfit = it.second;
-				for(const auto &attribute : outfit.Attributes())
-					attributes.insert(attribute.first);
-			}
+			for(const auto &outfit : GameData::Outfits() | views::values)
+				for(const auto &[name, value] : outfit)
+					attributes.insert(name);
 
 			cout << "name" << ',' << "category" << ',' << "cost" << ',' << "mass";
 			for(const auto &attribute : attributes)
 				cout << ',' << DataWriter::Quote(attribute);
 			cout << '\n';
 
-			for(auto &it : GameData::Outfits())
+			for(const auto &outfit : GameData::Outfits() | views::values)
 			{
-				const Outfit &outfit = it.second;
 				cout << DataWriter::Quote(outfit.TrueName()) << ',';
 				cout << DataWriter::Quote(outfit.Category()) << ',';
 				cout << outfit.Cost() << ',';
 				cout << outfit.Mass();
 				for(const auto &attribute : attributes)
-					cout << ',' << outfit.Attributes().Get(attribute);
+					cout << ',' << outfit.Get(attribute);
 				cout << '\n';
 			}
 		};
@@ -599,21 +592,86 @@ namespace {
 			PrintSales(GameData::Outfitters(), "outfitters", "outfits");
 	}
 
+	void Orbits(const char *const *argv)
+	{
+		StellarObject::UsingMatchesCommand();
+
+		auto PrintOrbits = [](const System &system) -> void {
+			cout << "system " << DataWriter::Quote(system.TrueName()) << "\n";
+			if(system.ExtraHyperArrivalDistance() || system.ExtraJumpArrivalDistance())
+			{
+				if(system.ExtraHyperArrivalDistance() == system.ExtraJumpArrivalDistance())
+					cout << "\tarrival " << system.ExtraHyperArrivalDistance() << "\n";
+				else
+				{
+					cout << "\tarrival\n";
+					cout << "\t\tlink " << system.ExtraHyperArrivalDistance() << "\n";
+					cout << "\t\tjump " << system.ExtraJumpArrivalDistance() << "\n";
+				}
+			}
+			cout << "\thabitable " << system.HabitableZone() << "\n";
+			map<int, int> indentation;
+			for(const StellarObject &object : system.Objects())
+			{
+				string indent = "\t";
+				indentation[object.Index()] = object.Parent() >= 0 ? indentation[object.Parent()] + 1 : 0;
+				for(int i = 0; i < indentation[object.Index()] ; ++i)
+					indent += '\t';
+				if(object.GetPlanet())
+					cout << indent << "object " << DataWriter::Quote(object.GetPlanet()->TrueName()) << "\n";
+				else
+					cout << indent << "object\n";
+				indent += '\t';
+				if(object.HasSprite())
+					cout << indent << "sprite " << DataWriter::Quote(object.GetSprite()->Name()) << "\n";
+				cout << indent << "distance " << object.Distance() << "\n";
+				cout << indent << "period " << object.Period() << "\n";
+				if(object.Offset())
+					cout << indent << "offset " << object.Offset() << "\n";
+			}
+			cout << "\n";
+		};
+
+		for(const char *const *it = argv + 2; *it; ++it)
+		{
+			string name = *it;
+			if(name == "-a" || name == "--all")
+			{
+				for(const auto &system : GameData::Systems() | views::values)
+					PrintOrbits(system);
+				break;
+			}
+			if(name == "-s" || name == "--systems")
+			{
+				for(const char *const *sit = it + 1; *sit; ++sit)
+				{
+					name = *sit;
+					const System *system = GameData::Systems().Find(name);
+					if(!system)
+					{
+						cout << "No system with the name \"" << name << "\" found.\n\n";
+						return;
+					}
+					PrintOrbits(*system);
+				}
+				break;
+			}
+		}
+	}
 
 	void Planets(const char *const *argv)
 	{
 		auto PrintPlanetDescriptions = []() -> void
 		{
 			cout << "planet::description::spaceport\n";
-			for(auto &it : GameData::Planets())
+			for(const auto &[name, planet] : GameData::Planets())
 			{
-				cout << it.first << "::";
-				const Planet &planet = it.second;
-				for(auto &whenText : planet.Description())
-					cout << whenText.second;
+				cout << name << "::";
+				for(const auto &whenText : planet.Description() | views::values)
+					cout << whenText;
 				cout << "::";
-				for(auto &whenText : planet.GetPort().Description())
-					cout << whenText.second;
+				for(const auto &whenText : planet.GetPort().Description() | views::values)
+					cout << whenText;
 				cout << "\n";
 			}
 		};
@@ -690,13 +748,13 @@ namespace {
 		}
 
 		cout << "Systems matching provided location filter:\n";
-		for(const auto &it : GameData::Systems())
-			if(filter.Matches(&it.second))
-				cout << it.first << '\n';
+		for(const auto &[name, system] : GameData::Systems())
+			if(filter.Matches(&system))
+				cout << name << '\n';
 		cout << "Planets matching provided location filter:\n";
-		for(const auto &it : GameData::Planets())
-			if(filter.Matches(&it.second))
-				cout << it.first << '\n';
+		for(const auto &[name, planet] : GameData::Planets())
+			if(filter.Matches(&planet))
+				cout << name << '\n';
 	}
 
 
@@ -749,17 +807,18 @@ namespace {
 		"--engines",
 		"--power",
 		"-o",
-		"--outfits"
+		"--outfits",
 	};
 
 	const set<string> OTHER_VALID_ARGS = {
 		"-s",
 		"--ships",
 		"--sales",
+		"--orbits",
 		"--planets",
 		"--systems",
 		"--matches",
-		"--changes"
+		"--changes",
 	};
 }
 
@@ -798,6 +857,11 @@ void PrintData::Print(const char *const *argv, PlayerInfo &player)
 			Sales(argv);
 			break;
 		}
+		else if(arg == "--orbits")
+		{
+			Orbits(argv);
+			break;
+		}
 		else if(arg == "--planets")
 			Planets(argv);
 		else if(arg == "--systems")
@@ -831,6 +895,9 @@ void PrintData::Help()
 			<< endl;
 	cerr << "        -s, --ships: prints a list of shipyards and the ships they each contain." << endl;
 	cerr << "        -o, --outfits: prints a list of outfitters and the outfits they each contain." << endl;
+	cerr << "	 --orbits: print the orbital data of objects in the given systems." << endl;
+	cerr << "        -a, --all: print every system in the game." << endl;
+	cerr << "        -s, --systems <system>...: print the listed systems." << endl;
 	cerr << "    --planets: prints a list of all planets." << endl;
 	cerr << "        --descriptions: prints a table of all planets and their descriptions." << endl;
 	cerr << "        --attributes: prints a table of all planets and their attributes." << endl;
@@ -838,8 +905,7 @@ void PrintData::Help()
 			<< endl;
 	cerr << "    --systems: prints a list of all systems." << endl;
 	cerr << "        --attributes: prints a list of all systems and their attributes." << endl;
-	cerr << "            --reverse: prints a list of all system attributes and which systems have them."
-			<< endl;
+	cerr << "            --reverse: prints a list of all system attributes and which systems have them." << endl;
 	cerr << "    --matches: prints a list of all planets and systems matching a location filter passed in STDIN."
 			<< endl;
 	cerr << "        The first node of the location filter should be `location`." << endl;
