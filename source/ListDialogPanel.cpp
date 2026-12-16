@@ -56,7 +56,7 @@ ListDialogPanel *ListDialogPanel::ShowList(const string &title, const vector<str
 	ListDialogInit listInit = {
 		title,
 		options,
-		nullptr,
+		nullptr, // TODO: if the hover function is null, I don't think we're handling that right.
 		{130, Alignment::CENTER, Tooltip::Direction::DOWN_LEFT, Tooltip::Corner::TOP_LEFT,
 			GameData::Colors().Get("tooltip background"), GameData::Colors().Get("medium")}
 	};
@@ -301,9 +301,9 @@ bool ListDialogPanel::Scroll(double dx, double dy)
 void ListDialogPanel::ScrollToSelection()
 {
 	while(inputIndex * 20 - listScroll < 0)
-		listScroll.Scroll(-Preferences::ScrollSpeed());
-	while((inputIndex + 1) * 20 - listScroll > listClip->Height())
 		listScroll.Scroll(Preferences::ScrollSpeed());
+	while((inputIndex + 1) * 20 - listScroll > listClip->Height())
+		listScroll.Scroll(-Preferences::ScrollSpeed());
 	input = options.empty() ? "" : options[inputIndex];
 	OnInputChange();
 }
@@ -312,19 +312,22 @@ void ListDialogPanel::ScrollToSelection()
 
 void ListDialogPanel::DrawTooltips()
 {
-	if(hoverItem.empty())
+	if(hoverFun)
 	{
-		tooltip.DecrementCount();
-		return;
+		if(hoverItem.empty())
+		{
+			tooltip.DecrementCount();
+			return;
+		}
+		tooltip.IncrementCount();
+		if(!tooltip.ShouldDraw())
+			return;
+
+		tooltip.SetText(hoverFun(hoverItem));
+
+		if(!tooltip.HasText())
+			tooltip.SetText(GameData::Tooltip(hoverItem));
+
+		tooltip.Draw();
 	}
-	tooltip.IncrementCount();
-	if(!tooltip.ShouldDraw())
-		return;
-
-	tooltip.SetText(hoverFun(hoverItem));
-
-	if(!tooltip.HasText())
-		tooltip.SetText(GameData::Tooltip(hoverItem));
-
-	tooltip.Draw();
 }
