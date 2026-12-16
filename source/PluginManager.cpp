@@ -21,14 +21,13 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Files.h"
 #include "text/Format.h"
 #include "Logger.h"
-#include "Plugin.h"
-#include "Set.h"
+#include "OrderedSet.h"
 #include "TaskQueue.h"
 
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
 
-<<<<<<< HEAD:source/Plugins.cpp
+#include <ranges>
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
@@ -50,22 +49,19 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #else
 #include <unistd.h>
 #endif
-=======
-#include <ranges>
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/PluginManager.cpp
 
 using namespace std;
 
 namespace {
-	OrderedSet<pair<Plugins::Source, Plugins::Status>> pluginListUrls;
+	OrderedSet<pair<PluginManager::Source, PluginManager::Status>> pluginListUrls;
 
 	// These are the installed and available plugins, not all of which will be enabled for use.
-	mutex pluginsMutex;
-	OrderedSet<Plugin> plugins;
+	mutex installedPluginsMutex;
+	OrderedSet<Plugin> installedPlugins;
 
 	// A list of plugins that can be installed from the online library.
-	mutex availablePluginsMutex;
-	OrderedSet<Plugin> availablePlugins;
+	mutex onlinePluginsMutex;
+	OrderedSet<Plugin> onlinePlugins;
 
 	void LoadSettingsFromFile(const filesystem::path &path)
 	{
@@ -78,7 +74,7 @@ namespace {
 			for(const DataNode &child : node)
 				if(child.Size() >= 2)
 				{
-					auto iPlugins = Plugins::GetPluginsLocked();
+					auto iPlugins = PluginManager::GetInstalledPluginsLocked();
 					auto *plugin = iPlugins->Get(child.Token(0));
 					plugin->SetInUse(child.Value(1));
 					plugin->SetDesiredState(child.Value(1));
@@ -105,264 +101,15 @@ namespace {
 
 
 
-<<<<<<< HEAD:source/Plugins.cpp
-// Checks if there are any dependencies of any kind.
-bool Plugin::PluginDependencies::IsEmpty() const
-{
-	return required.empty() && optional.empty() && conflicted.empty();
-}
-
-
-
-// Checks if there are any duplicate dependencies. E.g. the same dependency in both required and conflicted.
-bool Plugin::PluginDependencies::IsValid() const
-{
-	// We will check every dependency before returning to allow the
-	// plugin developer to see all errors and not just the first.
-	bool isValid = true;
-
-	string dependencyCollisions;
-
-	// Required dependencies will already be valid due to sets not
-	// allowing duplicate values. Therefore we only need to check optional
-	// and conflicts.
-
-	// Check and log collisions between optional and required dependencies.
-	for(const string &dependency : optional)
-	{
-		if(required.contains(dependency))
-			dependencyCollisions += dependency + ", ";
-	}
-	if(!dependencyCollisions.empty())
-	{
-		dependencyCollisions.pop_back();
-		dependencyCollisions.pop_back();
-		Logger::Log("Dependencies named " + dependencyCollisions
-			+ " were found in both the required dependencies list and the optional dependencies list.",
-			Logger::Level::WARNING);
-		dependencyCollisions.clear();
-	}
-
-	// Check and log collisions between conflicted and required dependencies.
-	for(const string &dependency : conflicted)
-	{
-		if(required.contains(dependency))
-		{
-			isValid = false;
-			dependencyCollisions += dependency + ", ";
-		}
-	}
-	if(!dependencyCollisions.empty())
-	{
-		dependencyCollisions.pop_back();
-		dependencyCollisions.pop_back();
-		Logger::Log("Dependencies named " + dependencyCollisions
-			+ " were found in both the conflicting dependencies list and the required dependencies list.",
-			Logger::Level::WARNING);
-		dependencyCollisions.clear();
-	}
-
-	// Check and log collisions between optional and conflicted dependencies.
-	for(const string &dependency : conflicted)
-	{
-		if(optional.contains(dependency))
-		{
-			isValid = false;
-			dependencyCollisions += dependency + ", ";
-		}
-	}
-	if(!dependencyCollisions.empty())
-	{
-		dependencyCollisions.pop_back();
-		dependencyCollisions.pop_back();
-		Logger::Log("Dependencies named " + dependencyCollisions
-			+ " were found in both the optional dependencies list and the conflicting dependencies list.",
-			Logger::Level::WARNING);
-		dependencyCollisions.clear();
-	}
-
-	return isValid;
-}
-
-
-
-// Constructs a description of the plugin from its name, tags, dependencies, etc.
-string Plugin::CreateDescription() const
-{
-	string text;
-	if(!version.empty())
-		text += "Version: " + version + '\n';
-	if(!installedVersion.empty() && installedVersion != version)
-		text += "Installed Version: " + installedVersion + '\n';
-	if(!authors.empty())
-	{
-		text += "Authors: ";
-		for(const string &author : authors)
-			text += author + ", ";
-		text.pop_back();
-		text.pop_back();
-		text += '\n';
-	}
-	if(!license.empty())
-		text += "License: " + license + '\n';
-	if(!description.empty())
-		text += description + '\n';
-	if(!homepage.empty())
-		text += "Homepage: " + homepage + '\n';
-	if(!tags.empty())
-	{
-		text += "Tags: ";
-		for(const string &tag : tags)
-			text += tag + ", ";
-		text.pop_back();
-		text.pop_back();
-		text += '\n';
-	}
-	if(!dependencies.IsEmpty())
-	{
-		text += "Dependencies:\n";
-		if(!dependencies.gameVersion.empty())
-			text += "  Game Version: " + dependencies.gameVersion + '\n';
-		if(!dependencies.required.empty())
-		{
-			text += "  Requires:\n";
-			for(const string &dependency : dependencies.required)
-				text += "  - " + dependency + '\n';
-		}
-		if(!dependencies.optional.empty())
-		{
-			text += "  Optional:\n";
-			for(const string &dependency : dependencies.optional)
-				text += "  - " + dependency + '\n';
-		}
-		if(!dependencies.conflicted.empty())
-		{
-			text += "  Conflicts:\n";
-			for(const string &dependency : dependencies.conflicted)
-				text += "  - " + dependency + '\n';
-		}
-		text += '\n';
-	}
-
-	return text;
-}
-
-
-
-string Plugin::GetIconName() const
-{
-	return name + "-libicon";
-}
-
-
-
-bool Plugin::InUse() const
-{
-	return inUse;
-}
-
-
-
-const string &Plugin::Name() const
-{
-	return name;
-}
-
-
-
-// Checks whether this plugin is valid, i.e. whether it exists.
-bool Plugin::IsValid() const
-{
-	return !name.empty();
-}
-
-
-
-bool Plugin::IsDownloading() const
-=======
 // Attempt to load a plugin at the given path.
 const Plugin *PluginManager::Load(const filesystem::path &path)
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/PluginManager.cpp
-{
-	lock_guard<mutex> guard(busyPluginsMutex);
-	return busyPlugins.contains(name);
-}
-
-
-
-bool Plugin::HasChanged() const
-{
-	return inUse != desiredState || (inUse && (removed || updated));
-}
-
-
-
-bool Plugin::Search(const string &search) const
-{
-	for(auto &it : tags)
-		if(Format::Search(it, search) > 0)
-			return true;
-	for(auto &it : authors)
-		if(Format::Search(it, search) > 0)
-			return true;
-	if(Format::Search(description, search) > 0)
-		return true;
-	if(Format::Search(name, search) > 0)
-		return true;
-	if(Format::Search(version, search) > 0)
-		return true;
-	if(Format::Search(homepage, search) > 0)
-		return true;
-	if(Format::Search(license, search) > 0)
-		return true;
-
-	if(Format::Search(dependencies.gameVersion, search) > 0)
-		return true;
-	for(auto &it : dependencies.conflicted)
-		if(Format::Search(it, search) > 0)
-			return true;
-	for(auto &it : dependencies.optional)
-		if(Format::Search(it, search) > 0)
-			return true;
-	for(auto &it : dependencies.required)
-		if(Format::Search(it, search) > 0)
-			return true;
-
-	return false;
-}
-
-
-
-void Plugin::SetInUse(const bool useState)
-{
-	inUse = useState;
-}
-
-
-
-void Plugin::SetDesiredState(const bool newDesiredState)
-{
-	desiredState = newDesiredState;
-}
-
-
-
-void Plugin::SetVersion(const string &newVersion)
-{
-	version = newVersion;
-}
-
-
-
-// Attempt to load a plugin at the given path.
-string Plugins::Load(const filesystem::path &path)
 {
 	// For consistency between the plugin library and the installed plugins,
 	// we will strip the zip extension off any zip files, or else the folder name.
 	// Get the name of the folder/zip-file containing the plugin.
 	string name = path.stem().string();
 	if(name != "integration-tests")
-		// TODO: this was a hack to get things working, why does this break integration tests?
+		// TODO: this seems to be required to allow the integration tests to work properly.
 		Logger::Log("Reading Plugin: '" + name + "'...", Logger::Level::INFO);
 
 	filesystem::path pluginFile = path / "plugin.txt";
@@ -427,7 +174,7 @@ string Plugins::Load(const filesystem::path &path)
 			"file name stem (" + name + ").", Logger::Level::WARNING);
 
 	// Plugin names should be unique.
-	auto iPlugins = GetPluginsLocked();
+	auto iPlugins = GetInstalledPluginsLocked();
 	auto *plugin = iPlugins->Get(name);
 	if(plugin->IsValid())
 	{
@@ -447,72 +194,74 @@ string Plugins::Load(const filesystem::path &path)
 
 	plugin->name = std::move(name);
 	plugin->path = path;
-<<<<<<< HEAD:source/Plugins.cpp
-	// Read the deprecated about.txt content if no about text was specified in plugin.txt.
-	plugin->description = description.empty() ? Files::Read(path / "about.txt") : std::move(description);
-	// We will use the version that we have in our plugin management `plugins.txt` file if no version is specified.
-	if(!version.empty())
-		plugin->version = std::move(version);
-=======
 	// Read the deprecated about.txt content if no about text was specified.
-	if(aboutText.empty())
+	if(description.empty())
 	{
-		plugin->aboutText = Files::Read(path / "about.txt");
-		if(!plugin->aboutText.empty())
+		plugin->description = Files::Read(path / "about.txt");
+		if(!plugin->description.empty())
 			Logger::Log("about.txt is deprecated. Use plugin.txt instead.", Logger::Level::WARNING);
 	}
 	else
-		plugin->aboutText = std::move(aboutText);
-	plugin->version = std::move(version);
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/PluginManager.cpp
+		plugin->description = std::move(description);
+	if(!version.empty())
+		plugin->version = std::move(version);
 	plugin->authors = std::move(authors);
 	plugin->tags = std::move(tags);
 	plugin->dependencies = std::move(dependencies);
 
-	return plugin->name;
+	return plugin;
 }
 
 
 
-void Plugins::LoadAvailablePlugins(TaskQueue &queue, const filesystem::path &pluginsJsonPath)
+void PluginManager::LoadOnlinePlugins(TaskQueue &queue, const filesystem::path &pluginsJsonPath)
 {
 	ifstream pluginlistFile(pluginsJsonPath);
-	nlohmann::json pluginInstallList = nlohmann::json::parse(pluginlistFile);
-	for(const auto &pluginInstall : pluginInstallList)
-	{
-		string pluginName = pluginInstall.value("name", "");
-		auto iPlugins = GetPluginsLocked();
-		auto *installedPlugin = iPlugins->Find(pluginName);
-		bool isInstalled = installedPlugin && !installedPlugin->removed;
-		string pluginVersion = pluginInstall.value("version", "");
-		vector<string> authors;
-		if(pluginInstall.contains("authors"))
-			for(const auto &author : pluginInstall["authors"])
-				authors.emplace_back(author);
-		auto aPlugins = GetAvailablePluginsLocked();
-		Plugin *plugin = aPlugins->Get(pluginName);
-		plugin->name = pluginName;
-		plugin->url = pluginInstall.value("url", "");
-		plugin->version = pluginVersion;
-		plugin->description = pluginInstall.value("description", "");
-		plugin->authors = authors;
-		plugin->homepage = pluginInstall.value("homepage", "");
-		plugin->license = pluginInstall.value("license", "");
-		bool isOutdated = isInstalled && installedPlugin->version != pluginVersion;
-		plugin->outdated = isOutdated;
-		plugin->installedVersion = installedPlugin ? installedPlugin->version : "";
+	try {
+		// Can throw nlohmann::json_abi_v3_12_0::detail::parse_error
+		nlohmann::json pluginInstallList = nlohmann::json::parse(pluginlistFile);
+		for(const auto &pluginInstall : pluginInstallList)
+		{
+			string pluginName = pluginInstall.value("name", "");
+			auto iPlugins = GetInstalledPluginsLocked();
+			auto *installedPlugin = iPlugins->Find(pluginName);
+			bool isInstalled = installedPlugin && !installedPlugin->removed;
+			string pluginVersion = pluginInstall.value("version", "");
+			vector<string> authors;
+			if(pluginInstall.contains("authors"))
+				for(const auto &author : pluginInstall["authors"])
+					authors.emplace_back(author);
+			auto aPlugins = GetOnlinePluginsLocked();
+			Plugin *plugin = aPlugins->Get(pluginName);
+			plugin->name = pluginName;
+			plugin->url = pluginInstall.value("url", "");
+			plugin->version = pluginVersion;
+			plugin->description = pluginInstall.value("description", "");
+			plugin->authors = authors;
+			plugin->homepage = pluginInstall.value("homepage", "");
+			plugin->license = pluginInstall.value("license", "");
+			bool isOutdated = isInstalled && installedPlugin->version != pluginVersion;
+			plugin->outdated = isOutdated;
+			plugin->installedVersion = installedPlugin ? installedPlugin->version : "";
 
-		Files::CreateFolder(Files::Config() / "icons");
-		string iconPath = (Files::Config() / "icons" / (pluginName + ".png")).string();
+			Files::CreateFolder(Files::Config() / "icons");
+			string iconPath = (Files::Config() / "icons" / (pluginName + ".png")).string();
 
-		if((!Files::Exists(iconPath) || isOutdated) && pluginInstall.contains("iconUrl"))
-			Download(pluginInstall.value("iconUrl", ""), iconPath);
+			if((!Files::Exists(iconPath) || isOutdated) && pluginInstall.contains("iconUrl"))
+				Download(pluginInstall.value("iconUrl", ""), iconPath);
+		}
+		// And finally, we must sort.
+		{
+			auto aPlugins = GetOnlinePluginsLocked();
+			aPlugins->Sort();
+		}
 	}
-	// And finally, because we are using the same (sorted) OrderedSet to better share common code, we must sort.
+	catch(...)
 	{
-		auto aPlugins = GetAvailablePluginsLocked();
-		aPlugins->Sort();
-	}
+		// There is nothing more we can do.
+		Logger::Log("There was an error parsing \"" + pluginsJsonPath.string() + "\", is it valid JSON?",
+			Logger::Level::WARNING);
+	};
 }
 
 
@@ -529,7 +278,7 @@ void PluginManager::LoadSettings()
 
 void PluginManager::Save()
 {
-	auto iPlugins = GetPluginsLocked();
+	auto iPlugins = GetInstalledPluginsLocked();
 	if(iPlugins->empty())
 		return;
 	DataWriter out(Files::Config() / "plugins.txt");
@@ -537,22 +286,17 @@ void PluginManager::Save()
 	out.Write("state");
 	out.BeginChild();
 	{
-<<<<<<< HEAD:source/Plugins.cpp
-		for(const auto &it : *iPlugins)
-			if(it.second.IsValid() && !it.second.removed)
-				out.Write(it.first, it.second.desiredState, it.second.version);
-=======
-		for(const auto &[name, plugin] : plugins)
-			if(plugin.IsValid())
-				out.Write(name, plugin.currentState);
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/PluginManager.cpp
+		for(const auto &[name, plugin] : *iPlugins)
+			if(plugin.IsValid() && !plugin.removed)
+				out.Write(name, plugin.desiredState, plugin.version);
 	}
 	out.EndChild();
 }
 
 
 
-void Plugins::LoadUrlList()
+// Read the list from disk, don't download anything yet.
+void PluginManager::LoadUrlList()
 {
 	DataFile urls(Files::Resources() / "plugin libraries.txt");
 	for(const DataNode &node : urls)
@@ -567,7 +311,7 @@ void Plugins::LoadUrlList()
 
 
 
-void Plugins::SaveUrlList()
+void PluginManager::SaveUrlList()
 {
 	// Only user urls can be modified (and thus saved)
 	DataWriter urls(Files::Config() / "plugin libraries.txt");
@@ -578,9 +322,10 @@ void Plugins::SaveUrlList()
 
 
 
-void Plugins::UpdateUrlStatus(const std::string & url, const Status installed)
+void PluginManager::UpdateUrlStatus(const std::string &url, const Status installed)
 {
-	if(pluginListUrls.Has(url)) {
+	if(pluginListUrls.Has(url))
+	{
 		auto *x = pluginListUrls.Get(url);
 		x->second = installed;
 	}
@@ -588,7 +333,7 @@ void Plugins::UpdateUrlStatus(const std::string & url, const Status installed)
 
 
 
-void Plugins::AddLibraryUrl(const string & url, const Source source, const Status installed)
+void PluginManager::AddLibraryUrl(const string &url, const Source source, const Status installed)
 {
 	auto *x = pluginListUrls.Get(url);
 	x->first = source;
@@ -597,7 +342,29 @@ void Plugins::AddLibraryUrl(const string & url, const Source source, const Statu
 
 
 
-OrderedSet<pair<Plugins::Source, Plugins::Status>> Plugins::GetPluginLibraryUrls()
+bool PluginManager::DeleteLibraryUrl(const string &url)
+{
+	// Note: Get will return a writable value and will create the url record if it does not
+	//       already exist, so we have to check first.
+	if(pluginListUrls.Has(url))
+	{
+		auto it = pluginListUrls.Get(url);
+
+		if(it->first == Source::USER)
+		{
+			pluginListUrls.erase(url);
+			return !pluginListUrls.Has(url);
+		}
+
+		it->second = Status::DELETED;
+		return true;
+	}
+
+	return false; // cannot delete what cannot be found
+}
+
+
+OrderedSet<pair<PluginManager::Source, PluginManager::Status>> PluginManager::GetPluginLibraryUrls()
 {
 	return pluginListUrls;
 }
@@ -615,34 +382,20 @@ bool PluginManager::IsPlugin(const filesystem::path &path)
 
 
 
-<<<<<<< HEAD:source/Plugins.cpp
-// Returns true if the next start-up will have different plugins inUse than this one.
-bool Plugins::HasChanged()
-{
-	// This compares current state [the set of all installed plugins] to [the set which are .inUse].
-	auto iPlugins = GetPluginsLocked();
-	for(const auto &it : *iPlugins)
-		if(it.second.HasChanged())
-=======
-// Returns true if any plugin enabled or disabled setting has changed since
-// launched via user preferences.
+// Returns true if the next start-up will have different plugins inUse than this game launch.
 bool PluginManager::HasChanged()
 {
-	for(const auto &plugin : plugins | views::values)
-		if(plugin.enabled != plugin.currentState)
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/PluginManager.cpp
+	// This compares current state [the set of all installed plugins] to [the set which are .inUse].
+	auto iPlugins = GetInstalledPluginsLocked();
+	for(const auto &it : *iPlugins)
+		if(it.second.HasChanged())
 			return true;
 	return false;
 }
 
 
 
-<<<<<<< HEAD:source/Plugins.cpp
-bool Plugins::DownloadingInBackground()
-=======
-// Returns the list of plugins that have been identified by the game.
-const Set<Plugin> &PluginManager::Get()
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/PluginManager.cpp
+bool PluginManager::DownloadingInBackground()
 {
 	lock_guard<mutex> guard(busyPluginsMutex);
 	return !busyPlugins.empty();
@@ -650,26 +403,26 @@ const Set<Plugin> &PluginManager::Get()
 
 
 
-LockedOrderedSet<Plugin> Plugins::GetAvailablePluginsLocked()
+LockedOrderedSet<Plugin> PluginManager::GetOnlinePluginsLocked()
 {
-	return {availablePluginsMutex, &availablePlugins};
+	return {onlinePluginsMutex, &onlinePlugins};
 }
 
 
 
-LockedOrderedSet<Plugin> Plugins::GetPluginsLocked()
+LockedOrderedSet<Plugin> PluginManager::GetInstalledPluginsLocked()
 {
-	return {pluginsMutex, &plugins};
+	return {installedPluginsMutex, &installedPlugins};
 }
 
 
 
 // Negative to move toward list start, positive toward end, returns new index;
-int Plugins::Move(int index, int offset)
+int PluginManager::Move(int index, int offset)
 {
 	int otherIndex = -1;
 	{
-		auto iPlugins = GetPluginsLocked();
+		auto iPlugins = GetInstalledPluginsLocked();
 		otherIndex = clamp(index + offset, 0, iPlugins->size() - 1);
 		iPlugins->swap(index, otherIndex);
 	}
@@ -684,7 +437,7 @@ void PluginManager::TogglePlugin(const string &name)
 {
 	bool changed = false;
 	{
-		auto iPlugins = GetPluginsLocked();
+		auto iPlugins = GetInstalledPluginsLocked();
 		auto *plugin = iPlugins->Get(name);
 		if(!plugin->removed)
 		{
@@ -700,10 +453,10 @@ void PluginManager::TogglePlugin(const string &name)
 }
 
 
-future<string> Plugins::InstallOrUpdate(const string &name)
+future<string> PluginManager::InstallOrUpdate(const string &name)
 {
 	{
-		auto aPlugins = GetAvailablePluginsLocked();
+		auto aPlugins = GetOnlinePluginsLocked();
 		if(!aPlugins->Has(name))
 		{
 			Logger::Log("Plugin was selected, but then not found.", Logger::Level::ERROR);
@@ -720,16 +473,16 @@ future<string> Plugins::InstallOrUpdate(const string &name)
 		}
 		bool alreadyInstalled = false;
 		{
-			auto iPlugins = GetPluginsLocked();
+			auto iPlugins = GetInstalledPluginsLocked();
 			if(iPlugins->Has(name))
 				alreadyInstalled = true;
 		}
 		string url;
 		{
-			auto aPlugins = GetAvailablePluginsLocked();
+			auto aPlugins = GetOnlinePluginsLocked();
 			const Plugin *installData = aPlugins->Find(name);
 
-			// Check for malicous paths and bail out if there is one.
+			// Check for malicious paths and bail out if there is one.
 			if(installData->name.find("..") != string::npos || installData->name.find('/') != string::npos ||
 					installData->name.find('\\') != string::npos)
 			{
@@ -746,11 +499,11 @@ future<string> Plugins::InstallOrUpdate(const string &name)
 		string message;
 		if(success)
 		{
-			auto aPlugins = GetAvailablePluginsLocked();
+			auto aPlugins = GetOnlinePluginsLocked();
 			Plugin *installData = aPlugins->Get(name);
 			// Create a new entry for the plugin.
 			Plugin *newPlugin;
-			auto iPlugins = GetPluginsLocked();
+			auto iPlugins = GetInstalledPluginsLocked();
 			newPlugin = iPlugins->Get(installData->name);
 			newPlugin->name = installData->name;
 			newPlugin->authors = installData->authors;
@@ -783,7 +536,7 @@ future<string> Plugins::InstallOrUpdate(const string &name)
 
 
 
-string Plugins::DeletePlugin(const string &name)
+string PluginManager::DeletePlugin(const string &name)
 {
 	{
 		lock_guard<mutex> guard(busyPluginsMutex);
@@ -793,7 +546,7 @@ string Plugins::DeletePlugin(const string &name)
 
 	string path;
 	{
-		auto iPlugins = GetPluginsLocked();
+		auto iPlugins = GetInstalledPluginsLocked();
 		auto *plugin = iPlugins->Find(name);
 		if(plugin && plugin->IsValid())
 			path = plugin->path.string();
@@ -808,7 +561,7 @@ string Plugins::DeletePlugin(const string &name)
 
 	Files::Delete(path);
 
-	auto iPlugins = GetPluginsLocked();
+	auto iPlugins = GetInstalledPluginsLocked();
 	if(iPlugins->Has(name))
 	{
 		auto *plugin = iPlugins->Get(name);
@@ -830,7 +583,7 @@ string Plugins::DeletePlugin(const string &name)
 			plugin->removed = true;
 
 		// Clean up the state of the available plugins list, deleted plugins are no longer to be marked outdated.
-		auto aPlugins = GetAvailablePluginsLocked();
+		auto aPlugins = GetOnlinePluginsLocked();
 		if(aPlugins->Has(name))
 		{
 			auto *aPlugin = aPlugins->Get(name);
@@ -848,7 +601,7 @@ string Plugins::DeletePlugin(const string &name)
 
 
 
-bool Plugins::Download(const string &url, const filesystem::path &location)
+bool PluginManager::Download(const string &url, const filesystem::path &location)
 {
 	CURL *curl = curl_easy_init();
 	if(!curl)
@@ -906,7 +659,8 @@ bool Plugins::Download(const string &url, const filesystem::path &location)
 
 
 
-// consider the urls as an object unto itlse,f so face has been a map, but we cna't write to game resoursecxs... can we...
+// consider the urls as an object unto itlself so far has been
+// map, but we cna't write to game resoursecxs... can we...
 // ugh. // TODO
 
 // [                  ]

@@ -15,9 +15,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "Panel.h"
-
 #include "Color.h"
+#include "Panel.h"
 #include "ScrollVar.h"
 
 

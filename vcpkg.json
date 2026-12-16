@@ -43,14 +43,9 @@
 						"pipewire"
 					],
 					"platform": "linux"
-<<<<<<< HEAD
 				},
-				"sdl2",
-				"pkgconf",
 				"curl",
 				"nlohmann-json"
-=======
-				}
 			]
 		},
 		"sdl2": {
@@ -63,7 +58,6 @@
 			"description": "Libraries needed when using sdl3.",
 			"dependencies": [
 				"sdl3"
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 			]
 		},
 		"steam-libs": {

@@ -15,16 +15,12 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-<<<<<<< HEAD
-=======
 #include "CategoryType.h"
 #include "Set.h"
 #include "Shop.h"
 
 #include "CapacityList.h"
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 #include "CategoryList.h"
-#include "CategoryType.h"
 #include "Color.h"
 #include "ConditionAlias.h"
 #include "Confusion.h"
@@ -47,10 +43,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Person.h"
 #include "Phrase.h"
 #include "Planet.h"
-#include "Set.h"
 #include "shader/Shader.h"
 #include "Ship.h"
-#include "Shop.h"
 #include "StartConditions.h"
 #include "StellarObjectSpriteData.h"
 #include "Swizzle.h"

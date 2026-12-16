@@ -18,28 +18,24 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Panel.h"
 
 #include "ClickZone.h"
-#include "Plugins.h"
-#include "Point.h"
+#include "Command.h"
+#include "ListDialogPanel.h"
+#include "PluginManager.h"
 #include "ScrollVar.h"
 #include "TaskQueue.h"
 #include "Tooltip.h"
 
 #include <future>
+#include <map>
 #include <memory>
 #include <string>
-#include <utility>
 #include <vector>
 
-class Command;
+
 class DialogPanel;
 class PlayerInfo;
 class Plugin;
 class RenderBuffer;
-<<<<<<< HEAD
-class Sprite;
-=======
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
-
 
 
 // UI panel for editing preferences, especially the key mappings.
@@ -73,21 +69,53 @@ private:
 	void DrawSettings();
 	void DrawPlugins();
 	void DrawPluginInstalls();
-	void RenderPluginDescription();
+	void RenderSelectedPluginDescription();
 	void RenderPluginDescription(const Plugin &plugin);
 
 	void DrawTooltips();
 
 	void Exit() const;
+	bool CheckExit(SDL_Keycode nextAction);
 
 	void HandleSettingsString(const std::string &str);
 
 	void HandleUp(Uint16 mod);
 	void HandleDown(Uint16 mod);
 	void HandleConfirm();
-	static std::string GenerateDownloadMessage();
 
+	// Callbacks related to managing controls profiles.
+	void SaveControls(const std::string &profileName);
+
+	bool CanSave(const std::string &profileName);
+
+	bool RequestSaveControls(const std::string& profileName);
+	bool DiscardControlChanges(const std::string &profileName);
+
+	void UpdateAvailableProfiles();
+	void SelectProfile();
+	bool LoadProfile(const std::string &profileName);
+	bool IsUserProfile(const std::string& profileName);
+	bool DeleteProfile(const std::string &profileName);
+
+	// Plugin Url Index List functions
+	bool IsUserPluginIndex(const std::string &selectedUrl);
+	bool CanDeletePluginIndexUrl(const std::string &selectedUrl);
+	std::string HoverPluginIndex(const std::string &url);
+	void ShowPluginLibraryUrls();
+
+	void RefreshPluginIndexUrls() const;
+	void DeleteSelectedPluginIndexUrl();
+	bool AddPluginIndexUrl(const std::string &url);
+	bool UpdatePluginIndexUrl(const std::string &url);
+	bool AskDeletePluginIndexUrl(const std::string &url);
+	bool AskAddPluginIndexUrl(const std::string &notUsed);
+	bool AskEditPluginIndexUrl(const std::string &url);
+	bool AskForPluginIndexUrl(const std::string &url, std::function<bool(const std::string &)> buttonAction);
+	bool AskToDownloadPluginLists(const std::string &);
+
+	static std::string GenerateDownloadMessage();
 	void ProcessPluginIndex();
+
 	// Scroll the plugin list until the selected plugin is visible.
 	void ScrollSelectedPlugin();
 	void DoSearch(const std::string &text);
@@ -119,11 +147,19 @@ private:
 	int currentControlsPage = 0;
 	int currentSettingsPage = 0;
 
+	std::shared_ptr<ListDialogPanel> modalListDialog;
+	SDL_Keycode postDialogAction = '\0';
+
+	std::vector<std::string> availableProfiles;
+	std::vector<std::string> immutableProfiles;
+	std::map<std::string, std::filesystem::path> profilePaths;
+
 	std::string selectedPlugin;
 
 	// If the plugin index was already downloaded.
 	bool downloadedPluginIndex = false;
 	DialogPanel *downloadInProgressDialog = nullptr;
+	ListDialogPanel *editUrlListDialog = nullptr;
 
 	// Vector to store the feedback of the async tasks from downloading/installing/updating/deleting.
 	std::vector<std::future<std::string>> installFeedbacks;

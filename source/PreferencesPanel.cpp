@@ -31,6 +31,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Information.h"
 #include "Interface.h"
 #include "text/Layout.h"
+#include "ListDialogPanel.h"
 #include "PlayerInfo.h"
 #include "Plugin.h"
 #include "PluginManager.h"
@@ -58,7 +59,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 using namespace std;
 
 namespace {
-<<<<<<< HEAD
 	enum Page : char {
 		CONTROLS = 'c',
 		SETTINGS = 's',
@@ -67,62 +67,9 @@ namespace {
 		LIBRARY = 'l'
 	};
 
-	// Settings that require special handling.
-	const string ZOOM_FACTOR = "Main zoom factor";
-	const int ZOOM_FACTOR_MIN = 100;
-	const int ZOOM_FACTOR_MAX = 200;
-	const int ZOOM_FACTOR_INCREMENT = 10;
-	const string VIEW_ZOOM_FACTOR = "View zoom factor";
-	const string AUTO_AIM_SETTING = "Automatic aiming";
-	const string AUTO_FIRE_SETTING = "Automatic firing";
-	const string SCREEN_MODE_SETTING = "Screen mode";
-	const string VSYNC_SETTING = "VSync";
-	const string CAMERA_ACCELERATION = "Camera acceleration";
-	const string LARGE_GRAPHICS_REDUCTION = "Reduce large graphics";
-	const string CLOAK_OUTLINE = "Cloaked ship outlines";
-	const string STATUS_OVERLAYS_ALL = "Show status overlays";
-	const string STATUS_OVERLAYS_FLAGSHIP = "   Show flagship overlay";
-	const string STATUS_OVERLAYS_ESCORT = "   Show escort overlays";
-	const string STATUS_OVERLAYS_ENEMY = "   Show enemy overlays";
-	const string STATUS_OVERLAYS_NEUTRAL = "   Show neutral overlays";
-	const string TURRET_OVERLAYS = "Turret overlays";
-	const string EXPEND_AMMO = "Escorts expend ammo";
-	const string FLOTSAM_SETTING = "Flotsam collection";
-	const string TURRET_TRACKING = "Turret tracking";
-	const string FOCUS_PREFERENCE = "Turrets focus fire";
-	const string REACTIVATE_HELP = "Reactivate first-time help";
-	const string SCROLL_SPEED = "Scroll speed";
-	const string TOOLTIP_ACTIVATION = "Tooltip activation time";
-	const string FIGHTER_REPAIR = "Repair fighters in";
-	const string FLAGSHIP_SPACE_PRIORITY = "Prioritize flagship use";
-	const string SHIP_OUTLINES = "Ship outlines in shops";
-	const string DATE_FORMAT = "Date format";
-	const string NOTIFY_ON_DEST = "Notify on destination";
-	const string BOARDING_PRIORITY = "Boarding target priority";
-	const string TARGET_ASTEROIDS_BASED_ON = "Target asteroid based on";
-	const string BACKGROUND_PARALLAX = "Parallax background";
-	const string EXTENDED_JUMP_EFFECTS = "Extended jump effects";
-	const string ALERT_INDICATOR = "Alert indicator";
-	const string MINIMAP_DISPLAY = "Show mini-map";
-	const string HUD_SHIP_OUTLINES = "Ship outlines in HUD";
-	const string BLOCK_SCREEN_SAVER = "Block screen saver";
-#ifdef _WIN32
-	const string TITLE_BAR_THEME = "Title bar theme";
-	const string WINDOW_ROUNDING = "Window rounding";
-#endif
-
-	// How many pages of controls and settings there are.
-	const int CONTROLS_PAGE_COUNT = 2;
-#ifdef _WIN32
-	const int SETTINGS_PAGE_COUNT = 3;
-#else
-	const int SETTINGS_PAGE_COUNT = 2;
-#endif
-=======
 	// How many pages of controls and settings there are.
 	constexpr int CONTROLS_PAGE_COUNT = 2;
 	constexpr int SETTINGS_PAGE_COUNT = 3;
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 
 	const map<string, SoundCategory> volumeBars = {
 		{"volume", SoundCategory::MASTER},
@@ -147,37 +94,19 @@ PreferencesPanel::PreferencesPanel(PlayerInfo &player)
 	tooltip(270, Alignment::LEFT, Tooltip::Direction::DOWN_LEFT, Tooltip::Corner::TOP_LEFT,
 		GameData::Colors().Get("tooltip background"), GameData::Colors().Get("medium"))
 {
-<<<<<<< HEAD
-=======
-	// Select the first valid plugin.
-	for(const auto &[name, plugin] : PluginManager::Get())
-		if(plugin.IsValid())
-		{
-			selectedPlugin = name;
-			break;
-		}
-
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 	SetIsFullScreen(true);
 
 	// Set the initial plugin list and description scroll ranges.
 	const Interface *pluginUi = GameData::Interfaces().Get("plugins");
 	Rectangle pluginListBox = pluginUi->GetBox("plugin list");
 
-<<<<<<< HEAD
 	// Note: SetDisplaySize is called here, once, but SetMaxValue will be recalculated as list sizes may change.
-=======
-	int pluginListHeight = 0;
-	for(const auto &plugin : PluginManager::Get() | views::values)
-		if(plugin.IsValid())
-			pluginListHeight += 20;
-
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 	pluginListScroll.SetDisplaySize(pluginListBox.Height());
 	Rectangle pluginDescriptionBox = pluginUi->GetBox("plugin description");
 	pluginDescriptionScroll.SetDisplaySize(pluginDescriptionBox.Height());
 
-	Plugins::LoadUrlList();
+	// Read the list from disk, don't download anything yet.
+	PluginManager::LoadUrlList();
 }
 
 
@@ -212,6 +141,12 @@ void PreferencesPanel::Draw()
 		info.SetCondition("show previous controls");
 	if(currentControlsPage + 1 < CONTROLS_PAGE_COUNT)
 		info.SetCondition("show next controls");
+	if(page == CONTROLS)
+	{
+		info.SetString("selected controls profile", Command::Name());
+		if(Command::HasUnsavedChanges())
+			info.SetCondition("show controls changed");
+	}
 	if(SETTINGS_PAGE_COUNT > 1)
 		info.SetCondition("multiple settings pages");
 	if(currentSettingsPage > 0)
@@ -220,12 +155,13 @@ void PreferencesPanel::Draw()
 		info.SetCondition("show next settings");
 	if(hoverFind)
 		info.SetCondition("hover find");
+	if(page == PLUGINS || page == LIBRARY)
 	{
-		auto iPlugins = Plugins::GetPluginsLocked();
+		auto iPlugins = PluginManager::GetInstalledPluginsLocked();
 		auto *iPlugin = iPlugins->Find(selectedPlugin);
 		if(iPlugin && !iPlugin->removed)
 			info.SetCondition("plugin installed");
-		auto aPlugins = Plugins::GetAvailablePluginsLocked();
+		auto aPlugins = PluginManager::GetOnlinePluginsLocked();
 		auto *aPlugin = aPlugins->Find(selectedPlugin);
 		if(aPlugin)
 		{
@@ -300,17 +236,17 @@ void PreferencesPanel::Step()
 				{
 					string url = error.substr(error.find(':') + 1);
 					if(error.starts_with("redownload:"))
-						Plugins::UpdateUrlStatus(url, Plugins::Status::FAILED_DOWNLOAD);
+						PluginManager::UpdateUrlStatus(url, PluginManager::Status::FAILED_DOWNLOAD);
 					else if(error.starts_with("downloaded:"))
 					{
 						// If any of the urls are downloaded, then we have a library to show.
 						downloadedPluginIndex = true;
-						Plugins::UpdateUrlStatus(url, Plugins::Status::DOWNLOADED);
+						PluginManager::UpdateUrlStatus(url, PluginManager::Status::DOWNLOADED);
 
 						{
 							// Upon completion of downloading the plugins (and icons) for a given plugin library,
 							// load the plugin icons into memory:
-							auto aPlugins = Plugins::GetAvailablePluginsLocked();
+							auto aPlugins = PluginManager::GetOnlinePluginsLocked();
 							for(const auto &namePlugin : *aPlugins)
 							{
 								auto plugin = namePlugin.second;
@@ -336,13 +272,11 @@ void PreferencesPanel::Step()
 					}
 
 					string message;
-					for(const auto &[u, props] : Plugins::GetPluginLibraryUrls())
-						if(props.second == Plugins::Status::FAILED_DOWNLOAD)
+					for(const auto &[u, props] : PluginManager::GetPluginLibraryUrls())
+						if(props.second == PluginManager::Status::FAILED_DOWNLOAD)
 							message += "\n" + u + "...";
 					if(!message.empty())
 					{
-						// Note: by using the same dialog handle, we'll re-pop the in-progress dialog later, even if
-						// it had been dismissed; but there are bigger problems.
 						downloadInProgressDialog = DialogPanel::CallFunctionIfOk(this,
 							&PreferencesPanel::ProcessPluginIndex,
 							"Failed to download plugin index:" + message + "\n\nWould you like to try again?");
@@ -363,7 +297,7 @@ void PreferencesPanel::Step()
 			else
 			{
 				if(page == PLUGINS)
-					Plugins::Save();
+					PluginManager::Save();
 				else if(page == LIBRARY)
 				{
 					// After downloading the list, we will need to update the name of the selectedPlugin and redraw.
@@ -410,10 +344,15 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 	else if(key == SDLK_RETURN || ((key == 'i' || key == 'u') && page == LIBRARY))
 		HandleConfirm();
 	else if(key == 'b' || command.Has(Command::MENU) || (key == 'w' && (mod & (KMOD_CTRL | KMOD_GUI))))
-		Exit();
+	{
+		if(page != CONTROLS || CheckExit('b'))
+			Exit();
+	}
 	else if(key == CONTROLS || key == SETTINGS || key == AUDIO)
 	{
-		page = key;
+		if(page != CONTROLS || CheckExit(key))
+			page = key;
+
 		hoverItem.clear();
 		selected = 0;
 
@@ -423,10 +362,8 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 	else if(key == 'o' && page == PLUGINS)
 		Files::OpenUserPluginFolder();
 	else if((key == 'd' || key == SDLK_DELETE) && (page == PLUGINS || page == LIBRARY))
-	{
 		GetUI().Push(DialogPanel::CallFunctionIfOk(this, &PreferencesPanel::DeletePlugin,
 			"Do you really want to delete this plugin?"));
-	}
 	else if((key == 'n' || key == SDLK_PAGEUP)
 		&& ((page == CONTROLS && currentControlsPage < CONTROLS_PAGE_COUNT - 1)
 		|| (page == SETTINGS && currentSettingsPage < SETTINGS_PAGE_COUNT - 1)))
@@ -453,6 +390,8 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 		if(!zones[latest].Value().Has(Command::MENU))
 			Command::SetKey(zones[latest].Value(), 0);
 	}
+	else if(key == 'e' && page == CONTROLS)
+		SelectProfile();
 	else if(key == SDLK_PAGEUP && (page == PLUGINS || page == LIBRARY))
 	{
 		selected = max(0, selected - 20);
@@ -462,7 +401,7 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 	else if(key == SDLK_PAGEDOWN && (page == PLUGINS || page == LIBRARY))
 	{
 		{
-			auto plugins = (page == PLUGINS) ? Plugins::GetPluginsLocked() : Plugins::GetAvailablePluginsLocked();
+			auto plugins = (page == PLUGINS) ? PluginManager::GetInstalledPluginsLocked() : PluginManager::GetOnlinePluginsLocked();
 			selected = min(plugins->size() - 1, selected + 20);
 		}
 		selectedPlugin = GetPluginNameByIndex(selected);
@@ -481,12 +420,13 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 		selectedPlugin = GetPluginNameByIndex(selected);
 
 		if(page == LIBRARY && !downloadedPluginIndex)
-			// Reminder: this is async.
-			ProcessPluginIndex();
+			AskToDownloadPluginLists({});
 
 		// Make sure the render buffers are initialized and are aware of the current UI scale.
 		Resize();
 	}
+	else if(key == 'r' && page == LIBRARY)
+		ShowPluginLibraryUrls();
 	else
 		return false;
 
@@ -514,7 +454,6 @@ bool PreferencesPanel::Click(int x, int y, MouseButton button, int clicks)
 		return true;
 	}
 
-<<<<<<< HEAD
 	if(page == CONTROLS)
 	{
 		for(unsigned index = 0; index < zones.size(); ++index)
@@ -524,11 +463,15 @@ bool PreferencesPanel::Click(int x, int y, MouseButton button, int clicks)
 					GetUI().Push(DialogPanel::CallFunctionIfOk([this, index]()
 						{
 							this->editing = this->selected = index;
+							GetUI().SetCaptureAllKeyboardInput(true);
 						},
 						"Rebinding this key will change the keypress you need to access this menu. "
 						"You really shouldn't rebind this unless needed.", true));
 				else
+				{
 					editing = selected = index;
+					GetUI().SetCaptureAllKeyboardInput(true);
+				}
 			}
 	}
 	else if(page == SETTINGS)
@@ -536,39 +479,11 @@ bool PreferencesPanel::Click(int x, int y, MouseButton button, int clicks)
 		for(const auto &zone : prefZones)
 			if(zone.Contains(point))
 			{
-				HandleSettingsString(zone.Value(), point);
+				HandleSettingsString(zone.Value());
 				break;
 			}
 	}
 	else if(page == PLUGINS || page == LIBRARY)
-=======
-	for(unsigned index = 0; index < zones.size(); ++index)
-		if(zones[index].Contains(point))
-		{
-			if(zones[index].Value().Has(Command::MENU))
-				GetUI().Push(DialogPanel::CallFunctionIfOk([this, index]()
-					{
-						this->editing = this->selected = index;
-						GetUI().SetCaptureAllKeyboardInput(true);
-					},
-					"Rebinding this key will change the keypress you need to access this menu. "
-					"You really shouldn't rebind this unless needed.", true));
-			else
-			{
-				editing = selected = index;
-				GetUI().SetCaptureAllKeyboardInput(true);
-			}
-		}
-
-	for(const auto &zone : prefZones)
-		if(zone.Contains(point))
-		{
-			HandleSettingsString(zone.Value());
-			break;
-		}
-
-	if(page == 'p')
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 	{
 		// Don't handle clicks outside of the clipped area.
 		const Interface *pluginUi = GameData::Interfaces().Get("plugins");
@@ -582,7 +497,7 @@ bool PreferencesPanel::Click(int x, int y, MouseButton button, int clicks)
 				{
 					selectedPlugin = zone.Value();
 					selected = index;
-					RenderPluginDescription();
+					RenderSelectedPluginDescription();
 					break;
 				}
 				index++;
@@ -726,7 +641,7 @@ void PreferencesPanel::Resize()
 		Rectangle pluginListBox = pluginUi->GetBox("plugin list");
 		pluginListClip = make_unique<RenderBuffer>(pluginListBox.Dimensions());
 		Draw();
-		RenderPluginDescription();
+		RenderSelectedPluginDescription();
 		ScrollSelectedPlugin();
 	}
 }
@@ -1151,15 +1066,12 @@ void PreferencesPanel::DrawPlugins()
 	int firstY = pluginListClip->Top();
 	table.DrawAt(Point(0, firstY - static_cast<int>(pluginListScroll.AnimatedValue())));
 
-<<<<<<< HEAD
-	auto iPlugins = Plugins::GetPluginsLocked();
+	auto iPlugins = PluginManager::GetInstalledPluginsLocked();
 	pluginListScroll.SetMaxValue(iPlugins->size() * 20);
 	int i = 0;
 	for(const auto &it : *iPlugins)
-=======
-	for(const auto &plugin : PluginManager::Get() | views::values)
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 	{
+		const auto &plugin = it.second;
 		if(!plugin.IsValid())
 			continue;
 
@@ -1190,11 +1102,6 @@ void PreferencesPanel::DrawPlugins()
 		Rectangle spriteBounds = Rectangle::FromCorner(corner, Point(20., 20.));
 		SpriteShader::Draw(sprite, spriteBounds.Center());
 
-		// Only include the zone as clickable if it's within the drawing area.
-		bool displayed = table.GetPoint().Y() > pluginListClip->Top() - 20 &&
-			table.GetPoint().Y() < pluginListClip->Bottom() - table.GetRowBounds().Height() + 20;
-<<<<<<< HEAD
-
 		if(plugin.HasChanged())
 		{
 			table.Draw(plugin.name, isSelected ? Color::Multiply(1.2, restart) : restart);
@@ -1202,32 +1109,30 @@ void PreferencesPanel::DrawPlugins()
 			if(plugin.removed)
 				table.DrawStrikethrough(isSelected ? Color::Multiply(1.2, restart) : restart);
 		}
-=======
-		if(displayed)
-			AddZone(zoneBounds, [&]() { PluginManager::TogglePlugin(plugin.name); });
-		if(isSelected)
-			table.Draw(plugin.name, bright);
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 		else
 			table.Draw(plugin.name, isSelected ? bright : medium);
+
+		// Only include the zone as clickable if it's within the drawing area.
+		bool displayed = table.GetPoint().Y() > pluginListClip->Top() - 20 &&
+			table.GetPoint().Y() < pluginListClip->Bottom() - table.GetRowBounds().Height() + 20;
 
 		if(displayed)
 		{
 			Rectangle zoneBounds = spriteBounds + pluginListBox.Center();
-			AddZone(zoneBounds, [name = plugin.name](){ Plugins::TogglePlugin(name); });
+			AddZone(zoneBounds, [name = plugin.name](){ PluginManager::TogglePlugin(name); });
 			if(isSelected || plugin.name == hoverItem)
 			{
 				AddZone(boundsUp + pluginListBox.Center(), [this, i]
 				{
-					selected = Plugins::Move(i, -1);
+					selected = PluginManager::Move(i, -1);
 					selectedPlugin = GetPluginNameByIndex(selected);
-					RenderPluginDescription();
+					RenderSelectedPluginDescription();
 				});
 				AddZone(boundsDown + pluginListBox.Center(), [this, i]
 				{
-					selected = Plugins::Move(i, 1);
+					selected = PluginManager::Move(i, 1);
 					selectedPlugin = GetPluginNameByIndex(selected);
-					RenderPluginDescription();
+					RenderSelectedPluginDescription();
 				});
 			}
 		}
@@ -1302,7 +1207,6 @@ void PreferencesPanel::DrawPlugins()
 
 void PreferencesPanel::DrawPluginInstalls()
 {
-<<<<<<< HEAD
 	if(!downloadedPluginIndex)
 		return;
 
@@ -1332,8 +1236,8 @@ void PreferencesPanel::DrawPluginInstalls()
 	table.DrawAt(Point(0, firstY - static_cast<int>(pluginListScroll.AnimatedValue())));
 
 	int i = 0;
-	auto iPlugins = Plugins::GetPluginsLocked();
-	auto aPlugins = Plugins::GetAvailablePluginsLocked();
+	auto iPlugins = PluginManager::GetInstalledPluginsLocked();
+	auto aPlugins = PluginManager::GetOnlinePluginsLocked();
 	pluginListScroll.SetMaxValue(aPlugins->size() * 20);
 	for(const auto &it : *aPlugins)
 	{
@@ -1394,7 +1298,7 @@ void PreferencesPanel::DrawPluginInstalls()
 				{
 					selected = i;
 					selectedPlugin = GetPluginNameByIndex(selected);
-					RenderPluginDescription();
+					RenderSelectedPluginDescription();
 					HandleConfirm();
 				});
 			}
@@ -1404,7 +1308,7 @@ void PreferencesPanel::DrawPluginInstalls()
 				{
 					selected = i;
 					selectedPlugin = GetPluginNameByIndex(selected);
-					RenderPluginDescription();
+					RenderSelectedPluginDescription();
 				});
 			}
 		}
@@ -1476,15 +1380,11 @@ void PreferencesPanel::DrawPluginInstalls()
 
 
 
-// Render the plugin description into the pluginDescriptionBuffer.
-void PreferencesPanel::RenderPluginDescription()
+// Render the selected plugin's description into the pluginDescriptionBuffer.
+void PreferencesPanel::RenderSelectedPluginDescription()
 {
-	auto plugins = (page == PLUGINS) ? Plugins::GetPluginsLocked() : Plugins::GetAvailablePluginsLocked();
+	auto plugins = (page == PLUGINS) ? PluginManager::GetInstalledPluginsLocked() : PluginManager::GetOnlinePluginsLocked();
 	if(auto *plugin = plugins->Find(selectedPlugin))
-=======
-	const Plugin *plugin = PluginManager::Get().Find(pluginName);
-	if(plugin)
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 		RenderPluginDescription(*plugin);
 	else
 		pluginDescriptionBuffer.reset();
@@ -1492,7 +1392,7 @@ void PreferencesPanel::RenderPluginDescription()
 
 
 
-// Render the plugin description into the pluginDescriptionBuffer.
+// Render the provided plugin's description into the pluginDescriptionBuffer.
 void PreferencesPanel::RenderPluginDescription(const Plugin &plugin)
 {
 	const Color &medium = *GameData::Colors().Get("medium");
@@ -1577,18 +1477,45 @@ void PreferencesPanel::DrawTooltips()
 void PreferencesPanel::Exit() const
 {
 	GetUI().SetCaptureAllKeyboardInput(false);
-	if(Command::MENU.HasConflict() || !Command::MENU.HasBinding())
-	{
-		GetUI().Push(DialogPanel::Info("Menu keybind is not bound or has conflicts."));
-		return;
-	}
-
-	Command::SaveSettings(Files::Config() / "keys.txt");
 
 	if(recacheDeadlines)
 		player.CacheMissionInformation(true);
 
 	GetUI().Pop(this);
+}
+
+
+
+bool PreferencesPanel::CheckExit(SDL_Keycode nextAction)
+{
+	if(Command::HasUnsavedChanges())
+	{
+		string message;
+		if(Command::MENU.HasConflict() || !Command::MENU.HasBinding())
+			message = "The \"Show main menu\" keybind is not bound or has conflicts. "
+				"A profile cannot be saved without a valid menu keybind.\n";
+		else
+			message = "Select \"Save\" to save your changes. "
+				"A custom profile may not have the same name as a default profile.\n";
+
+		GetUI().Push(DialogPanel::MultiButtonDialog(this, message +
+			"Select \"Discard\" to revert all unsaved changes.\n" +
+			"Select \"Cancel\" to close this dialog and make further changes.",
+			Command::Name(),
+			DialogPanel::FunctionButton(this, "Save", 's', &PreferencesPanel::RequestSaveControls,
+				&PreferencesPanel::CanSave),
+			DialogPanel::FunctionButton("Discard", 'd',
+				[this](const string &profileName) -> bool { return DiscardControlChanges(profileName); },
+				// You cannot discard and leave if you don't have an active copy.
+				// This can happen if you delete the profile that was your active copy.
+				[](const string &profileName) -> bool { return Command::HasActiveCopy(); })
+			));
+
+		// Note: While this dialog is modal, this code is non-blocking, so we need to prime the next action.
+		postDialogAction = nextAction;
+		return false;
+	}
+	return true;
 }
 
 
@@ -1618,11 +1545,11 @@ void PreferencesPanel::HandleUp(Uint16 mod)
 	case PLUGINS:
 	case LIBRARY:
 		if(mod & KMOD_SHIFT)
-			selected = Plugins::Move(selected, -1);
+			selected = PluginManager::Move(selected, -1);
 		else
 			selected = max(0, selected - 1);
 		selectedPlugin = GetPluginNameByIndex(selected);
-		RenderPluginDescription();
+		RenderSelectedPluginDescription();
 		ScrollSelectedPlugin();
 		break;
 	default:
@@ -1648,11 +1575,11 @@ void PreferencesPanel::HandleDown(Uint16 mod)
 	case PLUGINS:
 	case LIBRARY:
 		if(mod & KMOD_SHIFT)
-			selected = Plugins::Move(selected, 1);
+			selected = PluginManager::Move(selected, 1);
 		else
 			selected = min(selected + 1, static_cast<int>(pluginZones.size() - 1));
 		selectedPlugin = GetPluginNameByIndex(selected);
-		RenderPluginDescription();
+		RenderSelectedPluginDescription();
 		ScrollSelectedPlugin();
 		break;
 	default:
@@ -1670,22 +1597,14 @@ void PreferencesPanel::HandleConfirm()
 		editing = selected;
 		GetUI().SetCaptureAllKeyboardInput(true);
 		break;
-<<<<<<< HEAD
 	case SETTINGS:
-		HandleSettingsString(selectedItem, Screen::Dimensions() / 2.);
-		break;
-	case PLUGINS:
-		Plugins::TogglePlugin(selectedPlugin);
-=======
-	case 's':
 		HandleSettingsString(selectedItem);
 		break;
-	case 'p':
+	case PLUGINS:
 		PluginManager::TogglePlugin(selectedPlugin);
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 		break;
 	case LIBRARY:
-		installFeedbacks.emplace_back(Plugins::InstallOrUpdate(selectedPlugin));
+		installFeedbacks.emplace_back(PluginManager::InstallOrUpdate(selectedPlugin));
 		break;
 	default:
 		break;
@@ -1694,12 +1613,368 @@ void PreferencesPanel::HandleConfirm()
 
 
 
+void PreferencesPanel::SaveControls(const string &profileName)
+{
+	Command::RenameProfile(profileName);
+	Command::ActivateWorkingCopy();
+	GameData::SaveCommands();
+	DoKey(postDialogAction);
+	postDialogAction = '\0';
+}
+
+
+
+bool PreferencesPanel::CanSave(const string &profileName) {
+	// Return false if the profileName isn't a valid file name.
+	// Default profile names contain a : which is an invalid character, so we automatically
+	// prevent players from saving profiles matching a default name with this method.
+	if(profileName.empty() || !Files::IsValid(profileName))
+		return false;
+	// Prevent saving control profile with a conflict or missing binding for the MENU key.
+	if(Command::MENU.HasConflict() || !Command::MENU.HasBinding())
+		return false;
+	return true;
+}
+
+
+
+bool PreferencesPanel::RequestSaveControls(const string &profileName)
+{
+	if(!CanSave(profileName))
+		return false;
+
+	// Double-check if the file already exist before overwriting.
+	if(Files::Exists(Files::Config() / "controls" / (profileName + ".txt")))
+	{
+		GetUI().Push(DialogPanel::CallFunctionOnExit(
+			[this, profileName](bool yes) -> void
+			{
+				if(yes)
+					SaveControls(profileName);
+			},
+			"Are you sure you want to save over top of the selected controls profile file, \""
+			+ profileName + "\"?", Truncate::NONE, true));
+		return false;
+	}
+	else
+	{
+		SaveControls(profileName);
+		// Close dialog.
+		return true;
+	}
+}
+
+
+
+bool PreferencesPanel::DiscardControlChanges(const string &profileName)
+{
+	Command::DiscardWorkingCopy();
+	DoKey(postDialogAction);
+	postDialogAction = '\0';
+
+	// Close dialog.
+	return true;
+}
+
+
+
+void PreferencesPanel::UpdateAvailableProfiles()
+{
+	immutableProfiles.clear();
+	availableProfiles.clear();
+	profilePaths.clear();
+
+	for(const auto &path : Files::List(Files::Resources() / "controls"))
+	{
+		// Skip any files that aren't text files.
+		if(path.extension() != ".txt")
+			continue;
+
+		string profileName = "Default: " + Files::NameNoExtension(path);
+		immutableProfiles.emplace_back(profileName);
+		availableProfiles.emplace_back(profileName);
+		profilePaths.emplace(profileName, path);
+	}
+	for(const auto &path : Files::List(Files::Config() / "controls"))
+	{
+		// Skip any files that aren't text files.
+		if(path.extension() != ".txt")
+			continue;
+
+		string profileName = Files::NameNoExtension(path);
+		availableProfiles.emplace_back(profileName);
+		profilePaths.emplace(profileName, path);
+	}
+}
+
+
+
+void PreferencesPanel::SelectProfile()
+{
+	UpdateAvailableProfiles();
+	modalListDialog.reset(ListDialogPanel::ShowList(
+		"Select a saved controls profile:",
+		availableProfiles,
+		Command::Name(),
+		DialogPanel::FunctionButton(this, "Load", 'l', &PreferencesPanel::LoadProfile),
+		DialogPanel::FunctionButton(this, "Delete", SDLK_DELETE,
+			&PreferencesPanel::DeleteProfile, &PreferencesPanel::IsUserProfile)
+	));
+	GetUI().Push(modalListDialog);
+}
+
+
+
+bool PreferencesPanel::LoadProfile(const string &profileName)
+{
+	auto search = profilePaths.find(profileName);
+	if(search != profilePaths.end())
+	{
+		// Load this profile, then save it as your most recent controls.
+		Command::LoadSettings(search->second, profileName);
+		GameData::SaveCommands();
+	}
+	else
+		// Unable to load, leave dialog open.
+		return false;
+
+	// Close the dialog.
+	return true;
+}
+
+
+
+bool PreferencesPanel::IsUserProfile(const string &profileName)
+{
+	for(const string &name : immutableProfiles)
+		if(name == profileName)
+			return false;
+	return true;
+}
+
+
+
+bool PreferencesPanel::DeleteProfile(const string &profileName)
+{
+	selectedItem = profileName;
+	GetUI().Push(DialogPanel::CallFunctionIfOk([this]() -> void {
+			// Delete user profile:
+			auto search = profilePaths.find(selectedItem);
+			if(search != profilePaths.end())
+			{
+				// If the current active profile is deleted, make it a working copy
+				// so that a prompt to save is issued.
+				if(selectedItem == Command::Name())
+					Command::DiscardActiveCopy();
+
+				bool failed = false;
+				Files::Delete(search->second);
+				failed |= Files::Exists(search->second);
+
+				if(failed)
+					GetUI().Push(DialogPanel::Info("Deleting pilot files failed."));
+
+				UpdateAvailableProfiles();
+				modalListDialog->UpdateList(availableProfiles);
+			}
+		},
+		"Are you sure you want to delete the selected controls profile file, \""
+		+ profileName + "\"?", 1, Truncate::NONE, true));
+
+	// Keep the dialog open.
+	return false;
+
+}
+
+
+
+bool PreferencesPanel::IsUserPluginIndex(const string &selectedUrl)
+{
+	auto pluginUrls = PluginManager::GetPluginLibraryUrls();
+	int count = 0;
+	for(const auto &[url, props] : pluginUrls)
+	{
+		if(url == selectedUrl && props.first == PluginManager::Source::GAME_RESOURCE)
+			return false;
+		if(props.second != PluginManager::Status::DELETED)
+			++count;
+	}
+	return count ? true : false;
+}
+
+
+
+bool PreferencesPanel::CanDeletePluginIndexUrl(const string &)
+{
+	for(const auto &[url, props] : PluginManager::GetPluginLibraryUrls())
+		if(props.second != PluginManager::Status::DELETED)
+			return true;
+	return false;
+}
+
+
+
+string PreferencesPanel::HoverPluginIndex(const string &url)
+{
+	return (IsUserPluginIndex(url) ? "User profile" : "Game resource") + ("\n" + url);
+}
+
+
+
+void PreferencesPanel::ShowPluginLibraryUrls()
+{
+	vector<string> pluginLibraryList;
+	for(const auto &[url, props] : PluginManager::GetPluginLibraryUrls())
+		if(props.second != PluginManager::Status::DELETED)
+			pluginLibraryList.emplace_back(url);
+	// In order to leave this dialog open and update the list, we need to keep a handle for it in memory
+	// and also make sure that we don't try to open more than one of it.
+	string defaultSelection = pluginLibraryList.empty() ? "" : pluginLibraryList.front();
+	editUrlListDialog = ListDialogPanel::ShowList(this,
+		"Plugin Library URLs:", pluginLibraryList, defaultSelection,
+		DialogPanel::FunctionButton(this, "Done", 's', &PreferencesPanel::AskToDownloadPluginLists),
+		DialogPanel::FunctionButton(this, "Add", 'a', &PreferencesPanel::AskAddPluginIndexUrl),
+		DialogPanel::FunctionButton(this, "Edit", 'e',
+			&PreferencesPanel::AskEditPluginIndexUrl, &PreferencesPanel::IsUserPluginIndex),
+		DialogPanel::FunctionButton(this, "Delete", 'd',
+			&PreferencesPanel::AskDeletePluginIndexUrl, &PreferencesPanel::CanDeletePluginIndexUrl),
+		&PreferencesPanel::HoverPluginIndex, 100, true);
+	GetUI().Push(editUrlListDialog);
+}
+
+
+
+void PreferencesPanel::RefreshPluginIndexUrls() const
+{
+	vector<string> pluginLibraryList;
+	for(const auto &[u, props] : PluginManager::GetPluginLibraryUrls())
+		if(props.second != PluginManager::Status::DELETED)
+			pluginLibraryList.emplace_back(u);
+	editUrlListDialog->UpdateList(pluginLibraryList);
+}
+
+
+
+void PreferencesPanel::DeleteSelectedPluginIndexUrl()
+{
+	if(PluginManager::DeleteLibraryUrl(selectedItem))
+		RefreshPluginIndexUrls();
+	else
+		UI::PlaySound(UI::UISound::FAILURE);
+}
+
+
+
+bool PreferencesPanel::AddPluginIndexUrl(const string &url)
+{
+	PluginManager::Source src = PluginManager::Source::USER;
+	// handle the case of re-adding game resource by retaining the source type for existng urls:
+	for(const auto &[u, props] : PluginManager::GetPluginLibraryUrls())
+		if(u == url)
+		{
+			src = props.first;
+			break;
+		}
+	PluginManager::AddLibraryUrl(url, src);
+	selectedItem = url;
+	RefreshPluginIndexUrls();
+	return true;
+}
+
+
+bool PreferencesPanel::UpdatePluginIndexUrl(const string &url)
+{
+	// delete selected (different from the new value: url) and then add the url (new url, new status)
+	// Note: don't call DeleteLibraryUrl on a GameResource and expect this to work!
+	if(PluginManager::DeleteLibraryUrl(selectedItem))
+	{
+		AddPluginIndexUrl(url);
+
+		selectedItem = url;
+		RefreshPluginIndexUrls();
+	}
+	return true;
+}
+
+
+
+bool PreferencesPanel::AskDeletePluginIndexUrl(const string &url)
+{
+	selectedItem = url;  // we will need this in a moment and it's not otherwise used
+	GetUI().Push(DialogPanel::CallFunctionIfOk(this, &PreferencesPanel::DeleteSelectedPluginIndexUrl,
+		"Do you really want to delete this url?\n" + url,
+		Truncate::NONE, false, 50, true // wide
+	));
+	return false;
+}
+
+
+
+bool PreferencesPanel::AskAddPluginIndexUrl(const string & /* notUsed */)
+{
+	string editUrl = "https://<your library>.json";
+	// Suggest the first DELETED Game Resource if applicable:
+	for(const auto &[u, props] : PluginManager::GetPluginLibraryUrls())
+		if(props.second == PluginManager::Status::DELETED)
+		{
+			editUrl = u;
+			break;
+		}
+	return AskForPluginIndexUrl(editUrl, [&](const string &s) -> bool {return AddPluginIndexUrl(s);});
+}
+
+
+
+bool PreferencesPanel::AskEditPluginIndexUrl(const string &url)
+{
+	selectedItem = url;
+	return AskForPluginIndexUrl(url, [&](const string &s) -> bool {return UpdatePluginIndexUrl(s);});
+}
+
+
+
+bool PreferencesPanel::AskForPluginIndexUrl(const string &url, std::function<bool(const std::string &)> buttonAction)
+{
+	string editUrl = url;
+	GetUI().Push(DialogPanel::MultiButtonDialog(this,
+		"This should start with \"http\" and end with \".json\"", editUrl,
+		DialogPanel::FunctionButton("OK", 's', buttonAction,
+			// Validate: http ... .json
+			[](const string &s) -> bool
+			{
+				return s.starts_with("http") && s.ends_with(".json");
+			}),
+		DialogPanel::CANCEL_BUTTON,
+		nullopt, // DialogPanel::CLEAR_BUTTON,
+		nullopt, -1, true
+	));
+	return false;
+}
+
+
+
+// This accepts a string so that the function's signature matches that of a FunctionButton.buttonAction
+bool PreferencesPanel::AskToDownloadPluginLists(const string &)
+{
+	GetUI().Push(DialogPanel::MultiButtonDialog(this,
+		"Press \"Download\" to retrieve the plugin library URLs. Or \"Skip\" and review the list.", "",
+		DialogPanel::FunctionButton("_Skip", 's', [](const std::string &) -> bool{return true;}),
+		DialogPanel::FunctionButton("_", 'r', [](const std::string &) -> bool{return true;}),
+		DialogPanel::FunctionButton("_Download", 'd',
+			[this](const std::string &) -> bool { ProcessPluginIndex(); return true; }),
+		nullopt, -1, false, DialogPanel::InputType::NONE
+	));
+	return true;
+}
+
+
+
 string PreferencesPanel::GenerateDownloadMessage()
 {
 	string message;
-	for(const auto &[url, props] : Plugins::GetPluginLibraryUrls())
+	for(const auto &[url, props] : PluginManager::GetPluginLibraryUrls())
 	{
-		if(props.second != Plugins::Status::DOWNLOADED)
+		if(props.second != PluginManager::Status::DOWNLOADED && props.second != PluginManager::Status::DELETED)
 			message += "\n" + url + "...";
 	}
 	if(!message.empty())
@@ -1711,24 +1986,39 @@ string PreferencesPanel::GenerateDownloadMessage()
 
 void PreferencesPanel::ProcessPluginIndex()
 {
+	// This location for this action is opportunistic. Rather than adding another 2-line function.
+	PluginManager::SaveUrlList();
+
 	int libraryIdx = 0;
-	for(const auto &[url, props] : Plugins::GetPluginLibraryUrls())
+	for(const auto &[url, props] : PluginManager::GetPluginLibraryUrls())
 	{
-		// If this index has not already been fetched, download it. This allows us to call
-		// ProcessPluginIndex multiple times, e.g. if prompted to redownload
-		installFeedbacks.emplace_back(
-			// Note: async, cannot work with fonts (or GUI), or the loop variable in a writable fashion
-			async(launch::async, [&, url, libraryIdx, installed = props.second]() noexcept -> string
-			{
-				string filename = "plugins" + to_string(libraryIdx) + ".json";
-				auto path = Files::Config() / filename;
-				if(installed != Plugins::Status::DOWNLOADED)
-					if(!Plugins::Download(url, path))
-						return "redownload:" + url;
-				Plugins::LoadAvailablePlugins(queue, path);
-				return "downloaded:" + url;
-			})
-		);
+		if(props.second != PluginManager::Status::DELETED)
+			// If this index has not already been fetched, download it. This allows us to call
+			// ProcessPluginIndex multiple times, e.g. if prompted to redownload
+			installFeedbacks.emplace_back(
+				// Note: async, cannot work with fonts (or GUI), or the loop variable in a writable fashion
+				async(launch::async, [&, url, libraryIdx, installed = props.second]() noexcept -> string
+				{
+					string filename = "plugins" + to_string(libraryIdx) + ".json";
+					auto path = Files::Config() / filename;
+					if(installed != PluginManager::Status::DOWNLOADED && installed != PluginManager::Status::DELETED)
+						if(!PluginManager::Download(url, path))
+							return "redownload:" + url;
+					// Crashed after testing with value: `https://asdf`
+					// TODO: handle this better than crashing // add a test
+					// 2026-04-15 20:44:35 | E | curl_easy_perform() failed: Could not resolve hostname
+					// terminate called after throwing an instance of 'nlohmann::json_abi_v3_12_0::detail::parse_error'
+					//   what():  [json.exception.parse_error.101] parse error at line 1, column 1:
+					//   attempting to parse an empty input; check that your input string or stream contains
+					//   the expected JSON
+					// 2026-04-15 20:44:35 | E | curl_easy_perform() failed: Could not resolve hostname
+					// terminate called recursively
+					// Signal: SIGABRT (Aborted)
+
+					PluginManager::LoadOnlinePlugins(queue, path);
+					return "downloaded:" + url;
+				})
+			);
 		++libraryIdx;
 	}
 
@@ -1747,10 +2037,10 @@ void PreferencesPanel::ScrollSelectedPlugin()
 	int scrollTo = selected;
 	int dy = scrollTo * 20 - static_cast<int>(pluginListScroll.Value()) - 10;
 	if(dy < 0)
-		pluginListScroll.Scroll(dy, 5);
+		pluginListScroll.Scroll(dy, -Preferences::ScrollSpeed());
 	dy = scrollTo * 20 - static_cast<int>(pluginListClip->Height() - 30) - static_cast<int>(pluginListScroll.Value());
 	if(dy > 0)
-		pluginListScroll.Scroll(dy, 5);
+		pluginListScroll.Scroll(dy, Preferences::ScrollSpeed());
 }
 
 
@@ -1760,7 +2050,7 @@ void PreferencesPanel::DoSearch(const string &search)
 	// Keep our last search for repeat searching.
 	searchFor = search;
 	{
-		auto plugins = (page == PLUGINS) ? Plugins::GetPluginsLocked() : Plugins::GetAvailablePluginsLocked();
+		auto plugins = (page == PLUGINS) ? PluginManager::GetInstalledPluginsLocked() : PluginManager::GetOnlinePluginsLocked();
 
 		// Handle case of no plugins in list.
 		if(plugins->empty())
@@ -1804,7 +2094,7 @@ void PreferencesPanel::DoSearch(const string &search)
 		}
 	}
 
-	RenderPluginDescription();
+	RenderSelectedPluginDescription();
 	ScrollSelectedPlugin();
 	Draw();
 }
@@ -1814,7 +2104,7 @@ void PreferencesPanel::DoSearch(const string &search)
 string PreferencesPanel::GetPluginNameByIndex(int findIndex) const
 {
 	int index = 0;
-	auto plugins = (page == PLUGINS) ? Plugins::GetPluginsLocked() : Plugins::GetAvailablePluginsLocked();
+	auto plugins = (page == PLUGINS) ? PluginManager::GetInstalledPluginsLocked() : PluginManager::GetOnlinePluginsLocked();
 	for(const auto &it : *plugins)
 	{
 		if(index == findIndex)
@@ -1830,9 +2120,9 @@ void PreferencesPanel::DeletePlugin()
 {
 	if(!selectedPlugin.empty())
 	{
-		string message = Plugins::DeletePlugin(selectedPlugin);
+		string message = PluginManager::DeletePlugin(selectedPlugin);
 		if(message.empty())
-			Plugins::Save();
+			PluginManager::Save();
 		else
 			GetUI().Push(DialogPanel::Info(message));
 		selectedPlugin = GetPluginNameByIndex(selected);

@@ -80,15 +80,6 @@ public:
 
 
 private:
-<<<<<<< HEAD
-=======
-	void Wrap();
-	void AdjustLine(size_t &lineBegin, int &lineWidth, bool isEnd);
-	int Space(char c) const;
-
-
-private:
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 	// The returned text is a series of words and (x, y) positions:
 	class Word {
 	public:
@@ -111,8 +102,8 @@ private:
 	};
 
 
+
 private:
-	void SetText(const char *it, size_t length);
 	void Wrap();
 	void AdjustLine(size_t &lineBegin, int &lineWidth, bool isEnd);
 	int BreakWord(const Word &word, int &chunkWidth);

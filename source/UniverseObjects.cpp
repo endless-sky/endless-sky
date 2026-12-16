@@ -21,11 +21,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Information.h"
 #include "Logger.h"
 #include "PlayerInfo.h"
-<<<<<<< HEAD
-#include "Plugins.h"
-#include "image/Sprite.h"
-=======
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 #include "image/SpriteSet.h"
 #include "TaskQueue.h"
 
@@ -36,7 +31,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <set>
 #include <utility>
 #include <vector>
-
 
 using namespace std;
 

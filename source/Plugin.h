@@ -1,4 +1,4 @@
-/* Plugin.h
+/* Plugins.h
 Copyright (c) 2022 by Sam Gleske (samrocketman on GitHub)
 
 Endless Sky is free software: you can redistribute it and/or modify it under the
@@ -15,19 +15,16 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-<<<<<<< HEAD:source/Plugins.h
 #include "LockedOrderedSet.h"
 #include "TaskQueue.h"
 
-=======
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/Plugin.h
 #include <filesystem>
 #include <future>
 #include <set>
 #include <string>
 #include <vector>
 
-<<<<<<< HEAD:source/Plugins.h
+
 // Plugin class represents information about a single plugin.
 // Concepts:
 //  - Plugins are consumed by the game on start-up, this translates to `inUse = true`.
@@ -38,16 +35,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 //    - On install: mark desired state as enabled
 class Plugin {
 public:
-	struct PluginDependencies {
-=======
-
-
-// Represents information about a single plugin.
-class Plugin {
-public:
 	class PluginDependencies {
 	public:
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/Plugin.h
 		// Checks if there are any dependencies of any kind.
 		bool IsEmpty() const;
 		// Checks if there are any duplicate dependencies. E.g. the same dependency in both required and conflicted.
@@ -63,8 +52,6 @@ public:
 		// The plugins, if any, which can't be run alongside this plugin.
 		std::set<std::string> conflicted;
 	};
-
-<<<<<<< HEAD:source/Plugins.h
 
 public:
 	// Attempt to load a plugin at the given path.
@@ -90,19 +77,7 @@ public:
 	void SetDesiredState(bool newDesiredState);
 	void SetVersion(const std::string &newVersion);
 
-
 protected:
-=======
-
-public:
-	// Checks whether this plugin is valid, i.e. whether it exists.
-	bool IsValid() const;
-	// Constructs a description of the plugin from its name, tags, dependencies, etc.
-	std::string CreateDescription() const;
-
-
-public:
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/Plugin.h
 	// The name that identifies this plugin.
 	std::string name;
 	// The path to the plugin's folder.
@@ -140,74 +115,6 @@ public:
 	// If this plugin has been updated (version on start-up no longer matches the files on disk)
 	bool updated = false;
 
-	friend class Plugins;
+	friend class PluginManager;
 	friend class PreferencesPanel;
 };
-<<<<<<< HEAD:source/Plugins.h
-
-
-
-// Tracks enabled and disabled plugins for loading plugin data or skipping it.
-// This object is updated by toggling plugins in the Preferences UI.
-class Plugins {
-public:
-	enum class Status {
-		NOT_DOWNLOADED,
-		FAILED_DOWNLOAD,
-		DOWNLOADED,
-	};
-
-
-	enum class Source {
-		GAME_RESOURCE,
-		USER,
-	};
-
-
-public:
-	// Attempt to load a plugin at the given path.
-	static std::string Load(const std::filesystem::path &path);
-	static void LoadAvailablePlugins(TaskQueue &queue, const std::filesystem::path &pluginsJsonPath);
-	static void LoadSettings();
-	static void Save();
-
-	static void LoadUrlList();
-
-	static void SaveUrlList();
-
-	static void UpdateUrlStatus(const std::string & url, Status installed);
-	static void AddLibraryUrl(const std::string & url, Source source = Source::GAME_RESOURCE,
-		Status installed = Status::NOT_DOWNLOADED);
-	static OrderedSet<std::pair<Source, Status>> GetPluginLibraryUrls();
-
-	// Whether the path points to a valid plugin.
-	static bool IsPlugin(const std::filesystem::path &path);
-	// Returns true if any plugin enabled or disabled setting has changed since
-	// launched via user preferences.
-	static bool HasChanged();
-	// Returns true if there is active install/update activity.
-	static bool DownloadingInBackground();
-
-	// For consistent handling of mutex locks on the sets of plugins (installed/available) between contexts.
-	// Usage:
-	//     auto iPlugins = Plugins::GetPluginsLocked();
-	//     iPlugins->Get(...) or iPlugins->Find(...)
-	// Returns the list of plugins that have been identified in the online plugin library.
-	static LockedOrderedSet<Plugin> GetAvailablePluginsLocked();
-	// Returns the list of plugins that have been identified by the game.
-	static LockedOrderedSet<Plugin> GetPluginsLocked();
-
-	// Re-order the installed plugins list by moving the Plugin at index `index` by `offset` (positive toward back).
-	static int Move(int index, int offset);
-
-	// Toggles enabling or disabling a plugin for the next game restart.
-	static void TogglePlugin(const std::string &name);
-
-	// Install, update or delete a plugin.
-	static std::future<std::string> InstallOrUpdate(const std::string &name);
-	static std::string DeletePlugin(const std::string &name);
-
-	static bool Download(const std::string &url, const std::filesystem::path &location);
-};
-=======
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998:source/Plugin.h

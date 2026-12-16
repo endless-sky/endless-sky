@@ -16,11 +16,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #pragma once
 
 #include "Body.h"
-<<<<<<< HEAD
-
-=======
 #include "Orbit.h"
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 #include "RandomEvent.h"
 
 class Hazard;

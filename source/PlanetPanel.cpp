@@ -15,12 +15,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "PlanetPanel.h"
 
-<<<<<<< HEAD
-#include "text/Alignment.h"
-=======
 #include "Information.h"
 
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 #include "audio/Audio.h"
 #include "BankPanel.h"
 #include "Command.h"
@@ -32,7 +28,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameData.h"
 #include "Gamerules.h"
 #include "HiringPanel.h"
-#include "Information.h"
 #include "Interface.h"
 #include "MapDetailPanel.h"
 #include "MessageLogPanel.h"

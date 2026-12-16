@@ -181,6 +181,8 @@ target_sources(EndlessSkyLib PRIVATE
 	ItemInfoDisplay.cpp
 	ItemInfoDisplay.h
 	JumpType.h
+	ListDialogPanel.cpp
+	ListDialogPanel.h
 	Logger.cpp
 	Logger.h
 	LoadingCircle.cpp
@@ -189,7 +191,6 @@ target_sources(EndlessSkyLib PRIVATE
 	LoadPanel.h
 	LocationFilter.cpp
 	LocationFilter.h
-	LockedOrderedSet.h
 	LogbookPanel.cpp
 	LogbookPanel.h
 	MainPanel.cpp
@@ -241,13 +242,9 @@ target_sources(EndlessSkyLib PRIVATE
 	News.h
 	OptionalInputDialogPanel.cpp
 	OptionalInputDialogPanel.h
-<<<<<<< HEAD
-	OrderedSet.h
-=======
 	Orbit.cpp
 	Orbit.h
 	OrderedMap.h
->>>>>>> 73355fa8633aa427707724df0207b9e05c282998
 	Outfit.cpp
 	Outfit.h
 	OutfitInfoDisplay.cpp
