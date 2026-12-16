@@ -15,7 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "Body.h"
+#include "Drawable.h"
 
 #include "Angle.h"
 #include "audio/SoundCategory.h"
