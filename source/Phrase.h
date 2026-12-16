@@ -15,7 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "WeightedList.h"
+#include "data_structures/WeightedList.h"
 
 #include <string>
 #include <utility>
