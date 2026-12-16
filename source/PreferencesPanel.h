@@ -85,9 +85,7 @@ private:
 
 	// Callbacks related to managing controls profiles.
 	void SaveControls(const std::string &profileName);
-
 	bool CanSave(const std::string &profileName);
-
 	bool RequestSaveControls(const std::string& profileName);
 	bool DiscardControlChanges(const std::string &profileName);
 
@@ -123,8 +121,11 @@ private:
 	// Delete a plugin that has been marked to be removed.
 	void DeletePlugin();
 
+
+
 private:
 	PlayerInfo &player;
+
 	// Determine if the player's mission deadlines need to be recached when
 	// this panel is closed due to the deadline blink preference changing.
 	bool recacheDeadlines = false;

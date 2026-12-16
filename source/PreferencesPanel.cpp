@@ -330,6 +330,8 @@ void PreferencesPanel::UpdateTextDisplay()
 
 bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
 {
+	postDialogAction = '\0';
+
 	if(static_cast<unsigned>(editing) < zones.size())
 	{
 		Command::SetKey(zones[editing].Value(), key);
@@ -1612,6 +1614,7 @@ void PreferencesPanel::HandleConfirm()
 		break;
 	}
 }
+
 
 
 
