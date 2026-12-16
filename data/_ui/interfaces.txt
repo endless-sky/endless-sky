@@ -638,6 +638,8 @@ interface "settings"
 		center -337 -180
 	sprite "ui/settings audio bar"
 		center 285 -82
+	sprite "ui/settings keys box"
+		center -350 102
 	sprite "ui/settings base panel"
 		center -1 -20
 	button c "_Controls"
@@ -659,6 +661,19 @@ interface "settings"
 		dimensions 90 30
 		color medium
 		hover bright
+	
+	label "Additional info"
+		from -275 34
+		align top right
+		color bright
+	fill
+		from -400 48 to -270 49
+		color medium
+	"wrapped label" "Press '_x' over a setting to reset it to its default value."
+		from -420 70 to -270 110
+		alignment right
+		color medium
+	
 	visible if "multiple settings pages"
 	sprite "ui/dialog cancel"
 		center -115 210
