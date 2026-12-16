@@ -101,8 +101,7 @@ void SpaceportPanel::Draw()
 	{
 		Information info;
 		info.SetSprite("port", port.Landscape());
-		const Interface *ui = GameData::Interfaces().Get(Screen::Width() < 1280 ?
-			"spaceport (small screen)" : "spaceport");
+		const Interface *ui = GameData::Interfaces().Get("spaceport");
 		ui->Draw(info);
 	}
 

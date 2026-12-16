@@ -311,7 +311,7 @@ bool TradingPanel::Click(int x, int y, MouseButton button, int clicks)
 
 bool TradingPanel::Hover(int x, int y)
 {
-	const Interface *tradeUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "trade (small screen)" : "trade");
+	const Interface *tradeUi = GameData::Interfaces().Get("trade");
 	Rectangle box = tradeUi->GetBox("content");
 	int minX = box.Left();
 	int firstY = box.Top();
