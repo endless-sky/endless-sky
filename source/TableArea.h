@@ -29,8 +29,7 @@ class Rectangle;
 
 
 // A ScrollArea that renders text using the Table class.
-class TableArea : public ScrollArea
-{
+class TableArea : public ScrollArea {
 public:
 	TableArea();
 	explicit TableArea(const Rectangle &r);

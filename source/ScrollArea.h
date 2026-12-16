@@ -31,8 +31,7 @@ class RenderBuffer;
 
 // A base class for areas on the screen that display scrollable text.
 // Subclasses will control how this text is rendered.
-class ScrollArea : public Panel
-{
+class ScrollArea : public Panel {
 public:
 	ScrollArea();
 	explicit ScrollArea(const Rectangle &r);
