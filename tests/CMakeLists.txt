@@ -19,11 +19,17 @@ target_sources(EndlessSkyTests PRIVATE
 	unit/include/output-capture.hpp
 	unit/src/comparators/test_byGivenOrder.cpp
 	unit/src/comparators/test_byName.cpp
+	unit/src/data_structures/test_bitset.cpp
+	unit/src/data_structures/test_dictionary.cpp
+	unit/src/data_structures/test_exclusiveItem.cpp
+	unit/src/data_structures/test_orderedMap.cpp
+	unit/src/data_structures/test_set.cpp
+	unit/src/data_structures/test_stringInterner.cpp
+	unit/src/data_structures/test_weightedList.cpp
 	unit/src/helpers/datanode-factory.cpp
 	unit/src/helpers/logger-output.cpp
 	unit/src/test_account.cpp
 	unit/src/test_angle.cpp
-	unit/src/test_bitset.cpp
 	unit/src/test_categoryList.cpp
 	unit/src/test_conditionAssignments.cpp
 	unit/src/test_conditionSet.cpp
@@ -31,22 +37,16 @@ target_sources(EndlessSkyTests PRIVATE
 	unit/src/test_datafile.cpp
 	unit/src/test_datanode.cpp
 	unit/src/test_datawriter.cpp
-	unit/src/test_dictionary.cpp
 	unit/src/test_distance_calculation_settings.cpp
 	unit/src/test_esuuid.cpp
-	unit/src/test_exclusiveItem.cpp
 	unit/src/test_firecommand.cpp
 	unit/src/test_formationPattern.cpp
 	unit/src/test_main.cpp
-	unit/src/test_orderedMap.cpp
 	unit/src/test_point.cpp
 	unit/src/test_random.cpp
 	unit/src/test_scrollVar.cpp
-	unit/src/test_set.cpp
 	unit/src/test_ship.cpp
-	unit/src/test_stringInterner.cpp
 	unit/src/test_template.txt
-	unit/src/test_weightedList.cpp
 	unit/src/text/test_alignment.cpp
 	unit/src/text/test_displaytext.cpp
 	unit/src/text/test_format.cpp

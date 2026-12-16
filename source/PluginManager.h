@@ -15,7 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "Set.h"
+#include "data_structures/Set.h"
 
 #include <filesystem>
 #include <string>

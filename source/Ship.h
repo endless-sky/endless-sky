@@ -34,7 +34,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ship/ShipAttributeCache.h"
 #include "ShipEvent.h"
 #include "ShipJumpNavigation.h"
-#include "WeightedList.h"
+#include "data_structures/WeightedList.h"
 
 #include <array>
 #include <cstdint>

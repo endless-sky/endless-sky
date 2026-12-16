@@ -21,7 +21,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Files.h"
 #include "Logger.h"
 #include "Plugin.h"
-#include "Set.h"
+#include "data_structures/Set.h"
 
 #include <ranges>
 
