@@ -174,7 +174,7 @@ void Command::LoadSettings(const filesystem::path &path, const string &name, boo
 	scancodeCount[inUse].clear();
 	for(const auto &[command, scancode] : scancodeForCommand[inUse])
 	{
-		commandForScancode[inUse][scancode] = command;
+		commandForScancode[inUse][scancode] |= command;
 		++scancodeCount[inUse][scancode];
 	}
 }
@@ -213,7 +213,7 @@ void Command::SetKey(Command command, int keycode)
 
 	for(const auto &[command, scancode] : scancodeForCommand[inUse])
 	{
-		commandForScancode[inUse][scancode] = command;
+		commandForScancode[inUse][scancode] |= command;
 		++scancodeCount[inUse][scancode];
 	}
 }
