@@ -560,10 +560,8 @@ def check_include(sanitized_lines, original_lines, filepath):
 		previous = i
 
 	# We will check for the proper number of items in the first group (e.g. self header or parent class headers)
-	first_group_min = 0
 	whos_header = "own"
 	first_group = set()
-	first_group_min = 1
 	first_group_max = 1
 	example = ""
 	if filepath.endswith(".cpp") and name[0].isupper():
@@ -573,7 +571,6 @@ def check_include(sanitized_lines, original_lines, filepath):
 		child_class_lines = [re.match(r"class\s+\w+( final)?\s*:\s*(public|private)\s+(\w+)(,.*)?\s*{", line)
 			for line in class_lines]
 		first_group.update([f"{match.group(3)}.h" for match in child_class_lines if match])
-		first_group_min = len(first_group)  # at least one, anyway, but more than one seems reasonable
 		first_group_max = len(first_group)
 		whos_header = "parent"
 
