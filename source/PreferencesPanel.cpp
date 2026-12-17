@@ -1917,7 +1917,7 @@ bool PreferencesPanel::AskDeletePluginIndexUrl(const string &url)
 
 bool PreferencesPanel::AskAddPluginIndexUrl(const string & /* notUsed */)
 {
-	string editUrl = "https://<your library>.json";
+	string editUrl = "";
 	// Suggest the first DELETED Game Resource if applicable:
 	for(const auto &[u, props] : PluginManager::GetPluginLibraryUrls())
 		if(props.second == PluginManager::Status::DELETED)
@@ -1962,12 +1962,16 @@ bool PreferencesPanel::AskForPluginIndexUrl(const string &url, std::function<boo
 bool PreferencesPanel::AskToDownloadPluginLists(const string &)
 {
 	GetUI().Push(DialogPanel::MultiButtonDialog(this,
-		"Press \"Download\" to retrieve the plugin library URLs. Or \"Skip\" and review the list.", "",
-		DialogPanel::FunctionButton("_Skip", 's', [](const std::string &) -> bool{return true;}),
-		DialogPanel::FunctionButton("_", 'r', [](const std::string &) -> bool{return true;}),
+		"Press \"Download\" to retrieve the plugin library URLs.\n\n" \
+		"Or \"Review\" to review the list.\n\n" \
+		"Or \"Skip\" to avoid downloading the plugin data altogether.", "",
+		DialogPanel::FunctionButton("_Skip", 's',
+			[](const std::string &) -> bool{return true;}),
+		DialogPanel::FunctionButton("_Review", 'r',
+			[this](const std::string &) -> bool { ShowPluginLibraryUrls(); return true; }),
 		DialogPanel::FunctionButton("_Download", 'd',
 			[this](const std::string &) -> bool { ProcessPluginIndex(); return true; }),
-		nullopt, -1, false, DialogPanel::InputType::NONE
+		nullopt, -1, false, DialogPanel::InputType::NONE, 1
 	));
 	return true;
 }

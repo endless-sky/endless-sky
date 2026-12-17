@@ -233,7 +233,8 @@ public:
 		const std::optional<FunctionButton> &buttonTwo = std::nullopt,
 		const std::optional<FunctionButton> &buttonThree = std::nullopt,
 		const std::optional<FunctionButton> &buttonFour = std::nullopt,
-		int minHeight = -1, bool forceWide = false, InputType hasInputType = STRING);
+		int minHeight = -1, bool forceWide = false, InputType hasInputType = STRING,
+		int closeButton = 2);
 
 	virtual void Draw() override;
 
@@ -261,7 +262,8 @@ protected:
 
 		bool canCancel = true;
 		int numButtons = 2;
-		int closeButton = 2;
+		// Default is 0, "not defined", and may be dynamically determined in Ready
+		int closeButton = 0;
 		int activeButton = 1;
 		bool allowsFastForward = false;
 
@@ -567,7 +569,7 @@ template <class T>
 DialogPanel *DialogPanel::MultiButtonDialog(T *t, std::string message, std::string initialValue,
 	const FunctionButton &buttonOne, const std::optional<FunctionButton> &buttonTwo,
 	const std::optional<FunctionButton> &buttonThree, const std::optional<FunctionButton> &buttonFour,
-	int minHeight, bool forceWide, InputType inputType)
+	int minHeight, bool forceWide, InputType inputType, int closeButton)
 {
 	DialogInit init;
 	init.message = std::move(message);
@@ -582,6 +584,7 @@ DialogPanel *DialogPanel::MultiButtonDialog(T *t, std::string message, std::stri
 		init.buttonFour = buttonFour.value();
 	init.minHeight = minHeight;
 	init.forceWide = forceWide;
+	init.closeButton = closeButton;
 	return new DialogPanel(init);
 }
 

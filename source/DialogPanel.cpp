@@ -131,6 +131,7 @@ DialogPanel *DialogPanel::Info(std::string message, Truncate truncate, bool allo
 {
 	DialogInit init;
 	init.message = std::move(message);
+	// OK is the only button.
 	init.closeButton = 1;
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
@@ -161,6 +162,8 @@ DialogPanel *DialogPanel::CallFunctionIfOk(std::function<void()> okFunction, std
 	init.activeButton = activeButton;
 	init.message = std::move(message);
 	init.buttonOne.voidFun = std::move(okFunction);
+	// Ensure button 2 exists as a Cancel Button
+	init.closeButton = 2;
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
 	init.hasInputType = NONE;
@@ -176,7 +179,8 @@ DialogPanel *DialogPanel::MissionOfferDialog(std::string message, PlayerInfo &pl
 	init.message = std::move(message);
 	init.system = system;
 	init.player = &player;
-	init.closeButton = 2;  // Ensure that window close calls Decline function
+	// Ensure that window close calls Decline function
+	init.closeButton = 2;
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
 	init.isInterruptable = true;
@@ -295,8 +299,10 @@ void DialogPanel::Draw()
 			buttonPos[b].X() - .5 * font.Width(buttonList[b].buttonLabel),
 			buttonPos[b].Y() - .5 * font.Height());
 		// TODO: better active + disabled button look, e.g highlighting
-		// TODO: toda: button font; shold also do border,
-		// TODO: what to do if active button becomes disabled while typing and then reenabled?
+		// TODO: today we use: button font color; we should also do border color,
+		// TODO: what to do if active button becomes disabled while typing and then re-enabled?
+		//  i.e. should we shift the active button to an enabled button? Inactive is displayed the
+		//  same way (font color) as the active button.
 		font.Draw(buttonList[b].buttonLabel, labelPos, isButtonDisabled[b] ?
 			inactive : activeButton == b + 1 ? bright : dim);
 
@@ -346,11 +352,13 @@ void DialogPanel::DialogInit::Ready() {
 	if(buttonOne.buttonLabel.empty())
 		buttonOne.buttonLabel = "OK";
 
-	// Default Cancel Button,
-	// Note: we are using the closeButton (which has a default of 2) to effectively also make the
-	//       default configuration into a 2-button Dialog with a Cancel button.
-	if(closeButton > 1 && buttonTwo.buttonLabel.empty())
-		buttonTwo = DialogPanel::CANCEL_BUTTON;
+	// Default Cancel Button, when more than 1 button
+	// Note: we are using the closeButton (which has a default of 0, undefined) as an indicator
+	//       for when to provide the standard "Cancel" button in the even that there is no label already.
+	if(numButtons > 1 and !closeButton)
+		closeButton = 2;
+	if(closeButton == 2 && buttonTwo.buttonLabel.empty())
+		buttonTwo = CANCEL_BUTTON;
 
 	// When to display the text entry field:
 	if(hasInputType != NONE)
