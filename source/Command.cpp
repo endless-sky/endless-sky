@@ -105,8 +105,6 @@ const Command Command::WAIT(ONE << 39, "");
 const Command Command::STOP(ONE << 40, "Stop your ship");
 const Command Command::SHIFT(ONE << 41, "");
 
-// Hidden Debug
-const Command Command::DEBUG_INTERFACES(ONE << 41, "Debug Interfaces");
 
 
 void Command::Init()

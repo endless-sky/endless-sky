@@ -2849,12 +2849,3 @@ interface "map: sales key"
 		color bright
 		dimensions 10 10
 		"orientation vector" 1 0
-
-
-interface "debug menu"
-
-	sprite "ui/wide button"
-		center 435 195
-	button x "_x Debug"
-		center 435 195
-		dimensions 90 30
