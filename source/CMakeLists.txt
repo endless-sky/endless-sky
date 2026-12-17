@@ -93,6 +93,8 @@ target_sources(EndlessSkyLib PRIVATE
 	Date.h
 	Depreciation.cpp
 	Depreciation.h
+	DebugPanel.cpp
+	DebugPanel.h
 	DialogPanel.cpp
 	DialogPanel.h
 	DialogSettings.cpp
