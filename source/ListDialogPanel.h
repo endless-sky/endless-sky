@@ -34,8 +34,20 @@ public:
 	template<class T>
 	static ListDialogPanel *ShowList(T *t, const std::string &title,
 		const std::vector<std::string> &options, const std::string &initialSelection,
-		const DialogPanel::FunctionButton &buttonOne, const DialogPanel::FunctionButton &buttonThree,
+		DialogPanel::FunctionButton buttonOne,
+		DialogPanel::FunctionButton buttonThree,
 		std::string (T::*hoverFun)(const std::string&));
+
+	template<class T>
+	static ListDialogPanel *ShowList(T *t, const std::string &title,
+		const std::vector<std::string> &options, const std::string &initialSelection,
+		DialogPanel::FunctionButton buttonOne,
+		DialogPanel::FunctionButton buttonTwo,
+		DialogPanel::FunctionButton buttonThree,
+		DialogPanel::FunctionButton buttonFour,
+		std::string (T::*hoverFun)(const std::string&),
+		int minHeight = -1, bool forceWide = false, int closeButton = 1);
+
 	static ListDialogPanel *ShowList(const std::string &title,
 		const std::vector<std::string> &options, const std::string &initialSelection,
 		const DialogPanel::FunctionButton &buttonOne, const DialogPanel::FunctionButton &buttonThree);
@@ -51,6 +63,7 @@ protected:
 		std::string title;
 		std::vector<std::string> options;
 		std::function<std::string (const std::string &)> hoverFun;
+		// Note: tooltip must be fully initialized as it has no default constructor.
 		Tooltip tooltip;
 	};
 
@@ -72,15 +85,12 @@ protected:
 
 
 private:
-	bool DoCallback() const;
-
-
-private:
 	std::string title;
 	std::vector<std::string> options;
 
 	// Height will resolve to a number of extensionCount middle panels and is not exact.
 	int height = 100;
+	int forceWide = false;
 
 	Rectangle selectionListBox;
 
@@ -88,6 +98,7 @@ private:
 	std::string hoverItem;
 	std::function<std::string (const std::string &)> hoverFun;
 
+	Point hoverPoint;
 	Tooltip tooltip;
 
 	std::vector<ClickZone<std::string>> optionZones;
@@ -99,17 +110,50 @@ private:
 
 template<class T>
 ListDialogPanel *ListDialogPanel::ShowList(T *t, const std::string &title, const std::vector<std::string> &options,
-	const std::string &initialSelection, const DialogPanel::FunctionButton &buttonOne,
-	const DialogPanel::FunctionButton &buttonThree, std::string(T::*hoverFun)(const std::string &))
+	const std::string &initialSelection, DialogPanel::FunctionButton buttonOne, DialogPanel::FunctionButton buttonThree,
+	std::string(T::*hoverFun)(const std::string &))
 {
 	DialogInit init;
 	init.buttonOne = buttonOne;
 	init.buttonThree = buttonThree;
-	init.initialValue = initialSelection;
+	init.initialValue = std::move(initialSelection);
+	init.hasInputType = NONE;
 
 	ListDialogInit listInit = {
-		title,
-		options,
+		std::move(title),
+		std::move(options),
+		std::bind(hoverFun, t, std::placeholders::_1),
+		{130, Alignment::CENTER, Tooltip::Direction::DOWN_LEFT, Tooltip::Corner::TOP_LEFT,
+			GameData::Colors().Get("tooltip background"), GameData::Colors().Get("medium")}
+	};
+
+	return new ListDialogPanel(init, listInit);
+}
+
+
+
+template<class T>
+ListDialogPanel *ListDialogPanel::ShowList(T *t, const std::string &title, const std::vector<std::string> &options,
+	const std::string &initialSelection,
+	DialogPanel::FunctionButton buttonOne, DialogPanel::FunctionButton buttonTwo,
+	DialogPanel::FunctionButton buttonThree, DialogPanel::FunctionButton buttonFour,
+	std::string(T::*hoverFun)(const std::string &),
+	int minHeight, bool forceWide, int closeButton)
+{
+	DialogInit init;
+	init.buttonOne = buttonOne;
+	init.buttonTwo = buttonTwo;
+	init.buttonThree = buttonThree;
+	init.buttonFour = buttonFour;
+	init.initialValue = std::move(initialSelection);
+	init.hasInputType = NONE;
+	init.minHeight = minHeight;
+	init.forceWide = forceWide;
+	init.closeButton = closeButton;
+
+	ListDialogInit listInit = {
+		std::move(title),
+		std::move(options),
 		std::bind(hoverFun, t, std::placeholders::_1),
 		{130, Alignment::CENTER, Tooltip::Direction::DOWN_LEFT, Tooltip::Corner::TOP_LEFT,
 			GameData::Colors().Get("tooltip background"), GameData::Colors().Get("medium")}

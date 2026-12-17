@@ -4753,11 +4753,10 @@ void PlayerInfo::RegisterDerivedConditions()
 	conditions["landing access: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		const Planet *planet = GameData::Planets().Find(ce.NameWithoutPrefix());
 		return (planet && flagship) ? planet->CanLand(*flagship) : false; });
-
 	conditions["installed plugin: "].ProvidePrefixed([](const ConditionEntry &ce) -> bool {
-		const Plugin *plugin = PluginManager::Get().Find(ce.NameWithoutPrefix());
-		return plugin ? plugin->IsValid() && plugin->enabled : false; });
-
+		auto iPlugins = PluginManager::GetInstalledPluginsLocked();
+		const Plugin *plugin = iPlugins->Find(ce.NameWithoutPrefix());
+		return plugin && plugin->IsValid() && plugin->InUse(); });
 	conditions["person destroyed: "].ProvidePrefixed([](const ConditionEntry &ce) -> bool {
 		const Person *person = GameData::Persons().Find(ce.NameWithoutPrefix());
 		return person ? person->IsDestroyed() : false; });
@@ -5493,9 +5492,13 @@ void PlayerInfo::Save(DataWriter &out) const
 	out.WriteComment("Installed plugins:");
 	out.Write("plugins");
 	out.BeginChild();
-	for(const auto &plugin : PluginManager::Get() | views::values)
-		if(plugin.IsValid() && plugin.enabled)
-			out.Write(plugin.name);
+	auto iPlugins = PluginManager::GetInstalledPluginsLocked();
+	for(const auto &it : *iPlugins)
+	{
+		const auto &plugin = it.second;
+		if(plugin.IsValid() && plugin.InUse())
+			out.Write(plugin.Name());
+	}
 	out.EndChild();
 
 	if(Preferences::Has(Preferences::SAVE_MSG_LOGS))

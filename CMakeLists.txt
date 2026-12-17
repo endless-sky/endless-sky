@@ -83,6 +83,8 @@ else()
 endif()
 find_package(PNG REQUIRED)
 find_package(JPEG REQUIRED)
+find_package(CURL REQUIRED)
+find_package(nlohmann_json REQUIRED)
 find_package(libavif REQUIRED)
 if(NOT APPLE)
 	find_package(GLEW REQUIRED)
@@ -188,7 +190,9 @@ endif()
 
 # Link with the general libraries.
 target_link_libraries(ExternalLibraries INTERFACE ${SDL_LIBRARIES} PNG::PNG JPEG::JPEG avif
-	OpenAL::OpenAL ${MINIZIP_LIBRARIES} FLAC::FLAC++ "$<IF:$<CONFIG:Debug>,${LIBMAD_LIB_DEBUG},${LIBMAD_LIB_RELEASE}>")
+	OpenAL::OpenAL ${MINIZIP_LIBRARIES} FLAC::FLAC++ "$<IF:$<CONFIG:Debug>,${LIBMAD_LIB_DEBUG},${LIBMAD_LIB_RELEASE}>"
+	CURL::libcurl nlohmann_json::nlohmann_json
+)
 
 # Link the needed OS-specific dependencies, if any.
 if(WIN32)
@@ -283,7 +287,7 @@ if(APPLE AND ES_CREATE_BUNDLE)
 		WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" VERBATIM)
 
 	# Now do the same to standalone files.
-	foreach(file "license.txt" "controls/Old School.txt" "credits.txt" "copyright" "changelog" "icons/endless-sky.icns")
+	foreach(file "license.txt" "controls/Old School.txt" "plugin libraries.txt" "credits.txt" "copyright" "changelog" "icons/endless-sky.icns")
 		target_sources(EndlessSky PRIVATE ${file})
 		set_source_files_properties(${file} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/")
 	endforeach()
@@ -393,6 +397,7 @@ elseif(UNIX)
 	install(DIRECTORY shaders DESTINATION share/games/endless-sky)
 	install(DIRECTORY sounds DESTINATION share/games/endless-sky)
 	install(FILES credits.txt DESTINATION share/games/endless-sky)
+	install(FILES "plugin libraries.txt" DESTINATION share/games/endless-sky)
 	install(FILES "controls/Old School.txt" DESTINATION share/games/endless-sky)
 	install(FILES copyright DESTINATION share/doc/endless-sky)
 	install(FILES changelog DESTINATION share/doc/endless-sky)
