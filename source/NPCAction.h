@@ -17,12 +17,15 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "MissionAction.h"
 
+#include "Personality.h"
+
 #include <cstdint>
 
 class ConditionsStore;
 class DataNode;
 class DataWriter;
 class Mission;
+class NPC;
 class Planet;
 class PlayerInfo;
 class System;
@@ -51,7 +54,7 @@ public:
 	std::string Validate() const;
 
 	// Perform this action.
-	void Do(PlayerInfo &player, UI &ui, const Mission *caller, const std::shared_ptr<Ship> &target);
+	void Do(PlayerInfo &player, NPC &npc, UI &ui, const Mission *caller, const std::shared_ptr<Ship> &target);
 
 	// "Instantiate" this action by filling in the wildcard text for the actual
 	// destination, payment, cargo, etc.
@@ -63,6 +66,15 @@ private:
 	std::string trigger;
 	bool triggered = false;
 
-	// Tasks this NPC action performs, such as modifying accounts, inventory, or conditions.
+	// Mark or unmark the NPC for despawning.
+	bool markForDespawn = false;
+	bool unmarkForDespawn = false;
+	// Update the NPC's personality or government.
+	std::optional<Personality> personality;
+	const Government *government = nullptr;
+	// Cause the ships in this NPC to self destruct.
+	bool selfDestruct = false;
+
+	// Generic tasks this NPC action performs, such as modifying accounts, inventory, or conditions.
 	MissionAction action;
 };
