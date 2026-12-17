@@ -2043,18 +2043,18 @@ Files:
  images/effect/uv?excimer?laser?glare*
  images/effect/flotsam?integral?wood*
  images/effect/flotsam?voidfish*
- images/effect/running?lights/light_amber*
- images/effect/running?lights/light_blue*
- images/effect/running?lights/light_cyan*
- images/effect/running?lights/light_green*
- images/effect/running?lights/light_indigo*
- images/effect/running?lights/light_magenta*
- images/effect/running?lights/light_orange*
- images/effect/running?lights/light_pink*
- images/effect/running?lights/light_purple*
- images/effect/running?lights/light_red*
- images/effect/running?lights/light_white*
- images/effect/running?lights/light_yellow*
+ images/effect/lights/amber*
+ images/effect/lights/blue*
+ images/effect/lights/cyan*
+ images/effect/lights/green*
+ images/effect/lights/indigo*
+ images/effect/lights/magenta*
+ images/effect/lights/orange*
+ images/effect/lights/pink*
+ images/effect/lights/purple*
+ images/effect/lights/red*
+ images/effect/lights/white*
+ images/effect/lights/yellow*
  images/hardpoint/ureb?turret*
  images/icon/nettle*
  images/icon/orchid*
