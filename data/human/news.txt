@@ -2909,7 +2909,7 @@ news "hopper local"
 			"Local"
 	message
 			"We have this little game we like to play at the local community center. You get a bucket and put it where you think it'll fill up the fastest. After a few games, a guy goes up and patches up the holes in the roof, then a storm hits and we get to play again."
-			"There's this deal the inn nearby worked out with our local restaurant. Breakfast is always at Happy Hopper, which is free if you pay for a night there. "
+			"There's this deal the inn nearby worked out with our local restaurant. Breakfast is always at Happy Hopper, which is free if you pay for a night there."
 			"The rustier a building is, the luckier. Seems like an accident is happening every other day at the new warehouses. You could blame Syndicate quality control, but I think they just don't know how to deal with sulfuric acid everywhere."
 			"If you're looking for fish to keep as pets, make sure the water is as acidic as they're used to. And you'll also need the special plants that grow here. It's a lot of work for fish that don't look any different from your average carp."
 			"Locals don't like seeing ships made for asteroid mining. Our livelihood comes from underground mining, so they see it as competition. Heaven help you if it's a new ship too."
