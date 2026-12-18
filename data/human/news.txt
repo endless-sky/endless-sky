@@ -2901,3 +2901,28 @@ news "betelgeuse stolen ship advisory"
 			"criminals. "
 		word
 			`Buy a genuine Betelgeuse ship today!"`
+
+news "hopper local"
+	location
+		planet "Hopper"
+	name
+		word
+			"Local"
+	message
+		word
+			`"`
+		word
+			"We have this little game we like to play at the local community center. You get a bucket and put it where you think it'll fill up the fastest. After a few games, a guy goes up and patches up the holes in the roof, then a storm hits and we get to play again."
+			"There's this deal the inn nearby worked out with our local restaurant, so that breakfast is always at the inn. Be happy because breakfast is free when you stay at the Happy Hopper Inn."
+			"The rustier a building is, the luckier. Seems like an accident is happening every other day at the new warehouses. You could blame Syndicate quality control, but I think they just don't know how to deal with sulfuric acid everywhere."
+			"If you're looking for fish to keep as pets, make sure the water is as acidic as they're used to. And you'll also need the special plants that grow here. It's a lot of work for fish that don't look any different from your average carp."
+			"Locals don't like seeing ships made for asteroid mining. Our livelihood comes from underground mining, so they see it as competition. Heaven help you if it's a new ship too."
+			"Most of our musicians play rusted steel drums. People will take new drums and swish them around in the ocean, then leave them to rust on the beach. Some say they sound better and look more authentic, but I think they're wasting money."
+			"People will dump anything down the drain because they can just unclog it with sulfuric acid. Because of this, our pipes have to be built strong, too."
+			"If you ever have to write sulfuric acid, always spell it with an F. There's a fad going on where if kids know you didn't, they'll chase you and dump ocean water on you, shouting 'What's your PH?'"
+			"One Earth tradition that we did away with was putting wilted lettuce in hamburgers. If tourists complain, we just add more meat and ketchup. Maybe a free lemonade."
+			"It'd be safer if our system was closer to Tarazed. Still better than being far south, next to the pirates. Don't know why they risk their lives like that when you can make a decent living digging literal gold out of the ground."
+			"Birds live in Australis, / And the cows live in Kaus, / If you don't mind the rust, / You're welcome at my house!"
+			"Hopper? But I barely know her!"
+		word
+			`"`
