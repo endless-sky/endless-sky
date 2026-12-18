@@ -34,7 +34,7 @@ class Ship;
 // a government that is particularly repressive of independent pilots.)
 class ShipyardPanel : public ShopPanel {
 public:
-	explicit ShipyardPanel(PlayerInfo &player, Sale<Ship> stock);
+	ShipyardPanel(PlayerInfo &player, const Sale<Ship> &stock);
 
 	virtual void Step() override;
 
@@ -49,6 +49,8 @@ protected:
 	virtual TransactionResult CanDoBuyButton() const;
 	virtual void DoBuyButton();
 	virtual void Sell(bool storeOutfits);
+	virtual TransactionResult CanRewire();
+	virtual void Rewire();
 	virtual int FindItem(const std::string &text) const override;
 	virtual TransactionResult HandleShortcuts(SDL_Keycode key) override;
 
@@ -57,11 +59,14 @@ private:
 	bool BuyShip(const std::string &name);
 	void SellShipAndOutfits();
 	void SellShipChassis();
-	void SellShip(bool toStorage);
+	void SellShip(bool storeOutfits);
+	void RewireShips();
 
 
 private:
 	int modifier;
+
+	std::set<Ship *> shipsToRewire;
 
 	Sale<Ship> shipyard;
 

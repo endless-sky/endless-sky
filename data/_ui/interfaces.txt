@@ -83,6 +83,7 @@ color "flagship highlight" .5 .8 .2 0.
 color "cloak highlight" .45 0. 0. .65
 
 color "drag select" .2 1. 0. 0.
+color "drag select invalid" 1. .2 0. 0.
 
 # Colors used for drawing mission or job pointers on the map,
 # to indicate where the player should go.
@@ -178,6 +179,7 @@ color "planet target pointer dominated" 1. 1. 1. 0.
 # Colors used for warnings and errors.
 color "error back" .25 .1 .1 1.
 color "warning back" .21 .18 .08 1.
+color "locked back" .25 .14 .08 1.
 color "warning conflict" .315 .27 .12 1.
 color "warning no command" 0.16 0.16 0.13 1.
 
@@ -201,6 +203,7 @@ color "map name" .6 .6 .6 .6
 color "map travel ok fleet" .2 .5 0. 0.
 color "map travel ok flagship" .5 .4 0. 0.
 color "map travel ok none" .55 .1 0. 0.
+color "map travel jumping flagship" 0. .1 .55 0.
 color "map wormhole" .5 .2 .9 1.
 color "map orbits fleet destination" 1. 1. 1. 1.
 color "map danger none" .1 .6 0. .4
@@ -276,7 +279,7 @@ interface "map detail panel"
 	visible if "has escort destination"
 	sprite "ui/wide button"
 		center -256 56
-	button c "Cancel order"
+	button c "_Cancel order"
 		center -256 56
 		dimensions 90 30
 
@@ -322,7 +325,7 @@ interface "main menu"
 	sprite "_menu/side panel"
 		center 360 0
 	
-	visible if "pilot loaded"
+	visible if "can load"
 	button e "_Enter Ship"
 		center 435 155
 		dimensions 90 30
@@ -524,7 +527,7 @@ interface "load menu"
 	button d "_Delete"
 		center -285 155
 		dimensions 90 30
-
+	
 	sprite "ui/wide button"
 		center -435 195
 	active
@@ -532,12 +535,12 @@ interface "load menu"
 		center -435 195
 		dimensions 90 30
 	
-	active if "pilot alive"
+	active if "can add snapshot"
 	button a "_Add Snapshot"
 		center -60 155
 		dimensions 120 30
-	active if "snapshot selected"
-	button R "Remove"
+	active if "can remove snapshot"
+	button R "__Remove"
 		center 75 155
 		dimensions 90 30
 	
@@ -545,7 +548,7 @@ interface "load menu"
 	button b "_Back to Menu"
 		center 300 155
 		dimensions 120 30
-	active if "pilot loaded"
+	active if "can load"
 	button l "_Load Game"
 		center 435 155
 		dimensions 90 30
@@ -613,6 +616,20 @@ interface "controls"
 	button r "P_revious"
 		center -210 210
 		dimensions 90 30
+	
+	active
+	visible if "show controls changed"
+	label "(Unsaved control changes)"
+		align center
+		center 125 165
+		color bright
+	
+	visible
+	sprite "ui/very wide button"
+		center 66 210
+	button e "S_elect Profile"
+		center 66 210
+		dimensions 120 30
 
 
 
@@ -1133,16 +1150,16 @@ interface "gamerules"
 		alignment right
 		color medium
 	
-	visible if "multiple settings pages"
+	visible if "multiple gamerules pages"
 	sprite "ui/dialog cancel"
 		center -115 210
-	active if "show next settings"
+	active if "show next gamerules"
 	button n "_Next"
 		center -115 210
 		dimensions 70 30
 	sprite "ui/wide button"
 		center -210 210
-	active if "show previous settings"
+	active if "show previous gamerules"
 	button r "P_revious"
 		center -210 210
 		dimensions 90 30
@@ -1190,6 +1207,11 @@ interface "gamerules presets"
 		from -400 50 to -275 120
 		alignment right
 		color medium
+
+
+
+# On-screen buttons that send commands can be defined here.
+interface "main hud"
 
 
 
@@ -1729,124 +1751,12 @@ interface "planet"
 
 
 
-interface "planet (small screen)"
-	image "land"
-		center -60 -140
-	sprite "ui/planet dialog"
-		center -60 0
-	button l
-		center -60 -140
-		dimensions 720 360
-	
-	box "content"
-		from -300 80 to 180 320
-	
-	visible if "has trade"
-	sprite "ui/planet dialog button"
-		center -400 90
-	button t "_Trading"
-		center -400 90
-		dimensions 140 40
-		size 18
-		align left
-		pad 10 0
-	
-	visible if "has job board"
-	sprite "ui/planet dialog button"
-		center -400 145
-	button j "_Job Board"
-		center -400 145
-		dimensions 140 40
-		size 18
-		align left
-		pad 10 0
-	
-	visible
-	sprite "ui/planet dialog button"
-		center -400 200
-	button i "Player _Info"
-		center -400 200
-		dimensions 140 40
-		size 18
-		align left
-		pad 10 0
-	
-	visible if "has bank"
-	sprite "ui/planet dialog button"
-		center -400 255
-	button b "_Bank"
-		center -400 255
-		dimensions 140 40
-		size 18
-		align left
-		pad 10 0
-	
-	visible if "has port"
-	sprite "ui/planet dialog button"
-		center -400 310
-	"dynamic button" p "port name"
-		center -400 310
-		dimensions 140 40
-		size 18
-		align left
-		pad 10 0
-	
-	visible if "has shipyard"
-	sprite "ui/planet dialog button"
-		center 280 90
-	button s "_Shipyard"
-		center 280 90
-		dimensions 140 40
-		size 18
-		align right
-		pad 10 0
-	
-	visible if "has outfitter"
-	sprite "ui/planet dialog button"
-		center 280 145
-	button o "_Outfitter"
-		center 280 145
-		dimensions 140 40
-		size 18
-		align right
-		pad 10 0
-	
-	visible if "can hire crew"
-	sprite "ui/planet dialog button"
-		center 280 200
-	button h "_Hire Crew"
-		center 280 200
-		dimensions 140 40
-		size 18
-		align right
-		pad 10 0
-	
-	visible
-	active if "has ship"
-	sprite "ui/planet dialog button"
-		center 280 310
-	button d "_Depart"
-		center 280 310
-		dimensions 140 40
-		size 18
-		align right
-		pad 10 0
-
-
 
 interface "spaceport"
 	box "content"
 		from -240 80 to 240 320
 	image "port"
 		center 0 -140
-
-
-
-interface "spaceport (small screen)"
-	box "content"
-		from -300 80 to 180 320
-	image "port"
-		center -60 -140
 
 
 
@@ -1868,37 +1778,20 @@ interface "news"
 
 
 
-interface "news (small screen)"
-	sprite "ui/news"
-		center -160 -45
-	image "portrait"
-		center 20 -40
-	string "name"
-		from -400 -100
-		align center left
-		color "bright"
-	box "message portrait"
-		from -400 -80
-		to -50 10
-	box "message"
-		from -400 -80
-		to 80 20
-
-
-
 interface "boarding"
 	sprite "ui/boarding dialog wide"
 
-	box "plunder list"
-		center -15 -60
-		dimensions 360 250
-		# from -325 -185 to 165 65
-	point "plunder list outer padding"
-		center 5 5
-		# from -320 -180 to 160 60
-	point "plunder list inner padding"
-		center 0 10
-		# from -320 -170 to 160 50
+	box "plunder table: frame"
+		center -155 -60
+		dimensions 350 240
+	box "plunder table: inner"
+		center -155 -60
+		dimensions 330 220
+	box "plunder table: scrollbar"
+		center 25 -60
+		dimensions 0 230
+	value "plunder table: size column: width" 70
+	value "plunder table: icon offset" 14
 
 	box "outfit description pane"
 		center -350 14.5
@@ -1996,7 +1889,7 @@ interface "boarding"
 		dimensions 70 30
 	
 	active if "can exit"
-	button x "_Done"
+	button d "_Done"
 		center -15 115
 		dimensions 70 30
 	
@@ -2011,7 +1904,7 @@ interface "boarding"
 		dimensions 80 30
 	
 	active if "can defend"
-	button D "_Defend"
+	button D "__Defend"
 		center 350 185
 		dimensions 80 30
 
@@ -2113,175 +2006,94 @@ interface "hiring"
 
 
 
-
-# The top of the text panel is the planet dialog is at +70, and it is 500 x 260.
-interface "hiring (small screen)"
-	label "flagship"
-		center -70 85
-		color "bright"
-		align right
-	label "entire fleet"
-		center 50 85
-		color "bright"
-		align right
-	label "salary"
-		center 170 85
-		color "bright"
-		align right
-	
-	fill
-		center -60 95
-		dimensions 480 1
-	
-	label "bunks"
-		center -290 110
-		align left
-	string "flagship bunks"
-		center -70 110
-		align right
-	string "fleet bunks"
-		center 50 110
-		align right
-	
-	label "required crew"
-		center -290 130
-		align left
-	string "flagship required"
-		center -70 130
-		align right
-	string "fleet required"
-		center 50 130
-		align right
-	string "salary required"
-		center 170 130
-		align right
-	
-	label "extra crew"
-		center -290 150
-		align left
-	string "flagship extra"
-		center -70 150
-		align right
-	string "salary extra"
-		center 170 150
-		align right
-	
-	active if "can hire"
-	sprite "ui/dialog cancel"
-		center 140 355
-	button h "_Hire"
-		center 140 355
-		dimensions 80 40
-	
-	active if "can fire"
-	sprite "ui/dialog cancel"
-		center 60 355
-	button f "_Fire"
-		center 60 355
-		dimensions 80 40
-	
-	active
-	string "modifier"
-		from -65 150
-		color "dim"
-		align left
-	
-	label "passenger space"
-		center -290 180
-		align left
-	string "flagship unused"
-		center -70 180
-		align right
-	string "fleet unused"
-		center 50 180
-		align right
-	
-	label "passengers"
-		center -290 200
-		align left
-	string "passengers"
-		center 50 200
-		align right
-	
-	label "(Extra crew for your flagship increases your odds of capturing ships,"
-		center -60 290
-	label "and once you capture a ship you need crew members to serve on it.)"
-		center -60 310
-
-
-
 interface "trade"
 	box "content"
 		from -250 80 to 250 355
-	
+	value "column: name" 20
+	value "column: price" 140
+	value "column: price level" 180
+	value "column: profit" 260
+	value "column: buy" 310
+	value "column: sell" 370
+	value "column: in cargo hold" 430
+
 	fill
 		center 0 95
 		dimensions 480 1
 
+	label "Commodity"
+		align top left
+		from -230 80
+		color bright
+	label "Price"
+		align top left
+		from -110 80
+		color bright
+	visible if "has profit"
+	label "Profit"
+		align top left
+		from 10 80
+		color bright
+	visible
+	string "multiplier"
+		align top left
+		from 60 80
+		color medium
+	string "multiplier"
+		align top left
+		from 120 80
+		color medium
+	label "In Hold"
+		align top left
+		from 180 80
+		color bright
+
+	string "other cargo"
+		align left
+		from -230 318
+		color medium
+	label "free:"
+		align left
+		from 125 318
+		color bright
+	string "free cargo space"
+		align left
+		from 180 318
+		color bright
+
 	active if "can buy"
 	sprite "ui/dialog cancel"
 		center 120 355
-	button u "B_uy All"
+	button u "__B_uy All"
 		center 120 355
 		dimensions 70 30
 
 	active if "can sell"
 	sprite "ui/dialog cancel"
 		center 200 355
-	button e "S_ell All"
+	button e "__S_ell All"
 		center 200 355
 		dimensions 70 30
 
+	active if "can store outfits"
+	sprite "ui/wide button"
+		center 10 355
+	button r "Sto_re Outfits"
+		center 10 355
+		dimensions 90 30
+
 	active if "can sell minables"
 	sprite "ui/wide button"
 		center -90 355
-	button m "Sell _Minables"
+	button n "Sell __Mi_nables"
 		center -90 355
 		dimensions 90 30
 
 	active if "can sell outfits"
 	sprite "ui/wide button"
 		center -190 355
-	button f "Sell Out_fits"
+	button f "Sell __Out_fits"
 		center -190 355
-		dimensions 90 30
-
-
-
-interface "trade (small screen)"
-	box "content"
-		from -310 80 to 190 355
-	
-	fill
-		center -60 95
-		dimensions 480 1
-
-	active if "can buy"
-	sprite "ui/dialog cancel"
-		center 60 355
-	button u "B_uy All"
-		center 60 355
-		dimensions 70 30
-
-	active if "can sell"
-	sprite "ui/dialog cancel"
-		center 140 355
-	button e "S_ell All"
-		center 140 355
-		dimensions 70 30
-
-	active if "can sell minables"
-	sprite "ui/wide button"
-		center -150 355
-	button m "Sell _Minables"
-		center -150 355
-		dimensions 90 30
-
-	active if "can sell outfits"
-	sprite "ui/wide button"
-		center -250 355
-	button f "Sell Out_fits"
-		center -250 355
 		dimensions 90 30
 
 
@@ -2299,23 +2111,6 @@ interface "bank"
 		center 200 355
 	button a "Pay _All"
 		center 200 355
-		dimensions 80 40
-
-
-
-interface "bank (small screen)"
-	box "content"
-		from -310 78 to 190 355
-	
-	fill
-		center -60 95
-		dimensions 480 1
-	
-	active if "can pay"
-	sprite "ui/dialog cancel"
-		center 140 355
-	button a "Pay _All"
-		center 140 355
 		dimensions 80 40
 
 
@@ -2352,7 +2147,7 @@ interface "mission" bottom
 		dimensions 130 30
 	
 	active if "can abort"
-	button A "Abort"
+	button A "__Abort"
 		center 70 -25
 		dimensions 80 30
 
@@ -2430,7 +2225,7 @@ interface "map buttons (small screen)" bottom right
 	sprite "ui/dialog cancel"
 		from -170 -30 to -80 -180
 	button i "M_issions"
-		from -160 -60 to -90 -150
+		from -160 -90 to -90 -120
 
 	active if "!is ports"
 	sprite "ui/dialog cancel"
@@ -2450,6 +2245,32 @@ interface "map buttons (small screen)" bottom right
 	button d "_Done"
 		from -80 -40 to -10 -10
 
+	active
+	sprite "ui/dialog cancel"
+		from 0 -40 to -90 -90
+	button f "_Find"
+		from -80 -80 to -10 -50
+
+	sprite "ui/zoom"
+		from 0 -80 to -90 -130
+	active if "!max zoom"
+	button + "_+"
+		from -10 -90 to -40 -120
+		size 18
+	active if "!min zoom"
+	button - "_-"
+		from -50 -90 to -80 -120
+		size 18
+
+
+
+interface "map buttons (simplified)" bottom right
+	active
+	sprite "ui/dialog cancel"
+		from -90 -50 to 0 0
+	button d "_Done"
+		from -80 -40 to -10 -10
+	
 	active
 	sprite "ui/dialog cancel"
 		from 0 -40 to -90 -90
@@ -2599,7 +2420,7 @@ interface "info panel"
 		from 250 -290 to 500 280
 	
 	visible if "ship tab"
-	button R
+	button r
 		center -375 -270
 		dimensions 250 30
 	sprite "ui/ship tab"
@@ -2665,8 +2486,15 @@ interface "info panel"
 	visible if "show disown"
 	sprite "ui/dialog cancel"
 		center -150 305
-	button D "Disown"
+	button D "__Disown"
 		center -150 305
+		dimensions 70 30
+	
+	visible if "ship tab"
+	sprite "ui/dialog cancel"
+		center -245 305
+	button r "_Rename"
+		center -245 305
 		dimensions 70 30
 	
 	visible if "show dump/jettison button"
@@ -2746,7 +2574,7 @@ interface "message log"
 	sprite "ui/dialog cancel"
 		center 654 -80 bottom left
 	active if "!empty"
-	button c "Clear"
+	button c "_Clear"
 		center 654 -80 bottom left
 		dimensions 70 30
 

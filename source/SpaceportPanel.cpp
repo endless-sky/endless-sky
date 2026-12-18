@@ -15,7 +15,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "SpaceportPanel.h"
 
-#include "text/Alignment.h"
 #include "text/FontSet.h"
 #include "text/Format.h"
 #include "GameData.h"
@@ -102,15 +101,13 @@ void SpaceportPanel::Draw()
 	{
 		Information info;
 		info.SetSprite("port", port.Landscape());
-		const Interface *ui = GameData::Interfaces().Get(Screen::Width() < 1280 ?
-			"spaceport (small screen)" : "spaceport");
+		const Interface *ui = GameData::Interfaces().Get("spaceport");
 		ui->Draw(info);
 	}
 
 	if(hasNews)
 	{
-		const Interface *newsUi = GameData::Interfaces().Get(Screen::Width() < 1280 ?
-			"news (small screen)" : "news");
+		const Interface *newsUi = GameData::Interfaces().Get("news");
 		newsUi->Draw(newsInfo);
 	}
 }
@@ -132,8 +129,7 @@ void SpaceportPanel::UpdateTextDisplay()
 
 void SpaceportPanel::Resize()
 {
-	const Interface *ui = GameData::Interfaces().Get(Screen::Width() < 1280 ?
-		"spaceport (small screen)" : "spaceport");
+	const Interface *ui = GameData::Interfaces().Get("spaceport");
 	description->SetRect(ui->GetBox("content"));
 
 	ResizeNewsTextArea();
@@ -159,7 +155,7 @@ void SpaceportPanel::ResizeNewsTextArea() const
 	if(!newsMessage)
 		return;
 	// TODO: Allow Interface to handle wrapped text directly.
-	const Interface *newsUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "news (small screen)" : "news");
+	const Interface *newsUi = GameData::Interfaces().Get("news");
 	Rectangle portraitWidth = newsUi->GetBox("message portrait");
 	Rectangle normalWidth = newsUi->GetBox("message");
 	newsMessage->SetRect(hasPortrait ? portraitWidth : normalWidth);
@@ -176,9 +172,9 @@ const News *SpaceportPanel::PickNews() const
 
 	vector<const News *> matches;
 	const Planet *planet = player.GetPlanet();
-	for(const auto &it : GameData::SpaceportNews())
-		if(!it.second.IsEmpty() && it.second.Matches(planet))
-			matches.push_back(&it.second);
+	for(const auto &news : GameData::SpaceportNews() | views::values)
+		if(!news.IsEmpty() && news.Matches(planet))
+			matches.push_back(&news);
 
 	return matches.empty() ? nullptr : matches[Random::Int(matches.size())];
 }

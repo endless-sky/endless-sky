@@ -21,12 +21,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DataWriter.h"
 #include "DialogPanel.h"
 #include "Fleet.h"
-#include "text/Format.h"
 #include "GameData.h"
 #include "Government.h"
 #include "Logger.h"
 #include "Messages.h"
-#include "Phrase.h"
 #include "Planet.h"
 #include "PlayerInfo.h"
 #include "Ship.h"
@@ -35,6 +33,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "UI.h"
 
 #include <algorithm>
+#include <ranges>
 #include <vector>
 
 using namespace std;
@@ -175,6 +174,8 @@ void NPC::Load(const DataNode &node, const ConditionsStore *playerConditions,
 			else
 				child.PrintTrace("Skipping unrecognized attribute:");
 		}
+		else if(key == "in flight spawning")
+			inFlightSpawning = true;
 		else if(key == "on" && hasValue)
 		{
 			static const map<string, Trigger> trigger = {
@@ -195,9 +196,12 @@ void NPC::Load(const DataNode &node, const ConditionsStore *playerConditions,
 			else
 				child.PrintTrace("Skipping unrecognized attribute:");
 		}
-		else if(key == "ship")
+		else if(key == "ship" && hasValue)
 		{
-			if(child.HasChildren() && child.Size() == 2)
+			// While ShipFactory can load ship nodes with children, in the case of NPC,
+			// a ship node having children means it's a ship that was already instantiated,
+			// and so it should go in the list of instantiated ships.
+			if(child.HasChildren())
 			{
 				// Loading an NPC from a save file, or an entire ship specification.
 				// The latter may result in references to non-instantiated outfits.
@@ -206,27 +210,17 @@ void NPC::Load(const DataNode &node, const ConditionsStore *playerConditions,
 					if(grand.Token(0) == "actions" && grand.Size() >= 2)
 						shipEvents[ships.back().get()] = grand.Value(1);
 			}
-			else if(hasValue)
-			{
-				// Loading a ship managed by GameData, i.e. "base models" and variants.
-				stockShips.push_back(GameData::Ships().Get(child.Token(1)));
-				shipNames.push_back(child.Token(1 + (child.Size() > 2)));
-			}
 			else
 			{
-				string message = "Skipping unsupported use of a ship token and child nodes: ";
-				if(child.Size() >= 3)
-					message += "to both name and customize a ship, create a variant and then reference it here.";
-				else
-					message += "the \'ship\' token must be followed by the name of a ship, e.g. ship \"Bulk Freighter\"";
-				child.PrintTrace(message);
+				// Loading a ship managed by GameData, i.e. "base models" and variants.
+				factory.Load(child, playerConditions);
 			}
 		}
 		else if(key == "fleet")
 		{
 			if(child.HasChildren())
 			{
-				fleets.emplace_back(ExclusiveItem<Fleet>(Fleet(child)));
+				fleets.emplace_back(Fleet(child));
 				if(hasValue)
 				{
 					// Copy the custom fleet in lieu of reparsing the same DataNode.
@@ -244,6 +238,8 @@ void NPC::Load(const DataNode &node, const ConditionsStore *playerConditions,
 					fleets.push_back(fleet);
 			}
 		}
+		else if(key == "placement" && child.HasChildren())
+			placement.Load(child);
 		else
 			child.PrintTrace("Skipping unrecognized attribute:");
 	}
@@ -287,6 +283,8 @@ void NPC::Save(DataWriter &out) const
 		if(mustAccompany)
 			out.Write("accompany");
 
+		if(inFlightSpawning)
+			out.Write("in flight spawning");
 		// Only save out spawn conditions if they have yet to be met.
 		// This is so that if a player quits the game and returns, NPCs that
 		// were spawned do not then become despawned because they no longer
@@ -310,8 +308,8 @@ void NPC::Save(DataWriter &out) const
 			out.EndChild();
 		}
 
-		for(auto &it : npcActions)
-			it.second.Save(out);
+		for(const auto &action : npcActions | views::values)
+			action.Save(out);
 
 		if(government)
 			out.Write("government", government->TrueName());
@@ -385,7 +383,7 @@ string NPC::Validate(bool asTemplate) const
 	for(auto &&ship : ships)
 		if(!ship->IsValid())
 			return "ship \"" + ship->GivenName() + "\"";
-	for(auto &&ship : stockShips)
+	for(auto &&ship : factory.GetShips())
 		if(!ship->IsValid())
 			return "stock model \"" + ship->VariantName() + "\"";
 
@@ -401,8 +399,7 @@ const EsUuid &NPC::UUID() const noexcept
 
 
 
-// Update spawning and despawning for this NPC.
-void NPC::UpdateSpawning(const PlayerInfo &player)
+bool NPC::UpdateSpawning()
 {
 	checkedSpawnConditions = true;
 	// The conditions are tested every time this function is called until
@@ -410,13 +407,18 @@ void NPC::UpdateSpawning(const PlayerInfo &player)
 	// cause an NPC to "un-spawn" or "un-despawn." Despawn conditions are
 	// only checked after the spawn conditions have passed so that an NPC
 	// doesn't "despawn" before spawning in the first place.
+	bool spawnNow = false;
 	if(!passedSpawnConditions)
+	{
 		passedSpawnConditions = toSpawn.Test();
+		spawnNow = passedSpawnConditions;
+	}
 
 	// It is allowable for an NPC to pass its spawning conditions and then immediately pass its despawning
 	// conditions. (Any such NPC will never be spawned in-game.)
 	if(passedSpawnConditions && !toDespawn.IsEmpty() && !passedDespawnConditions)
 		passedDespawnConditions = toDespawn.Test();
+	return spawnNow && !passedDespawnConditions && inFlightSpawning;
 }
 
 
@@ -606,14 +608,14 @@ bool NPC::HasFailed() const
 	if(!passedSpawnConditions || passedDespawnConditions)
 		return false;
 
-	for(const auto &it : shipEvents)
+	for(const auto &event : shipEvents | views::values)
 	{
-		if(it.second & failIf)
+		if(event & failIf)
 			return true;
 
 		// If we still need to perform an action on this NPC, then that ship
 		// being destroyed should cause the mission to fail.
-		if((~it.second & succeedIf) && (it.second & ShipEvent::DESTROY))
+		if((~event & succeedIf) && (event & ShipEvent::DESTROY))
 			return true;
 	}
 
@@ -637,6 +639,7 @@ NPC NPC::Instantiate(const PlayerInfo &player, map<string, string> &subs, const 
 	result.mustEvade = mustEvade;
 	result.mustAccompany = mustAccompany;
 
+	result.inFlightSpawning = inFlightSpawning;
 	result.passedSpawnConditions = passedSpawnConditions;
 	result.toSpawn = toSpawn;
 	result.toDespawn = toDespawn;
@@ -670,16 +673,11 @@ NPC NPC::Instantiate(const PlayerInfo &player, map<string, string> &subs, const 
 		result.ships.push_back(make_shared<Ship>(*ship));
 		ship->FinishLoading(true);
 	}
-	auto shipIt = stockShips.begin();
-	auto nameIt = shipNames.begin();
 	map<string, string> playerSubs;
 	player.AddPlayerSubstitutions(playerSubs);
-	for( ; shipIt != stockShips.end() && nameIt != shipNames.end(); ++shipIt, ++nameIt)
-	{
-		result.ships.push_back(make_shared<Ship>(**shipIt));
-		result.ships.back()->SetGivenName(Format::Replace(Format::Replace(
-			Phrase::ExpandPhrases(*nameIt), subs), playerSubs));
-	}
+	playerSubs.insert(subs.begin(), subs.end());
+	auto nameFunc = [](const shared_ptr<Ship> &ship) -> string { return ship->DisplayModelName(); };
+	factory.Instantiate(result.ships, nameFunc, &subs);
 	for(const ExclusiveItem<Fleet> &fleet : fleets)
 		fleet->Place(*result.system, result.ships, false, !overrideFleetCargo);
 	// Ships should either "enter" the system or start out there.
@@ -702,6 +700,7 @@ NPC NPC::Instantiate(const PlayerInfo &player, map<string, string> &subs, const 
 		else
 			Fleet::Place(*result.system, *ship);
 	}
+	placement.Place(result.ships, *result.system, player.GetDate(), personality.IsEntering());
 
 	// Set the cargo for each ship in the NPC if the NPC itself has cargo settings.
 	if(overrideFleetCargo)
@@ -720,8 +719,8 @@ NPC NPC::Instantiate(const PlayerInfo &player, map<string, string> &subs, const 
 		result.conversation = ExclusiveItem<Conversation>(conversation->Instantiate(subs));
 
 	// Instantiate the actions.
-	for(const auto &it : npcActions)
-		result.npcActions[it.first] = it.second.Instantiate(subs, origin, jumps, payload);
+	for(const auto &[trigger, action] : npcActions)
+		result.npcActions[trigger] = action.Instantiate(subs, origin, jumps, payload);
 
 	return result;
 }
@@ -754,9 +753,9 @@ void NPC::DoActions(const ShipEvent &event, bool newEvent, PlayerInfo &player, U
 
 	// Get the actions for the Triggers that could potentially run.
 	set<Trigger> triggers;
-	for(const auto &it : eventTriggers)
-		if(type & it.first)
-			triggers.insert(it.second.begin(), it.second.end());
+	for(const auto &[eventType, triggerActions] : eventTriggers)
+		if(type & eventType)
+			triggers.insert(triggerActions.begin(), triggerActions.end());
 
 	for(Trigger trigger : triggers)
 	{
@@ -791,7 +790,7 @@ void NPC::DoActions(const ShipEvent &event, bool newEvent, PlayerInfo &player, U
 		// The PROVOKE and ENCOUNTER Triggers only requires a single ship to receive the
 		// event in order to run. All other Triggers require that all ships
 		// be affected.
-		if(trigger == Trigger::ENCOUNTER || trigger == Trigger::PROVOKE || all_of(ships.begin(), ships.end(),
+		if(trigger == Trigger::ENCOUNTER || trigger == Trigger::PROVOKE || ranges::all_of(ships,
 				[&](const shared_ptr<Ship> &ship) -> bool
 				{
 					auto sit = shipEvents.find(ship.get());

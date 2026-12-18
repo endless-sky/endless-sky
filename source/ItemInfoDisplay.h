@@ -46,8 +46,8 @@ public:
 	virtual void DrawAttributes(const Point &topLeft) const;
 	void DrawTooltips() const;
 
-	// Update the location where the mouse is hovering.
-	void Hover(const Point &point);
+	// Set or clear whether this item is being hovered over.
+	void Hover();
 	void ClearHover();
 
 
@@ -58,7 +58,7 @@ protected:
 
 
 protected:
-	static const int WIDTH = 250;
+	static constexpr int WIDTH = 250;
 
 	WrappedText description;
 	int descriptionHeight = 0;
@@ -70,9 +70,9 @@ protected:
 	int maximumHeight = 0;
 
 	// For tooltips:
-	Point hoverPoint;
 	mutable std::string hover;
 	mutable Tooltip tooltip;
 	bool hasHover = false;
 	mutable bool hoveringTooltip = false;
+	bool isShip = false;
 };

@@ -30,6 +30,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Swizzle.h"
 #include "Tooltip.h"
 
+#include <cstdint>
 #include <map>
 #include <set>
 #include <string>
@@ -92,6 +93,7 @@ protected:
 		const Swizzle *swizzle) const;
 	void DrawThumbnail(const Drawable &thumbnail, bool animate, const Point &center, float zoom = 1.f,
 		const Swizzle *swizzle = Swizzle::None()) const;
+	int DrawShipInfo(const Point &point, const Ship &ship, bool isSale);
 
 	void CheckForMissions(Mission::Location location) const;
 	void ValidateSelectedShips();
@@ -108,6 +110,7 @@ protected:
 
 	virtual bool ShouldHighlight(const Ship *ship);
 	virtual void DrawKey() {};
+	virtual std::optional<Rectangle> KeyArea() const { return std::nullopt; };
 
 	// Only override the ones you need; the default action is to return false.
 	virtual bool KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress) override;
@@ -212,7 +215,6 @@ protected:
 	OutfitInfoDisplay outfitInfo;
 
 	bool delayedAutoScroll = false;
-	Point hoverPoint;
 
 	Tooltip shipsTooltip;
 	Tooltip creditsTooltip;
@@ -244,7 +246,7 @@ private:
 	std::vector<Zone>::const_iterator Selected() const;
 	// Check if the given point is within the button zone, and if so return the
 	// letter of the button (or ' ' if it's not on a button).
-	char CheckButton(int x, int y);
+	char CheckButton(int x, int y) const;
 
 
 private:

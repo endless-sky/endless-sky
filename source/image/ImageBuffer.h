@@ -40,7 +40,7 @@ public:
 public:
 	// When initializing a buffer, we know the number of frames but not the size
 	// of them. So, it must be Allocate()d later.
-	ImageBuffer(int frames = 1);
+	explicit ImageBuffer(int frames = 1);
 	ImageBuffer(const ImageBuffer &) = delete;
 	~ImageBuffer();
 
@@ -55,6 +55,8 @@ public:
 	int Width() const;
 	int Height() const;
 	int Frames() const;
+	// Average the number of non-fully transparent pixels across all frames.
+	double CalculateArea() const;
 
 	const uint32_t *Pixels() const;
 	uint32_t *Pixels();

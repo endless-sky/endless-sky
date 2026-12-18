@@ -41,10 +41,10 @@ private:
 	void Turn(const Outfit &attributes);
 	void ReverseThrust(const Outfit &attributes);
 	void AfterburnerThrust(const Outfit &attributes);
+	void InertialessMovement(const Outfit &attributes);
 
 	void Cloaking(const Outfit &attributes);
 	void Scanning(const Outfit &attributes);
-	void Damage(const Outfit &attributes);
 	void Misc(const Outfit &attributes);
 
 
@@ -52,9 +52,7 @@ private:
 	// A ship can freely access its own attribute cache.
 	friend class Ship;
 
-	double outfitCapacity = 0.;
-	double weaponCapacity = 0.;
-	double engineCapacity = 0.;
+	double baseOutfitCapacity = 0.;
 	double cargoSpace = 0.;
 	bool automaton = false;
 	int requiredCrew = 0;
@@ -65,8 +63,11 @@ private:
 
 	double energyGeneration = 0.;
 	double energyConsumption = 0.;
+	double dockedEnergyGeneration = 0.;
+	double dockedEnergyHeat = 0.;
 
 	double fuelGeneration = 0.;
+	double dockedFuelGeneration = 0.;
 	double fuelConsumption = 0.;
 	double fuelEnergy = 0.;
 	double fuelHeat = 0.;
@@ -76,6 +77,7 @@ private:
 	double solarHeat = 0.;
 
 	double heatGeneration = 0.;
+	double dockedHeatGeneration = 0.;
 	double heatCapacity = 0.;
 	double overheatDamageThreshold = 1.;
 	double overheatDamageRate = 0.;
@@ -91,6 +93,8 @@ private:
 	ResourceLevels hullRepairCost;
 	double hullRepairRateWithDelay = 0.;
 	ResourceLevels hullRepairWithDelayCost;
+	double dockedHullRepairRate = 0.;
+	ResourceLevels dockedHullRepairCost;
 
 	int shieldDelay = 0;
 	int depletedShieldDelay = 0;
@@ -98,6 +102,8 @@ private:
 	ResourceLevels shieldRegenCost;
 	double shieldRegenRateWithDelay = 0.;
 	ResourceLevels shieldRegenWithDelayCost;
+	double dockedShieldRegenRate = 0.;
+	ResourceLevels dockedShieldRegenCost;
 
 	int recoveryTime = 0;
 	ResourceLevels recoveryCost;
@@ -110,6 +116,9 @@ private:
 	ResourceLevels reverseThrustCost;
 	double afterburnerThrust = 0.;
 	ResourceLevels afterburnerThrustCost;
+	double inertialessThrust = 0.;
+	double inertialessBraking = 0.;
+	ResourceLevels inertialessFlightCost;
 
 	ResourceLevels cloakCost;
 	double cloak = 0.;
@@ -140,16 +149,6 @@ private:
 	bool silentScans = false;
 	bool inscrutable = false;
 
-	ResourceLevels damageProtection;
-	double piercingProtection = 1.;
-	double piercingResistance = 0.;
-	double highShieldPermeability = 0.;
-	double lowShieldPermeability = 0.;
-	double cloakedShieldPermeability = 0.;
-	double cloakedHullProtection = 0.;
-	double cloakedShieldProtection = 0.;
-	double forceProtection = 1.;
-
 	double drag = 1.;
 	double dragReduction = 1.;
 	double accelerationMult = 1.;
@@ -159,6 +158,13 @@ private:
 	float landingSpeed = 0.f;
 	bool silentJumps = false;
 	double selfDestruct = 0.;
+	double boardSelfDestruct = 0.;
+	double captureSelfDestruct = 0.;
+	int selfDestructTime = 0;
+	int randomSelfDestructTime = 0;
 
 	double turretTurnMult = 1.;
+
+	bool immovable = false;
+	bool instantBraking = false;
 };

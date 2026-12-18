@@ -20,7 +20,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "CaptureOdds.h"
 #include "LoadingCircle.h"
 #include "ScrollBar.h"
+#include "Tooltip.h"
 
+#include <cstdint>
 #include <list>
 #include <memory>
 #include <set>
@@ -75,7 +77,7 @@ private:
 	public:
 		// Plunder can be either outfits or commodities.
 		Plunder(const std::string &commodity, int count, int unitValue);
-		Plunder(const Outfit *outfit, int count);
+		Plunder(const Outfit *outfit, int count, bool inCargo);
 
 		// Sort by value per ton of mass.
 		bool operator<(const Plunder &other) const;
@@ -86,6 +88,8 @@ private:
 		// Get the value of each unit of this plunder item.
 		int64_t UnitValue() const;
 
+		// Whether this item is in the ship's cargo hold.
+		bool InCargo() const;
 		// Get the name of this item. If it is a commodity, this is its name.
 		const std::string &Name() const;
 		// Get the mass, in the format "<count> x <unit mass>". If this is a
@@ -108,6 +112,7 @@ private:
 		double UnitMass() const;
 
 	private:
+		bool inCargo = false;
 		std::string name;
 		const Outfit *outfit;
 		int count;
@@ -128,7 +133,7 @@ private:
 	bool CanAttack() const;
 
 	// Handle the keyboard scrolling and selection in the panel list.
-	void DoKeyboardNavigation(const SDL_Keycode key);
+	void DoKeyboardNavigation(SDL_Keycode key);
 
 	void DrawOutfitInfo();
 
@@ -150,12 +155,14 @@ private:
 	ScrollVar<double> scroll;
 	ScrollBar scrollBar;
 	LoadingCircle loadingCircle;
+	Tooltip tooltip;
 
 	// Whether or not the ship can be captured.
 	bool canCapture = false;
 	bool playerDied = false;
 	bool isCapturing = false;
 	bool isFirstCaptureAction = true;
+	bool successfulCapture = false;
 	// Calculating the odds of combat success, and the expected casualties, is
 	// non-trivial. So, cache the results for all crew amounts up to full.
 	CaptureOdds attackOdds;
@@ -163,6 +170,14 @@ private:
 	// These messages are shown to report the results of hand to hand combat.
 	std::string messages;
 	std::shared_ptr<TextArea> messageDisplay;
+
+	// Whether or not the ship can be captured.
+	bool canCapture = false;
+
+	// If the player boarded this ship multiple times, remember how many casualties
+	// occurred on previous boardings.
+	int pastCasualties = 0;
+	int remainingCrew = 0;
 
 	float step = 0.f;
 };

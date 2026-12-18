@@ -38,21 +38,17 @@ Weapon::Weapon(const DataNode &node)
 // Load from a "weapon" node, either in an outfit or in a ship (explosion).
 void Weapon::Load(const DataNode &node)
 {
+	bool isClustered = isLoaded ? !isStreamed : false;
 	isLoaded = true;
-
-	bool isClustered = false;
 	calculatedDamage = false;
 	doesDamage = false;
-	bool safeRangeOverriden = false;
-	bool disabledDamageSet = false;
-	bool minableDamageSet = false;
-	bool relativeDisabledDamageSet = false;
-	bool relativeMinableDamageSet = false;
 
 	for(const DataNode &child : node)
 	{
 		const string &key = child.Token(0);
-		if(key == "stream")
+		if(key == "decorative")
+			isDecorative = true;
+		else if(key == "stream")
 			isStreamed = true;
 		else if(key == "cluster")
 			isClustered = true;
@@ -76,6 +72,8 @@ void Weapon::Load(const DataNode &node)
 			isFused = true;
 		else if(key == "no ship collisions")
 			canCollideShips = false;
+		else if(key == "no disabled ship collisions")
+			canCollideDisabled = false;
 		else if(key == "no asteroid collisions")
 			canCollideAsteroids = false;
 		else if(key == "no minable collisions")
@@ -122,7 +120,7 @@ void Weapon::Load(const DataNode &node)
 		else if(child.Size() < 2)
 			child.PrintTrace("Skipping weapon attribute with no value specified:");
 		else if(key == "sprite")
-			sprite.LoadSprite(child);
+			projectileSprite.LoadSprite(child);
 		else if(key == "hardpoint sprite")
 			hardpointSprite.LoadSprite(child);
 		else if(key == "sound")
@@ -160,6 +158,16 @@ void Weapon::Load(const DataNode &node)
 		{
 			int count = (child.Size() >= 3) ? child.Value(2) : 1;
 			dieEffects[GameData::Effects().Get(child.Token(1))] += count;
+		}
+		else if(key == "kill effect")
+		{
+			int count = (child.Size() >= 3) ? child.Value(2) : 1;
+			killEffects[GameData::Effects().Get(child.Token(1))] += count;
+		}
+		else if(key == "kill final effect")
+		{
+			int count = (child.Size() >= 3) ? child.Value(2) : 1;
+			killFinalEffects[GameData::Effects().Get(child.Token(1))] += count;
 		}
 		else if(key == "submunition")
 		{
@@ -432,7 +440,7 @@ void Weapon::Load(const DataNode &node)
 	if(homing && !tracking && !opticalTracking && !infraredTracking && !radarTracking)
 	{
 		tracking = 1.;
-		node.PrintTrace("Deprecated use of \"homing\" without use of \"[optical|infrared|radar] tracking.\"");
+		node.PrintTrace(R"(Deprecated use of "homing" without use of "[optical|infrared|radar] tracking.")");
 	}
 
 	// Convert the "live effect" counts from occurrences per projectile lifetime
@@ -466,14 +474,14 @@ bool Weapon::IsLoaded() const
 
 
 // Get assets used by this weapon.
-const Body &Weapon::WeaponSprite() const
+const Drawable &Weapon::ProjectileSprite() const
 {
-	return sprite;
+	return projectileSprite;
 }
 
 
 
-const Body &Weapon::HardpointSprite() const
+const Drawable &Weapon::HardpointSprite() const
 {
 	return hardpointSprite;
 }
@@ -554,6 +562,20 @@ const map<const Effect *, int> &Weapon::TargetEffects() const
 const map<const Effect *, int> &Weapon::DieEffects() const
 {
 	return dieEffects;
+}
+
+
+
+const map<const Effect *, int> &Weapon::KillEffects() const
+{
+	return killEffects;
+}
+
+
+
+const map<const Effect *, int> &Weapon::KillFinalEffects() const
+{
+	return killFinalEffects;
 }
 
 
