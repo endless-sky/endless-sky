@@ -63,11 +63,11 @@ namespace {
 // Constructor.
 BoardingPanel::BoardingPanel(PlayerInfo &player, const shared_ptr<Ship> &victim)
 	: player(player), you(player.FlagshipPtr()), victim(victim),
-	collapsed(player.Collapsed("boarding")),
-	loadingCircle(30.f, 10, 2.),
 	tooltip(300, Alignment::LEFT, Tooltip::Direction::DOWN_RIGHT, Tooltip::Corner::BOTTOM_LEFT,
 		GameData::Colors().Get("tooltip background"), GameData::Colors().Get("medium"), true),
-	attackOdds(*you, *victim), defenseOdds(*victim, *you), pastCasualties(player.GetBoardingCasualties(victim))
+	attackOdds(*you, *victim), defenseOdds(*victim, *you), pastCasualties(player.GetBoardingCasualties(victim)),
+	collapsed(player.Collapsed("boarding")),
+	loadingCircle(30.f, 10, 2.)
 {
 	Audio::Pause();
 	// The escape key should close this panel rather than bringing up the main menu.
@@ -152,8 +152,7 @@ void BoardingPanel::Draw()
 {
 	// Draw a translucent black scrim over everything beneath this panel.
 	DrawBackdrop();
-
-	zones.clear();
+	ClearZones();
 
 	// Draw the list of plunder.
 	const Interface *boarding = GameData::Interfaces().Get("boarding");
@@ -269,7 +268,7 @@ void BoardingPanel::Draw()
 			Format::Number(defenseOdds.DefenderCasualties(vCrew, crew), 1, false));
 	}
 
-	if(selected >= 0 && static_cast<unsigned>(selected) < plunder.size())
+	if(selected >= 0 && static_cast<unsigned>(selected) < plunder.size() && plunder[selected].GetOutfit())
 		info.SetCondition("has selection");
 
 	boarding->Draw(info, this);
@@ -332,7 +331,7 @@ void BoardingPanel::DrawOutfitInfo()
 		if(thumbnailSprite->IsLoaded())
 		{
 			thumbnail.UnpauseAnimation();
-			SpriteShader::Draw(thumbnailSprite, thumbnailCenter, thumbnail.Zoom(), 0, thumbnail.GetFrame(step));
+			SpriteShader::Draw(thumbnailSprite, thumbnailCenter, thumbnail.Zoom(), nullptr, thumbnail.GetFrame(step));
 		}
 		else if(thumbnailSprite->HasDimensions())
 			loadingCircle.Draw(thumbnailCenter);
@@ -357,12 +356,10 @@ void BoardingPanel::DrawOutfitInfo()
 			outfitScrollOffset + 10.);
 		Rectangle clickBounds(outfitPane.Center() + descriptionCenter, descriptionDimensions);
 		if(clickBounds.Overlaps(outfitPane))
-		{
-			Zone clickZone = Zone(
+			AddZone(
 				Rectangle::WithCorners(
 					Point{clickBounds.Left(), max(clickBounds.Top(), outfitPane.Top())},
-					Point{clickBounds.Right(), min(clickBounds.Bottom(), outfitPane.Bottom())}
-				),
+					Point{clickBounds.Right(), min(clickBounds.Bottom(), outfitPane.Bottom())}),
 				[this]() {
 					outfitInfoBuffer.reset();
 					outfitScrollOffset = 0.;
@@ -372,8 +369,6 @@ void BoardingPanel::DrawOutfitInfo()
 						collapsed.insert(DESCRIPTION);
 				}
 			);
-			zones.emplace_back(clickZone);
-		}
 	}
 
 	const Point requirementsPoint(startPoint.X(), startPoint.Y() + descriptionOffset);
@@ -764,12 +759,8 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 bool BoardingPanel::Click(int x, int y, MouseButton button, int clicks)
 {
 	const Point clickPoint(x, y);
-	for(const Zone &zone : zones)
-		if(zone.Contains(clickPoint))
-		{
-			zone.Click();
-			return true;
-		}
+	if(ZoneClick(clickPoint))
+		return true;
 
 	if(scroll.Scrollable() && scrollBar.SyncClick(scroll, x, y, button, clicks))
 		return true;
@@ -792,7 +783,6 @@ bool BoardingPanel::Click(int x, int y, MouseButton button, int clicks)
 			outfitInfoBuffer.reset();
 			outfitScrollOffset = 0.;
 		}
-		}
 	}
 
 	return true;
@@ -814,9 +804,7 @@ bool BoardingPanel::Drag(double dx, double dy)
 	// Outfit info panel.
 	const Interface *boarding = GameData::Interfaces().Get("boarding");
 	const Rectangle outfitPane = boarding->GetBox("outfit description pane");
-	int mousePosX, mousePosY;
-	SDL_GetMouseState(&mousePosX, &mousePosY);
-	if(outfitPane.Contains(Screen::TopLeft() + Point(mousePosX, mousePosY)))
+	if(outfitPane.Contains(hoverPoint))
 	{
 		double maxOffset = outfitInfoBuffer ? outfitInfoBuffer->Height() - outfitPane.Height() : 0.;
 		outfitScrollOffset = std::clamp(outfitScrollOffset - dy, 0., maxOffset);

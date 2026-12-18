@@ -144,17 +144,12 @@ private:
 	PlayerInfo &player;
 	std::shared_ptr<Ship> you;
 	std::shared_ptr<Ship> victim;
-	std::shared_ptr<RenderBuffer> outfitInfoBuffer;
-	double outfitScrollOffset = 0.;
-	std::list<Zone> zones;
-	std::set<std::string> &collapsed;
 
 	// List of items you can plunder.
 	std::vector<Plunder> plunder;
 	int selected = 0;
 	ScrollVar<double> scroll;
 	ScrollBar scrollBar;
-	LoadingCircle loadingCircle;
 	Tooltip tooltip;
 
 	// Whether or not the ship can be captured.
@@ -171,13 +166,15 @@ private:
 	std::string messages;
 	std::shared_ptr<TextArea> messageDisplay;
 
-	// Whether or not the ship can be captured.
-	bool canCapture = false;
-
 	// If the player boarded this ship multiple times, remember how many casualties
 	// occurred on previous boardings.
 	int pastCasualties = 0;
 	int remainingCrew = 0;
 
+	// Details for displaying the selected outfit.
+	std::set<std::string> &collapsed;
+	LoadingCircle loadingCircle;
+	std::shared_ptr<RenderBuffer> outfitInfoBuffer;
+	double outfitScrollOffset = 0.;
 	float step = 0.f;
 };
