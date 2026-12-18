@@ -56,8 +56,10 @@ protected:
 	virtual bool Drag(double dx, double dy) override;
 	virtual bool Scroll(double dx, double dy) override;
 
+
 protected:
 	static constexpr int OUTFIT_SIZE = 183;
+
 
 private:
 	enum class CanTakeResult {

@@ -55,6 +55,8 @@ namespace {
 	const string DESCRIPTION = "description";
 }
 
+
+
 // Constructor.
 BoardingPanel::BoardingPanel(PlayerInfo &player, const shared_ptr<Ship> &victim)
 	: player(player), you(player.FlagshipPtr()), victim(victim),
@@ -337,9 +339,7 @@ void BoardingPanel::DrawOutfitInfo()
 			SpriteShader::Draw(collapsedArrow, startPoint + Point(20., 20.));
 		}
 		else
-		{
 			outfitInfo.DrawDescription(startPoint);
-		}
 
 		// Calculate the click Zone for the description and add it.
 		const Point descriptionDimensions(outfitPane.Width() - 2., descriptionOffset);
@@ -443,7 +443,8 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 		if(count == plunder[selected].Count())
 		{
 			plunder.erase(plunder.begin() + selected);
-			if(plunder.size() && selected == static_cast<int>(plunder.size())) {
+			if(plunder.size() && selected == static_cast<int>(plunder.size()))
+			{
 				--selected;
 				outfitInfoBuffer.reset();
 				outfitScrollOffset = 0.;
