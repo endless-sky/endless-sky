@@ -1799,8 +1799,8 @@ interface "boarding"
 	value "plunder table: icon offset" 14
 
 	box "outfit description pane"
-		center -350 14
-		dimensions 253 346
+		center -352 15
+		dimensions 250 350
 
 	label "item"
 		from -180 -189
