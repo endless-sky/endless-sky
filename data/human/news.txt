@@ -2906,6 +2906,7 @@ news "hopper local"
 	location
 		planet "Hopper"
 	name
+		word
 			"Local"
 	message
 		word
