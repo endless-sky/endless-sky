@@ -1798,6 +1798,9 @@ interface "boarding"
 	value "plunder table: size column: width" 70
 	value "plunder table: icon offset" 14
 
+	box "outfit description pane background"
+		center -347 15
+		dimensions 250 350
 	box "outfit description pane"
 		center -352 15
 		dimensions 250 350

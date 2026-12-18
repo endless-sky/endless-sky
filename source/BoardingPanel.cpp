@@ -271,8 +271,8 @@ void BoardingPanel::Draw()
 	if(selected >= 0 && static_cast<unsigned>(selected) < plunder.size() && plunder[selected].GetOutfit())
 		info.SetCondition("has selection");
 
-	boarding->Draw(info, this);
 	DrawOutfitInfo();
+	boarding->Draw(info, this);
 	// Make sure the tooltip is drawn on top of the plunder list.
 	tooltip.Draw();
 
@@ -299,6 +299,12 @@ void BoardingPanel::DrawOutfitInfo()
 	const Interface *boarding = GameData::Interfaces().Get("boarding");
 	const Rectangle outfitPane = boarding->GetBox("outfit description pane");
 
+	const Rectangle outfitPaneBackground = boarding->GetBox("outfit description pane background");
+	FillShader::Fill(outfitPaneBackground, *GameData::Colors().Get("panel background"));
+	if(outfitPane.Contains(hoverPoint))
+		outfitInfo.Hover();
+	else
+		outfitInfo.ClearHover();
 
 	const Drawable &thumbnail = selectedOutfit->Thumbnail();
 	const Sprite *thumbnailSprite = thumbnail.GetSprite();
