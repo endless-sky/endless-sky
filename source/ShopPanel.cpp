@@ -327,23 +327,10 @@ int ShopPanel::DrawShipInfo(const Point &point, const Ship &ship, bool isSale)
 	string descriptionType = isSale ? "description" : "ship description";
 	shipInfo.Update(ship, player, hasFleetCapacity, collapsed.contains(descriptionType), true, isSale);
 
-	const bool hasDescription = shipInfo.DescriptionHeight();
-	double descriptionOffset = hasDescription ? 40. : 0.;
-	if(hasDescription)
+	double descriptionOffset = shipInfo.DescriptionHeight();
+	if(descriptionOffset)
 	{
-		if(!collapsed.contains(descriptionType))
-		{
-			descriptionOffset = shipInfo.DescriptionHeight();
-			shipInfo.DrawDescription(point);
-		}
-		else
-		{
-			const Font &font = FontSet::Get(14);
-			const Color &dim = *GameData::Colors().Get("medium");
-			font.Draw("description", point + Point(35., 12.), dim);
-			const Sprite *collapsedArrow = SpriteSet::Get("ui/collapsed");
-			SpriteShader::Draw(collapsedArrow, point + Point(20., 20.));
-		}
+		shipInfo.DrawDescription(point);
 
 		// Calculate the ClickZone for the description and add it.
 		const Point descriptionDimensions(INFOBAR_WIDTH, descriptionOffset);

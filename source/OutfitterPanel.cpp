@@ -313,24 +313,10 @@ double OutfitterPanel::DrawDetails(const Point &center)
 		SpriteShader::Draw(background, thumbnailCenter);
 		DrawThumbnail(thumbnail, true, thumbnailCenter);
 
-		const bool hasDescription = outfitInfo.DescriptionHeight();
-
-		double descriptionOffset = hasDescription ? 40. : 0.;
-
-		if(hasDescription)
+		double descriptionOffset = outfitInfo.DescriptionHeight();
+		if(descriptionOffset)
 		{
-			if(!collapsed.contains(DESCRIPTION))
-			{
-				descriptionOffset = outfitInfo.DescriptionHeight();
-				outfitInfo.DrawDescription(startPoint);
-			}
-			else
-			{
-				const Color &dim = *GameData::Colors().Get("medium");
-				font.Draw(DESCRIPTION, startPoint + Point(35., 12.), dim);
-				const Sprite *collapsedArrow = SpriteSet::Get("ui/collapsed");
-				SpriteShader::Draw(collapsedArrow, startPoint + Point(20., 20.));
-			}
+			outfitInfo.DrawDescription(startPoint);
 
 			// Calculate the ClickZone for the description and add it.
 			const Point descriptionDimensions(INFOBAR_WIDTH, descriptionOffset);

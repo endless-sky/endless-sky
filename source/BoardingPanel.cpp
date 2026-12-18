@@ -299,16 +299,13 @@ void BoardingPanel::DrawOutfitInfo()
 	const Interface *boarding = GameData::Interfaces().Get("boarding");
 	const Rectangle outfitPane = boarding->GetBox("outfit description pane");
 
-	bool hasDescription = outfitInfo.DescriptionHeight();
-	double descriptionOffset = hasDescription ? 40. : 0.;
-	if(hasDescription && !collapsed.contains(DESCRIPTION))
-		descriptionOffset = outfitInfo.DescriptionHeight();
 
 	const Drawable &thumbnail = selectedOutfit->Thumbnail();
 	const Sprite *thumbnailSprite = thumbnail.GetSprite();
 	const float tileSize = thumbnailSprite
 		? max(thumbnailSprite->Height(), static_cast<float>(OUTFIT_SIZE))
 		: static_cast<float>(OUTFIT_SIZE);
+	double descriptionOffset = outfitInfo.DescriptionHeight();
 	double bufferHeight = tileSize +
 		descriptionOffset +
 		outfitInfo.RequirementsHeight() +
@@ -337,24 +334,15 @@ void BoardingPanel::DrawOutfitInfo()
 			loadingCircle.Draw(thumbnailCenter);
 	}
 
-	if(hasDescription)
+	if(descriptionOffset)
 	{
-		if(collapsed.contains(DESCRIPTION))
-		{
-			const Font &font = FontSet::Get(14);
-			const Color &dim = *GameData::Colors().Get("medium");
-			font.Draw(DESCRIPTION, startPoint + Point(35., 12.), dim);
-			const Sprite *collapsedArrow = SpriteSet::Get("ui/collapsed");
-			SpriteShader::Draw(collapsedArrow, startPoint + Point(20., 20.));
-		}
-		else
-			outfitInfo.DrawDescription(startPoint);
-
-		// Calculate the click Zone for the description and add it.
 		const Point descriptionDimensions(outfitPane.Width() - 2., descriptionOffset);
 		const Point descriptionCenter(3., outfitInfoBuffer->Top() + descriptionOffset/2 + bufferHeight/2 -
 			outfitScrollOffset + 10.);
 		Rectangle clickBounds(outfitPane.Center() + descriptionCenter, descriptionDimensions);
+
+		outfitInfo.DrawDescription(startPoint);
+
 		if(clickBounds.Overlaps(outfitPane))
 			AddZone(
 				Rectangle::WithCorners(

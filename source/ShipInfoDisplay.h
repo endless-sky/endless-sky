@@ -48,8 +48,8 @@ public:
 
 
 private:
-	void UpdateAttributes(const Ship &ship, const PlayerInfo &player, bool hasFleetCapacity, bool descriptionCollapsed,
-		bool scrollingPanel, bool isSale);
+	void UpdateAttributes(const Ship &ship, const PlayerInfo &player, bool hasFleetCapacity, bool scrollingPanel,
+		bool isSale);
 	void UpdateOutfits(const Ship &ship, const PlayerInfo &player, const Depreciation &depreciation);
 
 

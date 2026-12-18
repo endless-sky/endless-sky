@@ -19,11 +19,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "CaptureOdds.h"
 #include "LoadingCircle.h"
+#include "OutfitInfoDisplay.h"
 #include "ScrollBar.h"
 #include "Tooltip.h"
 
 #include <cstdint>
-#include <list>
 #include <memory>
 #include <set>
 #include <string>

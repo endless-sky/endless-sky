@@ -62,6 +62,7 @@ protected:
 
 	WrappedText description;
 	int descriptionHeight = 0;
+	bool descriptionCollapsed = false;
 
 	std::vector<std::string> attributeLabels;
 	std::vector<std::string> attributeValues;
