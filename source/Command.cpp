@@ -306,6 +306,31 @@ string Command::ReplaceNamesWithKeys(const string &text)
 
 
 
+Command::KeyboardLayout Command::DetectKeyboardLayout()
+{
+	auto KeyFor = [](SDL_Scancode scanCode) -> Uint8 {
+#ifdef ES_USE_SDL3
+		return SDL_GetKeyFromScancode(scanCode, KMOD_NONE, false);
+#else
+		return SDL_GetKeyFromScancode(scanCode);
+#endif
+	};
+	// SDL scan codes map to physical locations on a standard keyboard.
+	// Check which keys are located where WASD is on a QWERTY keyboard.
+	string layout;
+	for(SDL_Scancode scanCode : {SDL_SCANCODE_W, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D})
+		layout += static_cast<char>(KeyFor(scanCode));
+	if(layout == "wasd")
+		return KeyboardLayout::WASD;
+	if(layout == "zqsd")
+		return KeyboardLayout::ZQSD;
+	if(layout == "wars")
+		return KeyboardLayout::WARS;
+	return KeyboardLayout::UNKNOWN;
+}
+
+
+
 // Create a command representing whatever is mapped to the given key code.
 Command::Command(SDL_Keycode keycode)
 {
