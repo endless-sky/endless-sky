@@ -329,7 +329,6 @@ public:
 	static const std::string CONTROL_FLAGSHIP_WITH_ORDERS;
 	static const std::string DAMAGED_FIGHTERS_RETREAT;
 	static const std::string DATE_FORMAT;
-	static const std::string DEFER_LOADING_IMAGES;
 	static const std::string DESTINATION_NOTIFICATION;
 	static const std::string DRAW_BACKGROUND_HAZE;
 	static const std::string DRAW_STARFIELD;
