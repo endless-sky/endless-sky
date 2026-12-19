@@ -236,16 +236,24 @@ string Account::Step(int64_t assets, int64_t salaries, int64_t maintenance)
 			payment = mortgage.MakePayment();
 			credits -= payment;
 			// For the status text, keep track of whether this is a mortgage, fine, or debt.
-			if(mortgage.Type() == "Mortgage")
-				mortgagesPaid += payment;
-			else if(mortgage.Type() == "Fine")
-				finesPaid += payment;
-			else if(mortgage.Type() == "Debt")
-				debtPaid += payment;
-			else if(mortgage.Type() == "Death Benefits")
-				deathBenefitsPaid += payment;
-			else
-				crewBonusesPaid += payment;
+			switch(mortgage.GetType())
+			{
+				case Mortgage::Type::MORTGAGE:
+					mortgagesPaid += payment;
+					break;
+				case Mortgage::Type::FINE:
+					finesPaid += payment;
+					break;
+				case Mortgage::Type::DEBT:
+					debtPaid += payment;
+					break;
+				case Mortgage::Type::DEATH_BENEFITS:
+					deathBenefitsPaid += payment;
+					break;
+				case Mortgage::Type::CREW_BONUSES:
+					crewBonusesPaid += payment;
+					break;
+			}
 		}
 		assets -= mortgage.Principal();
 	}
@@ -379,7 +387,7 @@ const vector<Mortgage> &Account::Mortgages() const
 // your credit score.
 void Account::AddMortgage(int64_t principal)
 {
-	mortgages.emplace_back("Mortgage", principal, creditScore);
+	mortgages.emplace_back(Mortgage::Type::MORTGAGE, principal, creditScore);
 	credits += principal;
 }
 
@@ -388,7 +396,7 @@ void Account::AddMortgage(int64_t principal)
 // Add a "fine" with a high, fixed interest rate and a short term.
 void Account::AddFine(int64_t amount)
 {
-	mortgages.emplace_back("Fine", amount, 0, 60);
+	mortgages.emplace_back(Mortgage::Type::FINE, amount, 0, 60);
 }
 
 
@@ -398,9 +406,9 @@ void Account::AddFine(int64_t amount)
 void Account::AddDebt(int64_t amount, optional<double> interest, int term)
 {
 	if(interest)
-		mortgages.emplace_back("Debt", amount, *interest, term);
+		mortgages.emplace_back(Mortgage::Type::DEBT, amount, *interest, term);
 	else
-		mortgages.emplace_back("Debt", amount, creditScore, term);
+		mortgages.emplace_back(Mortgage::Type::DEBT, amount, creditScore, term);
 }
 
 
@@ -408,7 +416,7 @@ void Account::AddDebt(int64_t amount, optional<double> interest, int term)
 void Account::AddDeathBenefits(int64_t amount)
 {
 	// Death benefits have a short term but lower interest than the best mortgage rate.
-	mortgages.emplace_back("Death Benefits", amount, 1000, 60);
+	mortgages.emplace_back(Mortgage::Type::DEATH_BENEFITS, amount, 1000, 60);
 }
 
 
@@ -416,7 +424,7 @@ void Account::AddDeathBenefits(int64_t amount)
 void Account::AddCrewBonuses(int64_t amount)
 {
 	// Crew bonuses have zero interest.
-	mortgages.emplace_back("Crew Bonuses", amount, 0., 365);
+	mortgages.emplace_back(Mortgage::Type::CREW_BONUSES, amount, 0., 365);
 }
 
 
@@ -460,11 +468,11 @@ int Account::CreditScore() const
 
 // Get the total amount owed for a specific type of mortgage, or all
 // mortgages if a blank string is provided.
-int64_t Account::TotalDebt(const string &type) const
+int64_t Account::TotalDebt(optional<Mortgage::Type> type) const
 {
 	int64_t total = 0;
 	for(const Mortgage &mortgage : mortgages)
-		if(type.empty() || mortgage.Type() == type)
+		if(!type.has_value() || mortgage.GetType() == *type)
 			total += mortgage.Principal();
 
 	return total;
