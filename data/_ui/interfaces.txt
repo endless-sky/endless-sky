@@ -1780,12 +1780,12 @@ interface "news"
 
 interface "boarding"
 	visible if "has selection"
-	sprite "ui/boarding dialog wide"
-	visible if "!has selection"
+	sprite "ui/boarding dialog extension"
+		center -346 0
+	visible
 	sprite "ui/boarding dialog"
 		center 140 0
 
-	visible
 	box "plunder table: frame"
 		center -15 -60
 		dimensions 350 240
