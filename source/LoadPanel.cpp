@@ -105,11 +105,11 @@ void LoadPanel::Draw()
 
 	Information info;
 	if(!loadedInfo.IsEmpty())
-		loadedInfo.PopulateInfo(info);
+		loadedInfo.PopulateInfo(info, GetUI().AsyncQueue());
 	// The selected pilot can have no files if it's permadeathed,
 	// but it will still have info about the player before they died.
 	else if(selectedPilot && selectedPilot->Files().empty())
-		selectedPilot->MomentOfDeath().PopulateInfo(info);
+		selectedPilot->MomentOfDeath().PopulateInfo(info, GetUI().AsyncQueue());
 	else
 		info.SetString("pilot", "No Pilot Loaded");
 

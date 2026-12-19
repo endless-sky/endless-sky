@@ -18,6 +18,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/Alignment.h"
 #include "Color.h"
 #include "Command.h"
+#include "LoadingCircle.h"
 #include "Point.h"
 #include "Rectangle.h"
 #include "text/Truncate.h"
@@ -41,6 +42,8 @@ class Interface {
 public:
 	void Load(const DataNode &node);
 
+	// Provide a step for use by animations drawn by this interface.
+	void SetStep(int step) const;
 	// Draw this interface. If the given panel is not null, also register any
 	// buttons in this interface with the panel's list of clickable zones.
 	void Draw(const Information &info, Panel *panel = nullptr) const;
@@ -88,6 +91,8 @@ private:
 		// this element is used to calculate the element's position.
 		void Load(const DataNode &node, const Point &globalAnchor);
 
+		// Provide a step for animations drawn by this element.
+		void SetStep(int step);
 		// Draw this element, relative to the given anchor point. If this is a
 		// button, it will add a clickable zone to the given panel.
 		void Draw(const Information &info, Panel *panel) const;
@@ -120,6 +125,7 @@ private:
 		Point padding;
 		std::string visibleIf;
 		std::string activeIf;
+		int step;
 	};
 
 	// This class handles "sprite", "image", and "outline" elements.
@@ -145,6 +151,8 @@ private:
 		// Otherwise, draw a sprite. Which sprite is drawn depends on the current
 		// state of this element: inactive, active, or hover.
 		const Sprite *sprite[3] = {nullptr, nullptr, nullptr};
+		// If the sprite isn't loaded yet, display a loading circle.
+		mutable LoadingCircle loadingCircle;
 		// If this flag is set, draw the sprite as an outline:
 		bool isOutline = false;
 		// Store whether the outline should be colored.

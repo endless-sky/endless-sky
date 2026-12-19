@@ -37,6 +37,13 @@ void LoadingCircle::Step()
 
 
 
+void LoadingCircle::SetStep(int step)
+{
+	rotation += rotationSpeed * step;
+}
+
+
+
 void LoadingCircle::Draw(const Point &position, double progress, double zoom) const
 {
 	// Draw the loading circle.

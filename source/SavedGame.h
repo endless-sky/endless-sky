@@ -23,6 +23,7 @@ class DataWriter;
 class Information;
 class PlayerInfo;
 class Sprite;
+class TaskQueue;
 
 
 
@@ -57,7 +58,7 @@ public:
 	const Sprite *ShipSprite() const;
 	const std::string &ShipName() const;
 
-	void PopulateInfo(Information &info) const;
+	void PopulateInfo(Information &info, TaskQueue &queue) const;
 
 
 private:

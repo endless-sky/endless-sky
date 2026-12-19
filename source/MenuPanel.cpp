@@ -145,7 +145,7 @@ void MenuPanel::Draw()
 			info.SetCondition("can load");
 		else
 			info.SetCondition("no pilot loaded");
-		SavedGame(player).PopulateInfo(info);
+		SavedGame(player).PopulateInfo(info, GetUI().AsyncQueue());
 	}
 	else if(player.IsLoaded())
 	{

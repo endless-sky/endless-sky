@@ -533,7 +533,6 @@ void System::Load(const DataNode &node, Set<Planet> &planets, const ConditionsSt
 // if the system is inhabited.
 void System::UpdateSystem(const Set<System> &systems, const set<double> &neighborDistances)
 {
-	assets.clear();
 	accessibleLinks.clear();
 	neighbors.clear();
 

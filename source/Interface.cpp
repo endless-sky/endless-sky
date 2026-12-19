@@ -140,6 +140,14 @@ void Interface::Load(const DataNode &node)
 
 
 
+void Interface::SetStep(int step) const
+{
+	for(const unique_ptr<Element> &element : elements)
+		element->SetStep(step);
+}
+
+
+
 // Draw this interface.
 void Interface::Draw(const Information &info, Panel *panel) const
 {
@@ -324,6 +332,13 @@ void Interface::Element::Load(const DataNode &node, const Point &globalAnchor)
 
 
 
+void Interface::Element::SetStep(int step)
+{
+	this->step = step;
+}
+
+
+
 // Draw this element, relative to the given anchor point. If this is a
 // button, it will add a clickable zone to the given panel.
 void Interface::Element::Draw(const Information &info, Panel *panel) const
@@ -413,6 +428,7 @@ void Interface::Element::Place(const Rectangle &bounds, Panel *panel) const
 
 // Constructor.
 Interface::ImageElement::ImageElement(const DataNode &node, const Point &globalAnchor)
+	: loadingCircle(30.f, 10, 2.)
 {
 	if(node.Size() < 2)
 		return;
@@ -491,6 +507,12 @@ void Interface::ImageElement::Draw(const Rectangle &rect, const Information &inf
 	const Sprite *sprite = GetSprite(info, state);
 	if(!sprite || !sprite->Width() || !sprite->Height())
 		return;
+	if(!sprite->IsLoaded())
+	{
+		loadingCircle.SetStep(step);
+		loadingCircle.Draw(rect.Center());
+		return;
+	}
 
 	float frame = info.GetSpriteFrame(name);
 	Point unit = info.GetSpriteUnit(name);

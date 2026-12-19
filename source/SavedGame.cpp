@@ -27,6 +27,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PlayerInfo.h"
 #include "Ship.h"
 #include "image/Sprite.h"
+#include "image/SpriteLoadManager.h"
 #include "image/SpriteSet.h"
 #include "System.h"
 
@@ -274,13 +275,14 @@ const string &SavedGame::ShipName() const
 
 
 
-void SavedGame::PopulateInfo(Information &info) const
+void SavedGame::PopulateInfo(Information &info, TaskQueue &queue) const
 {
 	info.SetString("pilot", name);
 	if(shipSprite)
 	{
 		info.SetSprite("ship sprite", shipSprite);
 		info.SetString("ship", shipName);
+		SpriteLoadManager::LoadDeferred(queue, shipSprite);
 	}
 	if(!system.empty())
 		info.SetString("system", system);

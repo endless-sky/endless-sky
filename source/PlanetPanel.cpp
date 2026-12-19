@@ -142,7 +142,10 @@ void PlanetPanel::Step()
 		hasLoadedThumbnails = true;
 		// Load the thumbnails for any ships and outfits sold in the shop.
 		for(const Ship *ship : shipyardStock)
+		{
+			SpriteLoadManager::LoadDeferred(queue, ship->GetSprite());
 			SpriteLoadManager::LoadDeferred(queue, ship->Thumbnail());
+		}
 		for(const Outfit *outfit : outfitterStock)
 			SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
 		// Also load the thumbnails of anything in storage on this planet or from the player's fleet.
@@ -156,6 +159,7 @@ void PlanetPanel::Step()
 					continue;
 				// Ship thumbnails are visible in both the outfitter and the shipyard, but outfit
 				// thumbnails are only visible in the outfitter.
+				SpriteLoadManager::LoadDeferred(queue, ship->GetSprite());
 				SpriteLoadManager::LoadDeferred(queue, ship->Thumbnail());
 				if(hasOutfitter)
 					for(const auto &outfit : ship->Outfits() | views::keys)
