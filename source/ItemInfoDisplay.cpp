@@ -17,12 +17,15 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "text/Alignment.h"
 #include "Color.h"
+#include "text/Font.h"
 #include "text/FontSet.h"
 #include "text/Format.h"
 #include "GameData.h"
 #include "Preferences.h"
 #include "Rectangle.h"
 #include "Screen.h"
+#include "image/SpriteSet.h"
+#include "shader/SpriteShader.h"
 #include "text/Table.h"
 #include "UI.h"
 
@@ -61,7 +64,9 @@ int ItemInfoDisplay::MaximumHeight() const
 
 int ItemInfoDisplay::DescriptionHeight() const
 {
-	return descriptionHeight;
+	if(!descriptionHeight)
+		return 0;
+	return descriptionCollapsed ? 40 : descriptionHeight;
 }
 
 
@@ -77,8 +82,17 @@ int ItemInfoDisplay::AttributesHeight() const
 void ItemInfoDisplay::DrawDescription(const Point &topLeft) const
 {
 	Rectangle hoverTarget = Rectangle::FromCorner(topLeft, Point(PanelWidth(), DescriptionHeight()));
-	Color color = *GameData::Colors().Get(hasHover && hoverTarget.Contains(UI::GetMouse()) ? "bright" : "medium");
-	description.Draw(topLeft + Point(10., 12.), color);
+	bool hovering = hasHover && hoverTarget.Contains(hoverPoint - offset);
+	const Color &color = *GameData::Colors().Get(hovering ? "bright" : "medium");
+	if(descriptionCollapsed)
+	{
+		const Font &font = FontSet::Get(14);
+		font.Draw("description", topLeft + Point(35., 12.), color);
+		const Sprite *collapsedArrow = SpriteSet::Get("ui/collapsed");
+		SpriteShader::Draw(collapsedArrow, topLeft + Point(20., 20.));
+	}
+	else
+		description.Draw(topLeft + Point(10., 12.), color);
 }
 
 
@@ -100,8 +114,9 @@ void ItemInfoDisplay::DrawTooltips() const
 
 
 
-void ItemInfoDisplay::Hover()
+void ItemInfoDisplay::Hover(const Point &hoverPoint)
 {
+	this->hoverPoint = hoverPoint;
 	hasHover = true;
 }
 
@@ -110,6 +125,13 @@ void ItemInfoDisplay::Hover()
 void ItemInfoDisplay::ClearHover()
 {
 	hasHover = false;
+}
+
+
+
+void ItemInfoDisplay::SetOffset(const Point &offset)
+{
+	this->offset = offset;
 }
 
 
@@ -184,8 +206,8 @@ void ItemInfoDisplay::CheckHover(const Table &table, const string &label) const
 	if(!hasHover)
 		return;
 
-	Rectangle zone = table.GetRowBounds();
-	if(!zone.Contains(UI::GetMouse()))
+	Rectangle zone = table.GetRowBounds() + offset;
+	if(!zone.Contains(hoverPoint))
 		return;
 
 	if(label == hover)
