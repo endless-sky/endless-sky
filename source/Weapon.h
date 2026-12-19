@@ -25,6 +25,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -388,7 +389,7 @@ private:
 	static constexpr int RELATIVE_ENERGY_DAMAGE = 22;
 	mutable double damage[DAMAGE_TYPES] = {};
 
-	// All possible sprite assets that could be created by this weapon.
+	// All possible world assets that could be created by this weapon.
 	mutable std::set<const Sprite *> assets;
 	// Just the projectile assets for this weapon.
 	mutable std::set<const Sprite *> projectileAssets;

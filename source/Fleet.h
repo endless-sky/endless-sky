@@ -35,6 +35,7 @@ class Phrase;
 class Planet;
 class Point;
 class Ship;
+class Sprite;
 class System;
 
 
@@ -74,6 +75,7 @@ public:
 	static void Place(const System &system, Ship &ship);
 
 	int64_t Strength() const;
+	std::set<const Sprite *> WorldAssets() const;
 
 
 private:

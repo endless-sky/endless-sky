@@ -707,6 +707,10 @@ const set<const Sprite *> &Weapon::ProjectileAssets() const
 			projectileAssets.insert(effect->GetSprite());
 		for(const Effect *effect : dieEffects | views::keys)
 			projectileAssets.insert(effect->GetSprite());
+		for(const Effect *effect : killEffects | views::keys)
+			projectileAssets.insert(effect->GetSprite());
+		for(const Effect *effect : killFinalEffects | views::keys)
+			projectileAssets.insert(effect->GetSprite());
 		for(const Submunition &submunition : submunitions)
 		{
 			set<const Sprite *> submunitionAssets = submunition.weapon->ProjectileAssets();

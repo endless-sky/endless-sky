@@ -175,34 +175,20 @@ void SpriteLoadManager::PreventSpriteUpload()
 
 void SpriteLoadManager::FindDeferredFolders()
 {
-	Preferences::DeferredImageLoading defer = Preferences::GetDeferredImageLoading();
-	bool aggressive = defer == Preferences::DeferredImageLoading::AGGRESSIVE;
-	bool moderate = aggressive || defer == Preferences::DeferredImageLoading::MODERATE;
-
-	// If deferred image loading is at least minimal, then defer:
+	// Whether an image should have its loading deferred is based off of the folder it is located within.
 	// - landscapes, as they consist of hundreds of 720x360 images.
 	// - scenes, as they are rarely used, and many are only used once for a single conversation.
-	deferredFolders.insert({"land", "scene"});
-
-	// If deferred image loading is set to at least moderate, then also defer:
 	// - outfit and ship thumbnails, as they are only seen while landed or in the map sales panels.
-	// - stars and planets, as some rarely seen stars and planets take up a considerable amount of VRAM.
-	if(moderate)
-		deferredFolders.insert({"thumbnail", "outfit", "star", "planet"});
+	// - stars, planets, and asteroids, as some rarely seen objects in systems take up a considerable amount of VRAM.
+	deferredFolders.insert({"land", "scene", "thumbnail", "outfit", "star", "planet", "asteroid"});
 
-	// If deferred image loading is set to aggressive, then also defer:
-	// - weapon icons, hardpoints, and projectiles.
-	// - effects, which can be created by ships, weapons, or hazards.
-	// - ship sprites.
-	// - asteroids.
 	// All of these sprites may only be seen in certain areas of the game, so we can keep all alien content unloaded
 	// if a player is still only flying around in human space, as an example.
-	if(aggressive)
-		deferredFolders.insert({"icon", "hardpoint", "projectile", "effect", "ship", "asteroid"});
+	deferredFolders.insert({"icon", "hardpoint", "projectile", "effect", "ship"});
 
-	// The only sprites that we never defer are in _menu, font, label, map, and ui.
-	// These are all UI-related, and past tests to defer their loading didn't result in a good experience. Either
-	// we would have to add a pause whenever the player tries to open certain panels to load in the assets, or
+	// The only sprites that we never defer (as far as vanilla folders are concerned) are in _menu, font, label, map,
+	// and ui. These are all UI-related, and past tests to defer their loading didn't result in a good experience.
+	// Either we would have to add a pause whenever the player tries to open certain panels to load in the assets, or
 	// the assets would noticeably pop in upon opening the panel. Many of these images are constantly being used as
 	// well, so deferring their loading to later would only reduce the VRAM footprint once the game is freshly loaded.
 	// Long term, we want most of the UI to be shader-based anyway, leaving very few sprites

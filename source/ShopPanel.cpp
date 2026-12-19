@@ -41,6 +41,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ScrollVar.h"
 #include "Ship.h"
 #include "image/Sprite.h"
+#include "image/SpriteLoadManager.h"
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"
 #include "text/Truncate.h"
@@ -370,7 +371,12 @@ void ShopPanel::CheckForMissions(Mission::Location location) const
 
 	Mission *mission = player.MissionToOffer(location);
 	if(mission)
+	{
 		mission->Do(Mission::OFFER, player, &GetUI());
+		TaskQueue &queue = GetUI().AsyncQueue();
+		for(const Sprite *sprite : mission->WorldAssets())
+			SpriteLoadManager::LoadDeferred(queue, sprite);
+	}
 	else
 		player.HandleBlockedMissions(location, GetUI());
 }

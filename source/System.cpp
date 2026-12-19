@@ -1197,46 +1197,48 @@ const vector<RaidFleet> &System::RaidFleets() const
 
 set<const Sprite *> System::WorldAssets() const
 {
-	if(assets.empty())
+	set<const Sprite *> assets;
+	if(haze)
+		assets.insert(haze);
+	for(const StellarObject &object : objects)
 	{
-		for(const StellarObject &object : objects)
+		if(!object.HasSprite())
+			continue;
+		assets.insert(object.GetSprite());
+		if(object.HasValidPlanet())
 		{
-			if(!object.HasSprite())
-				continue;
-			assets.insert(object.GetSprite());
-			if(object.HasValidPlanet())
-			{
-				const Planet *planet = object.GetPlanet();
-				// Only keep landscapes in the cached assets if they aren't randomized.
-				if(!planet->HasRandomizedLandscapes())
-					assets.insert(planet->Landscape());
-				assets.insert(planet->GetPort().Landscape());
-			}
-		}
-		for(const RandomEvent<Hazard> &hazard : hazards)
-		{
-			const set<const Sprite *> &hazardAssets = hazard.Get()->WorldAssets();
-			assets.insert(hazardAssets.begin(), hazardAssets.end());
-		}
-		for(const Asteroid &asteroid : asteroids)
-		{
-			if(asteroid.Type())
-			{
-				const set<const Sprite *> &minableAssets = asteroid.Type()->WorldAssets();
-				assets.insert(minableAssets.begin(), minableAssets.end());
-			}
-			else
-				assets.insert(SpriteSet::Get("asteroid/" + asteroid.Name() + "/spin"));
+			const Planet *planet = object.GetPlanet();
+			assets.insert(planet->Landscape());
+			assets.insert(planet->GetPort().Landscape());
 		}
 	}
+	for(const Asteroid &asteroid : asteroids)
+	{
+		if(asteroid.Type())
+		{
+			const set<const Sprite *> &minableAssets = asteroid.Type()->WorldAssets();
+			assets.insert(minableAssets.begin(), minableAssets.end());
+		}
+		else
+			assets.insert(SpriteSet::Get("asteroid/" + asteroid.Name() + "/spin"));
+	}
+	for(const RandomEvent<Fleet> &fleet : fleets)
+	{
+		const set<const Sprite *> &fleetAssets = fleet.Get()->WorldAssets();
+		assets.insert(fleetAssets.begin(), fleetAssets.end());
+	}
+	for(const RaidFleet &fleet : raidFleets)
+	{
+		const set<const Sprite *> &fleetAssets = fleet.GetFleet()->WorldAssets();
+		assets.insert(fleetAssets.begin(), fleetAssets.end());
+	}
+	for(const RandomEvent<Hazard> &hazard : hazards)
+	{
+		const set<const Sprite *> &hazardAssets = hazard.Get()->WorldAssets();
+		assets.insert(hazardAssets.begin(), hazardAssets.end());
+	}
 
-	// If any of the objects in this system have randomized landscape images,
-	// return the image that is currently in use.
-	set<const Sprite *> returnAssets = assets;
-	for(const StellarObject &object : objects)
-		if(object.HasSprite() && object.HasValidPlanet() && object.GetPlanet()->HasRandomizedLandscapes())
-			assets.insert(object.GetPlanet()->Landscape());
-	return returnAssets;
+	return assets;
 }
 
 

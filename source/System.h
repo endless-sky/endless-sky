@@ -296,6 +296,4 @@ private:
 
 	// Attributes, for use in location filters.
 	std::set<std::string> attributes;
-
-	mutable std::set<const Sprite *> assets;
 };

@@ -39,6 +39,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Screen.h"
 #include "Ship.h"
 #include "image/Sprite.h"
+#include "image/SpriteLoadManager.h"
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"
 #include "System.h"
@@ -221,6 +222,9 @@ void MissionPanel::Step()
 			CenterOnSystem(specialSystem ? specialSystem : player.GetSystem());
 
 			mission->Do(Mission::OFFER, player, &GetUI());
+			TaskQueue &queue = GetUI().AsyncQueue();
+			for(const Sprite *sprite : mission->WorldAssets())
+				SpriteLoadManager::LoadDeferred(queue, sprite);
 		}
 		else
 		{

@@ -24,7 +24,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PlayerInfo.h"
 #include "Preferences.h"
 #include "Random.h"
-#include "Screen.h"
+#include "image/SpriteLoadManager.h"
 #include "TextArea.h"
 #include "UI.h"
 
@@ -80,7 +80,12 @@ void SpaceportPanel::Step()
 		if(!mission)
 			mission = player.MissionToOffer(Mission::LANDING);
 		if(mission)
+		{
 			mission->Do(Mission::OFFER, player, &GetUI());
+			TaskQueue &queue = GetUI().AsyncQueue();
+			for(const Sprite *sprite : mission->WorldAssets())
+				SpriteLoadManager::LoadDeferred(queue, sprite);
+		}
 		else
 			player.HandleBlockedMissions(Mission::SPACEPORT, GetUI());
 	}

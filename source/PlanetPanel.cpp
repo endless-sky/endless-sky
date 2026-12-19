@@ -37,7 +37,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PlayerInfoPanel.h"
 #include "Port.h"
 #include "Preferences.h"
-#include "Screen.h"
 #include "Ship.h"
 #include "ShipyardPanel.h"
 #include "Shop.h"
@@ -137,10 +136,10 @@ void PlanetPanel::Step()
 	// if they haven't been loaded before or a mission action has just completed and we should
 	// re-check what's available in case the mission added something to the planet or player's
 	// inventory.
+	TaskQueue &queue = GetUI().AsyncQueue();
 	if(!hasLoadedThumbnails || SpriteLoadManager::RecheckThumbnails())
 	{
 		hasLoadedThumbnails = true;
-		TaskQueue &queue = GetUI().AsyncQueue();
 		// Load the thumbnails for any ships and outfits sold in the shop.
 		for(const Ship *ship : shipyardStock)
 			SpriteLoadManager::LoadDeferred(queue, ship->Thumbnail());
@@ -190,7 +189,11 @@ void PlanetPanel::Step()
 	{
 		Mission *mission = player.MissionToOffer(Mission::LANDING);
 		if(mission)
+		{
 			mission->Do(Mission::OFFER, player, &GetUI());
+			for(const Sprite *sprite : mission->WorldAssets())
+				SpriteLoadManager::LoadDeferred(queue, sprite);
+		}
 		else
 			player.HandleBlockedMissions(Mission::LANDING, GetUI());
 	}
@@ -370,6 +373,9 @@ void PlanetPanel::TakeOffIfReady()
 	if(mission)
 	{
 		mission->Do(Mission::OFFER, player, &GetUI());
+		TaskQueue &queue = GetUI().AsyncQueue();
+		for(const Sprite *sprite : mission->WorldAssets())
+			SpriteLoadManager::LoadDeferred(queue, sprite);
 		return;
 	}
 

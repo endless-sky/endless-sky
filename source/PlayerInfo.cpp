@@ -2576,6 +2576,12 @@ void PlayerInfo::AcceptJob(const Mission &mission, UI &ui)
 			it->Do(Mission::ACCEPT, *this, &ui);
 			if(it->IsFailed())
 				RemoveMission(Mission::Trigger::FAIL, *it, ui);
+			else
+			{
+				TaskQueue &queue = ui.AsyncQueue();
+				for(const Sprite *sprite : it->WorldAssets())
+					SpriteLoadManager::LoadDeferred(queue, sprite);
+			}
 			// Might not have cargo anymore, so some jobs can be sorted to end.
 			SortAvailable();
 			break;

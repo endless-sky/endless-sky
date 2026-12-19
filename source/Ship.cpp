@@ -1549,6 +1549,7 @@ void Ship::Save(DataWriter &out) const
 set<const Sprite *> Ship::WorldAssets() const
 {
 	set<const Sprite *> assets;
+
 	// Hull assets:
 	if(GetSprite())
 		assets.insert(GetSprite());
@@ -1560,13 +1561,15 @@ set<const Sprite *> Ship::WorldAssets() const
 		assets.insert(spark.effect->GetSprite());
 	for(const auto &decor : decorations)
 		assets.insert(decor.sprite.GetSprite());
-	for(const auto &effect : explosionEffects | views::keys)
+	for(const auto &effect : baseExplosionEffects | views::keys)
 		assets.insert(effect->GetSprite());
-	for(const auto &effect : finalExplosions | views::keys)
+	for(const auto &effect : baseFinalExplosions | views::keys)
 		assets.insert(effect->GetSprite());
 	for(const auto &bay : bays)
 		for(const auto &effect : bay.launchEffects)
 			assets.insert(effect->GetSprite());
+	if(!bays.empty())
+		assets.insert(GameData::Effects().Get("basic launch")->GetSprite());
 
 	// Outfit assets:
 	for(const auto &flare : attributes.FlareSprites() | views::keys)
@@ -1578,6 +1581,12 @@ set<const Sprite *> Ship::WorldAssets() const
 	for(const auto &effect : attributes.AfterburnerEffects() | views::keys)
 		assets.insert(effect->GetSprite());
 	for(const auto &effect : attributes.JumpEffects() | views::keys)
+		assets.insert(effect->GetSprite());
+	if(navigation.HasJumpDrive() && attributes.JumpEffects().empty())
+		assets.insert(GameData::Effects().Get("jump drive")->GetSprite());
+	for(const auto &effect : attributes.ShipExplosions() | views::keys)
+		assets.insert(effect->GetSprite());
+	for(const auto &effect : attributes.ShipFinalExplosions() | views::keys)
 		assets.insert(effect->GetSprite());
 	for(const Outfit *outfit : outfits | views::keys)
 	{
@@ -1593,6 +1602,12 @@ set<const Sprite *> Ship::WorldAssets() const
 		}
 	}
 
+	// Cargo assets:
+	for(const Outfit *outfit : cargo.Outfits() | views::keys)
+		if(outfit->FlotsamSprite())
+			assets.insert(outfit->FlotsamSprite());
+	assets.insert(SpriteSet::Get("effect/box"));
+
 	// Effects that any ship is capable of generating:
 	assets.insert(GameData::Effects().Get("smoke")->GetSprite());
 	assets.insert(GameData::Effects().Get("flotsam death")->GetSprite());
@@ -1605,12 +1620,6 @@ set<const Sprite *> Ship::WorldAssets() const
 	assets.insert(GameData::Effects().Get("slowing spark")->GetSprite());
 	assets.insert(GameData::Effects().Get("scramble spark")->GetSprite());
 
-	// Default effects that might be used if a custom effect isn't defined:
-	assets.insert(SpriteSet::Get("effect/box"));
-	if(!bays.empty())
-		assets.insert(GameData::Effects().Get("basic launch")->GetSprite());
-	if(navigation.HasJumpDrive())
-		assets.insert(GameData::Effects().Get("jump drive")->GetSprite());
 	return assets;
 }
 

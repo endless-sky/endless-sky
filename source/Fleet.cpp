@@ -490,6 +490,23 @@ int64_t Fleet::Strength() const
 
 
 
+set<const Sprite *> Fleet::WorldAssets() const
+{
+	set<const Sprite *> assets;
+	set<const Ship *> ships;
+	for(const Variant &variant : variants)
+		for(const Ship *ship : variant.Ships())
+			ships.insert(ship);
+	for(const Ship *ship : ships)
+	{
+		set<const Sprite *> shipAssets = ship->WorldAssets();
+		assets.insert(shipAssets.begin(), shipAssets.end());
+	}
+	return assets;
+}
+
+
+
 // Obtain a positional reference and the radius of the object at that position (e.g. a planet).
 // Spaceport status can be modified during normal gameplay, so this information is not cached.
 pair<Point, double> Fleet::ChooseCenter(const System &system)

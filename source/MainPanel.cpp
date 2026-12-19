@@ -37,6 +37,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Preferences.h"
 #include "Ship.h"
 #include "ShipEvent.h"
+#include "image/SpriteLoadManager.h"
 #include "StellarObject.h"
 #include "System.h"
 #include "UI.h"
@@ -123,7 +124,12 @@ void MainPanel::Step()
 		if(!mission)
 			mission = player.EnteringMission();
 		if(mission)
+		{
 			mission->Do(Mission::OFFER, player, &GetUI());
+			TaskQueue &queue = GetUI().AsyncQueue();
+			for(const Sprite *sprite : mission->WorldAssets())
+				SpriteLoadManager::LoadDeferred(queue, sprite);
+		}
 		else
 			player.HandleBlockedInflightMissions(GetUI());
 		// Determine if a Dialog or ConversationPanel is being drawn next frame.
@@ -678,7 +684,12 @@ void MainPanel::StepEvents()
 			auto boardedShip = event.Target();
 			Mission *mission = player.BoardingMission(boardedShip);
 			if(mission && mission->HasSpace(*flagship))
+			{
 				mission->Do(Mission::OFFER, player, &GetUI(), boardedShip);
+				TaskQueue &queue = GetUI().AsyncQueue();
+				for(const Sprite *sprite : mission->WorldAssets())
+					SpriteLoadManager::LoadDeferred(queue, sprite);
+			}
 			else if(mission)
 				player.HandleBlockedMissions((event.Type() & ShipEvent::BOARD) ? Mission::BOARDING : Mission::ASSISTING,
 					GetUI());

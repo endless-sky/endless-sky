@@ -183,12 +183,6 @@ public:
 		FREELY,
 	};
 
-	enum class DeferredImageLoading : int_fast8_t {
-		MINIMAL = 0,
-		MODERATE,
-		AGGRESSIVE
-	};
-
 #ifdef _WIN32
 	enum class TitleBarTheme : int_fast8_t {
 		DEFAULT = 0,
@@ -308,9 +302,6 @@ public:
 	/// Target asteroid strategy setting.
 	static TargetAsteroidStrategy GetTargetAsteroidStrategy();
 
-	/// Deferred image loading setting.
-	static DeferredImageLoading GetDeferredImageLoading();
-
 	/// Font size setting.
 	static int GetFontSize();
 
@@ -338,7 +329,6 @@ public:
 	static const std::string CONTROL_FLAGSHIP_WITH_ORDERS;
 	static const std::string DAMAGED_FIGHTERS_RETREAT;
 	static const std::string DATE_FORMAT;
-	static const std::string DEFER_LOADING_IMAGES;
 	static const std::string DESTINATION_NOTIFICATION;
 	static const std::string DRAW_BACKGROUND_HAZE;
 	static const std::string DRAW_STARFIELD;

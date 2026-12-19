@@ -301,6 +301,7 @@ void Engine::Place()
 
 	// Give each non-carried, special ship we just added a random heading and position.
 	// (While carried by a parent, ships will not be present in `Engine::ships`.)
+	set<const Sprite *> newAssets;
 	for(const shared_ptr<Ship> &ship : ships)
 	{
 		// Skip over ships that have already been placed by NPC or Fleet.
@@ -308,6 +309,8 @@ void Engine::Place()
 		{
 			// Unmark this ship as placed, as subsequent placements should still be randomized.
 			ship->SetIsPlaced(false);
+			set<const Sprite *> shipAssets = ship->WorldAssets();
+			newAssets.insert(shipAssets.begin(), shipAssets.end());
 			continue;
 		}
 		Point pos;
@@ -354,10 +357,14 @@ void Engine::Place()
 		// This ship is taking off from a planet.
 		else
 			ship->Place(pos, angle.Unit(), angle);
+		set<const Sprite *> shipAssets = ship->WorldAssets();
+		newAssets.insert(shipAssets.begin(), shipAssets.end());
 	}
+	for(const Sprite *sprite : newAssets)
+		SpriteLoadManager::LoadDeferred(queue, sprite);
 	// Move any ships that were randomly spawned into the main list, now
 	// that all special ships have been repositioned.
-	ships.splice(ships.end(), newShips);
+	SpliceNewShips();
 
 	if(flagship)
 		camera.SnapTo(flagship->Center());
@@ -1522,8 +1529,7 @@ void Engine::EnterSystem()
 		"." : ". No inhabited planets detected."),
 		GameData::MessageCategories().Get("daily")});
 
-	// Preload assets and determine if the player used a wormhole.
-	// (It is allowed for a wormhole's exit point to have no sprite.)
+	// Determine if the player used a wormhole. (It is allowed for a wormhole's exit point to have no sprite.)
 	const StellarObject *usedWormhole = nullptr;
 	for(const StellarObject &object : system->Objects())
 	{
@@ -1535,7 +1541,17 @@ void Engine::EnterSystem()
 				usedWormhole = &object;
 		}
 	}
-	for(const Sprite *sprite : system->WorldAssets())
+	// Load in any assets used by this system.
+	set<const Sprite *> newAssets;
+	set<const Sprite *> systemAssets = system->WorldAssets();
+	newAssets.insert(systemAssets.begin(), systemAssets.end());
+	// Always keep the player fleet's assets loaded.
+	for(const shared_ptr<Ship> &ship : player.Ships())
+	{
+		set<const Sprite *> shipAssets = ship->WorldAssets();
+		newAssets.insert(shipAssets.begin(), shipAssets.end());
+	}
+	for(const Sprite *sprite : newAssets)
 		SpriteLoadManager::LoadDeferred(queue, sprite);
 	// Cull images that haven't been seen in a while.
 	SpriteLoadManager::CullOldImages(asyncQueue);
@@ -1687,6 +1703,21 @@ void Engine::EnterSystem()
 		Messages::Add(*GameData::Messages().Get("basics 2"));
 		Messages::Add(*GameData::Messages().Get("basics 3"));
 	}
+}
+
+
+
+void Engine::SpliceNewShips()
+{
+	set<const Sprite *> newAssets;
+	for(const auto &ship : newShips)
+	{
+		set<const Sprite *> shipAssets = ship->WorldAssets();
+		newAssets.insert(shipAssets.begin(), shipAssets.end());
+	}
+	for(const Sprite *sprite : newAssets)
+		SpriteLoadManager::LoadDeferred(queue, sprite);
+	ships.splice(ships.end(), newShips);
 }
 
 
@@ -1947,7 +1978,7 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
 	// be drawn this step (and the projectiles will participate in collision
 	// detection) but they should not be moved, which is why we put off adding
 	// them to the lists until now.
-	ships.splice(ships.end(), newShips);
+	SpliceNewShips();
 	Append(projectiles, newProjectiles);
 	flotsam.splice(flotsam.end(), newFlotsam);
 	Append(visuals, newVisuals);
