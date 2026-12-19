@@ -75,7 +75,7 @@ public:
 	static void Place(const System &system, Ship &ship);
 
 	int64_t Strength() const;
-	std::set<const Sprite *> WorldAssets() const;
+	std::set<const Sprite *> WorldAssets(const System *system) const;
 
 
 private:

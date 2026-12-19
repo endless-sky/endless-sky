@@ -26,6 +26,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Random.h"
 #include "Ship.h"
 #include "ShipJumpNavigation.h"
+#include "image/SpriteSet.h"
 #include "StellarObject.h"
 #include "System.h"
 
@@ -490,7 +491,7 @@ int64_t Fleet::Strength() const
 
 
 
-set<const Sprite *> Fleet::WorldAssets() const
+set<const Sprite *> Fleet::WorldAssets(const System *system) const
 {
 	set<const Sprite *> assets;
 	set<const Ship *> ships;
@@ -502,6 +503,14 @@ set<const Sprite *> Fleet::WorldAssets() const
 		set<const Sprite *> shipAssets = ship->WorldAssets();
 		assets.insert(shipAssets.begin(), shipAssets.end());
 	}
+	for(const Outfit *outfit : cargo.PossibleOutfits(system))
+	{
+		if(outfit->FlotsamSprite())
+			assets.insert(outfit->FlotsamSprite());
+		else
+			assets.insert(SpriteSet::Get("effect/box"));
+	}
+
 	return assets;
 }
 

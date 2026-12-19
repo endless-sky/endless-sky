@@ -26,6 +26,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Hazard.h"
 #include "Logger.h"
 #include "Minable.h"
+#include "Person.h"
 #include "Planet.h"
 #include "Random.h"
 #include "image/Sprite.h"
@@ -1219,7 +1220,7 @@ set<const Sprite *> System::WorldAssets() const
 			assets.insert(planet->GetPort().Landscape());
 			for(const Fleet *fleet : planet->DefenseFleets())
 			{
-				const set<const Sprite *> &fleetAssets = fleet->WorldAssets();
+				const set<const Sprite *> &fleetAssets = fleet->WorldAssets(this);
 				assets.insert(fleetAssets.begin(), fleetAssets.end());
 			}
 		}
@@ -1236,12 +1237,12 @@ set<const Sprite *> System::WorldAssets() const
 	}
 	for(const RandomEvent<Fleet> &fleet : fleets)
 	{
-		const set<const Sprite *> &fleetAssets = fleet.Get()->WorldAssets();
+		const set<const Sprite *> &fleetAssets = fleet.Get()->WorldAssets(this);
 		assets.insert(fleetAssets.begin(), fleetAssets.end());
 	}
 	for(const RaidFleet &fleet : RaidFleets())
 	{
-		const set<const Sprite *> &fleetAssets = fleet.GetFleet()->WorldAssets();
+		const set<const Sprite *> &fleetAssets = fleet.GetFleet()->WorldAssets(this);
 		assets.insert(fleetAssets.begin(), fleetAssets.end());
 	}
 	for(const RandomEvent<Hazard> &hazard : hazards)
@@ -1251,6 +1252,13 @@ set<const Sprite *> System::WorldAssets() const
 		for(const Effect *effect : hazard.Get()->EnvironmentalEffects() | views::keys)
 			assets.insert(effect->GetSprite());
 	}
+	// Also include any person ships that could possibly spawn in this system.
+	for(const Person &person : GameData::Persons() | views::values)
+		if(person.Frequency(this))
+		{
+			const set<const Sprite *> &personAssets = person.WorldAssets();
+			assets.insert(personAssets.begin(), personAssets.end());
+		}
 
 	return assets;
 }

@@ -149,22 +149,23 @@ void PlanetPanel::Step()
 		for(const Outfit *outfit : outfitterStock)
 			SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
 		// Also load the thumbnails of anything in storage on this planet or from the player's fleet.
-		if(hasShipyard || hasOutfitter)
+		for(const auto &ship : player.Ships())
 		{
-			for(const auto &ship : player.Ships())
-			{
-				// Ships in the same system but on a different planet can still appear in the shops,
-				// so only skip over ships in a different system.
-				if(!ship || !ship->GetPlanet() || ship->GetSystem() != &system)
-					continue;
-				// Ship thumbnails are visible in both the outfitter and the shipyard, but outfit
-				// thumbnails are only visible in the outfitter.
-				SpriteLoadManager::LoadDeferred(queue, ship->GetSprite());
+			// Ships in the same system but on a different planet can still appear in the shops,
+			// so only skip over ships in a different system.
+			if(!ship || !ship->GetPlanet() || ship->GetSystem() != &system)
+				continue;
+			// Top-down sprites can be visible from the player info panel, even without any shops present.
+			// This is primarily here to catch newly gifted ships, since ships the player owned prior to
+			// landing will already have been loaded by Engine::EnterSystem.
+			SpriteLoadManager::LoadDeferred(queue, ship->GetSprite());
+			// Ship thumbnails are visible in both the outfitter and the shipyard, but outfit
+			// thumbnails are only visible in the outfitter.
+			if(hasShipyard || hasOutfitter)
 				SpriteLoadManager::LoadDeferred(queue, ship->Thumbnail());
-				if(hasOutfitter)
-					for(const auto &outfit : ship->Outfits() | views::keys)
-						SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
-			}
+			if(hasOutfitter)
+				for(const auto &outfit : ship->Outfits() | views::keys)
+					SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
 		}
 		if(hasOutfitter)
 		{

@@ -2306,6 +2306,9 @@ set<const Sprite *> PlayerInfo::WorldAssets() const
 		set<const Sprite *> missionAssets = mission.WorldAssets();
 		assets.insert(missionAssets.begin(), missionAssets.end());
 	}
+	for(const Outfit *outfit : cargo.Outfits() | views::keys)
+		if(outfit->FlotsamSprite())
+			assets.insert(outfit->FlotsamSprite());
 	return assets;
 }
 

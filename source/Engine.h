@@ -204,7 +204,6 @@ private:
 	void LocateClick(const Point &point);
 
 	void EnterSystem();
-	void SpliceNewShips();
 
 	void CalculateStep();
 	// Calculate things that require the engine not to be paused.

@@ -17,9 +17,13 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "Shop.h"
 
+#include <set>
+#include <vector>
+
 class DataNode;
 class Outfit;
 class Ship;
+class System;
 
 
 
@@ -30,6 +34,8 @@ public:
 	void LoadSingle(const DataNode &node);
 
 	void SetCargo(Ship *ship) const;
+
+	std::set<const Outfit *> PossibleOutfits(const System *origin) const;
 
 
 private:

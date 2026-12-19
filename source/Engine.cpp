@@ -364,7 +364,7 @@ void Engine::Place()
 		SpriteLoadManager::LoadDeferred(queue, sprite);
 	// Move any ships that were randomly spawned into the main list, now
 	// that all special ships have been repositioned.
-	SpliceNewShips();
+	ships.splice(ships.end(), newShips);
 
 	if(flagship)
 		camera.SnapTo(flagship->Center());
@@ -1698,21 +1698,6 @@ void Engine::EnterSystem()
 
 
 
-void Engine::SpliceNewShips()
-{
-	set<const Sprite *> newAssets;
-	for(const auto &ship : newShips)
-	{
-		set<const Sprite *> shipAssets = ship->WorldAssets();
-		newAssets.insert(shipAssets.begin(), shipAssets.end());
-	}
-	for(const Sprite *sprite : newAssets)
-		SpriteLoadManager::LoadDeferred(queue, sprite);
-	ships.splice(ships.end(), newShips);
-}
-
-
-
 void Engine::CalculateStep()
 {
 	// If there is a pending zoom update then use it
@@ -1908,7 +1893,7 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
 		for(const Sprite *sprite : flagship->GetTargetSystem()->WorldAssets())
 			SpriteLoadManager::LoadDeferred(queue, sprite);
 	}
-	else if(flagship && flagship->IsLanding())
+	else if(flagship && flagship->IsLanding() && flagship->GetTargetStellar())
 	{
 		const Wormhole *wormhole = flagship->GetTargetStellar()->GetPlanet()->GetWormhole();
 		if(wormhole)
@@ -1980,7 +1965,7 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
 	// be drawn this step (and the projectiles will participate in collision
 	// detection) but they should not be moved, which is why we put off adding
 	// them to the lists until now.
-	SpliceNewShips();
+	ships.splice(ships.end(), newShips);
 	Append(projectiles, newProjectiles);
 	flotsam.splice(flotsam.end(), newFlotsam);
 	Append(visuals, newVisuals);
