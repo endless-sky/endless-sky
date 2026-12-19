@@ -37,19 +37,19 @@ public:
 
 	// Call this every time the ship changes.
 	void Update(const Ship &ship, const PlayerInfo &player, bool hasFleetCapacity = false,
-		bool descriptionCollapsed = true, bool scrollingPanel = false, bool isDefinition = true);
+		bool descriptionCollapsed = true, bool scrollingPanel = false, bool isSale = true);
 
 	int GetAttributesHeight(bool sale) const;
 	int OutfitsHeight() const;
 
 	virtual void DrawAttributes(const Point &topLeft) const override;
-	virtual void DrawAttributes(const Point &topLeft, const bool sale) const;
+	virtual void DrawAttributes(const Point &topLeft, bool sale) const;
 	void DrawOutfits(const Point &topLeft) const;
 
 
 private:
 	void UpdateAttributes(const Ship &ship, const PlayerInfo &player, bool hasFleetCapacity, bool descriptionCollapsed,
-		bool scrollingPanel);
+		bool scrollingPanel, bool isSale);
 	void UpdateOutfits(const Ship &ship, const PlayerInfo &player, const Depreciation &depreciation);
 
 

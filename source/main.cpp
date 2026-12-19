@@ -49,6 +49,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "test/Test.h"
 #include "test/TestContext.h"
 #include "UI.h"
+#include "UniverseObjects.h"
 
 #ifdef _WIN32
 #include "windows/TimerResolutionGuard.h"
@@ -63,6 +64,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <cassert>
 #include <future>
 #include <exception>
+#include <ranges>
 #include <string>
 
 #ifdef _WIN32
@@ -87,7 +89,7 @@ using namespace std;
 void PrintHelp();
 void PrintVersion();
 void GameLoop(PlayerInfo &player, TaskQueue &queue, const Conversation &conversation,
-	const string &testToRun, bool debugMode);
+	const string &testToRunName, bool debugMode);
 Conversation LoadConversation(const PlayerInfo &player);
 void PrintTestsTable();
 
@@ -103,6 +105,8 @@ int main(int argc, char *argv[])
 		WinConsole::Init();
 #endif
 	PlayerInfo player;
+	UniverseObjects universe;
+	GameData::SetUniverse(universe);
 	Conversation conversation;
 	bool debugMode = false;
 	bool loadOnly = false;
@@ -168,6 +172,8 @@ int main(int argc, char *argv[])
 
 	try {
 		// Load plugin settings and preferences before game data.
+		Command::Init();
+		Preferences::Init();
 		Preferences::Load();
 		PluginManager::LoadSettings();
 
@@ -242,7 +248,7 @@ int main(int argc, char *argv[])
 		if(!GameWindow::Init(isTesting && !debugMode))
 			return 1;
 
-		GameData::LoadSettings();
+		GameData::LoadCommands();
 
 #ifdef _WIN32
 		TimerResolutionGuard windowsTimerGuard;
@@ -265,7 +271,7 @@ int main(int argc, char *argv[])
 		// This is the main loop where all the action begins.
 		GameLoop(player, queue, conversation, testToRunName, debugMode);
 	}
-	catch(Test::known_failure_tag)
+	catch(const Test::known_failure_tag &)
 	{
 		// This is not an error. Simply exit successfully.
 	}
@@ -277,8 +283,8 @@ int main(int argc, char *argv[])
 	}
 
 	// Remember the window state and preferences if quitting normally.
-	Preferences::Set("maximized", GameWindow::IsMaximized());
-	Preferences::Set("fullscreen", GameWindow::IsFullscreen());
+	Preferences::Set(Preferences::SCREEN_MAXIMIZED, GameWindow::IsMaximized());
+	Preferences::Set(Preferences::FULLSCREEN, GameWindow::IsFullscreen());
 	Screen::SetRaw(GameWindow::Width(), GameWindow::Height(), true);
 	Preferences::Save();
 	PluginManager::Save();
@@ -361,24 +367,7 @@ void GameLoop(PlayerInfo &player, TaskQueue &queue, const Conversation &conversa
 			SDL_Keycode eventKeyCode = event.key.keysym.sym;
 			Uint16 eventKeyMod = event.key.keysym.mod;
 #endif
-			if(debugMode && event.type == SDL_KEYDOWN && eventKeyCode == SDLK_BACKQUOTE)
-			{
-				isDebugPaused = !isDebugPaused;
-				if(isDebugPaused)
-					Audio::Pause();
-				else
-					Audio::Resume();
-			}
-			else if(event.type == SDL_KEYDOWN && menuPanels.IsEmpty()
-					&& Command(eventKeyCode).Has(Command::MENU)
-					&& !gamePanels.IsEmpty() && gamePanels.Top()->IsInterruptible())
-			{
-				// User pressed the Menu key.
-				menuPanels.Push(shared_ptr<Panel>(
-					new MenuPanel(player, gamePanels)));
-				UI::PlaySound(UI::UISound::NORMAL);
-			}
-			else if(event.type == SDL_QUIT)
+			if(event.type == SDL_QUIT)
 				menuPanels.Quit();
 #ifdef ES_USE_SDL3
 			else if(event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
@@ -397,25 +386,51 @@ void GameLoop(PlayerInfo &player, TaskQueue &queue, const Conversation &conversa
 				menuPanels.AdjustTextDisplay();
 				gamePanels.AdjustTextDisplay();
 			}
-			else if(event.type == SDL_KEYDOWN && !toggleTimeout
-					&& (Command(eventKeyCode).Has(Command::FULLSCREEN)
+			else if(event.type == CustomEvents::GetTooltipUpdate())
+			{
+				menuPanels.TooltipUpdate();
+				gamePanels.TooltipUpdate();
+			}
+			else if(event.type == SDL_KEYDOWN)
+			{
+				// If debug mode is active, always map backquote to the debug pause.
+				if(debugMode && eventKeyCode == SDLK_BACKQUOTE)
+				{
+					isDebugPaused = !isDebugPaused;
+					if(isDebugPaused)
+						Audio::Pause();
+					else
+						Audio::Resume();
+				}
+				// The menu button is the only (normal) button that is immune to being captured
+				// by the active UI.
+				else if(menuPanels.IsEmpty() && Command(eventKeyCode).Has(Command::MENU)
+					&& !gamePanels.IsEmpty() && gamePanels.Top()->IsInterruptible())
+				{
+					// User pressed the Menu key.
+					menuPanels.Push(make_shared<MenuPanel>(player, gamePanels));
+					UI::PlaySound(UI::UISound::NORMAL);
+				}
+				else if(activeUI.CaptureAllKeyboardInput() && activeUI.Handle(event))
+				{
+					// The UI handled the event.
+				}
+				else if(!toggleTimeout && (Command(eventKeyCode).Has(Command::FULLSCREEN)
 					|| (eventKeyCode == SDLK_RETURN && (eventKeyMod & KMOD_ALT))))
-			{
-				toggleTimeout = 30;
-				Preferences::ToggleScreenMode();
+				{
+					toggleTimeout = 30;
+					Preferences::Toggle(Preferences::FULLSCREEN);
+				}
+				else if(Command(eventKeyCode).Has(Command::PERFORMANCE_DISPLAY))
+					Preferences::Toggle(Preferences::SHOW_PERFORMANCE_METRICS);
+				else if(!event.key.repeat && (Command(eventKeyCode).Has(Command::FASTFORWARD))
+						&& !fastForwardSyncToCapsLock)
+					isFastForward = !isFastForward;
+				else if(!activeUI.CaptureAllKeyboardInput())
+					activeUI.Handle(event);
 			}
-			else if(event.type == SDL_KEYDOWN && Command(eventKeyCode).Has(Command::PERFORMANCE_DISPLAY))
-				Preferences::Set("Show CPU / GPU load", !Preferences::Has("Show CPU / GPU load"));
-			else if(activeUI.Handle(event))
-			{
-				// The UI handled the event.
-			}
-			else if(event.type == SDL_KEYDOWN && !event.key.repeat
-					&& (Command(eventKeyCode).Has(Command::FASTFORWARD))
-					&& !fastForwardSyncToCapsLock)
-			{
-				isFastForward = !isFastForward;
-			}
+			else
+				activeUI.Handle(event);
 		}
 
 		// Special case: If fastforward is on capslock, update on mod state and not
@@ -473,7 +488,7 @@ void GameLoop(PlayerInfo &player, TaskQueue &queue, const Conversation &conversa
 			// (for example when the boarding dialog shows up or when the player lands). The player
 			// can switch fast-forward on again when flight is resumed.
 			bool allowFastForward = !gamePanels.IsEmpty() && gamePanels.Top()->AllowsFastForward();
-			if(Preferences::Has("Interrupt fast-forward") && !inFlight && isFastForward && !allowFastForward)
+			if(Preferences::Has(Preferences::INTERRUPT_FAST_FORWARD) && !inFlight && isFastForward && !allowFastForward)
 				isFastForward = false;
 
 			// Tell all the panels to step forward, then draw them.
@@ -522,7 +537,7 @@ void GameLoop(PlayerInfo &player, TaskQueue &queue, const Conversation &conversa
 
 			gpuLoadSum += chrono::steady_clock::now() - drawStart;
 
-			if(Preferences::Has("Show CPU / GPU load"))
+			if(Preferences::Has(Preferences::SHOW_PERFORMANCE_METRICS))
 			{
 				Information performanceInfo;
 				performanceInfo.SetString("cpu", cpuLoadString);
@@ -741,9 +756,9 @@ Conversation LoadConversation(const PlayerInfo &player)
 // (active/missing feature/known failure)..
 void PrintTestsTable()
 {
-	for(auto &it : GameData::Tests())
-		if(it.second.GetStatus() != Test::Status::PARTIAL
-				&& it.second.GetStatus() != Test::Status::BROKEN)
-			cout << it.second.Name() << '\n';
+	for(const auto &test : GameData::Tests() | views::values)
+		if(test.GetStatus() != Test::Status::PARTIAL
+				&& test.GetStatus() != Test::Status::BROKEN)
+			cout << test.Name() << '\n';
 	cout.flush();
 }

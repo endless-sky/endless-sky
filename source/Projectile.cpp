@@ -19,7 +19,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "CollisionType.h"
 #include "Effect.h"
 #include "Entity.h"
-#include "FighterHitHelper.h"
+#include "HitHelper.h"
 #include "Minable.h"
 #include "pi.h"
 #include "Random.h"
@@ -41,7 +41,7 @@ namespace {
 
 	// Given the probability of losing a lock in five tries, check randomly
 	// whether it should be lost on this try.
-	inline bool Check(double probability, double base)
+	bool Check(double probability, double base)
 	{
 		return (Random::Real() < base * probability);
 	}
@@ -63,7 +63,7 @@ namespace {
 
 Projectile::Projectile(const Ship &parent, Point position, Angle angle, const Weapon *weapon)
 	: Body(weapon->ProjectileSprite(), position, parent.Velocity(), angle),
-	weapon(weapon), lifetime(weapon->Lifetime())
+	weapon(weapon), parentShip(parent.weak_from_this()), lifetime(weapon->Lifetime())
 {
 	shared_ptr<Ship> targetShip = parent.GetTargetShip();
 	target = targetShip ? static_pointer_cast<Entity>(targetShip)
@@ -73,6 +73,9 @@ Projectile::Projectile(const Ship &parent, Point position, Angle angle, const We
 	hitsRemaining = weapon->PenetrationCount();
 
 	// If you are boarding your target, do not fire on it.
+	// A fire command sent while boarding is likely the result of
+	// AutoFire trying to hit an untargeted hostile nearby while
+	// this ship is boarding a friendly.
 	if(parent.IsBoarding() || parent.Commands().Has(Command::BOARD))
 		target.reset();
 
@@ -104,7 +107,7 @@ Projectile::Projectile(const Ship &parent, Point position, Angle angle, const We
 Projectile::Projectile(const Projectile &parent, const Point &offset, const Angle &angle, const Weapon *weapon)
 	: Body(weapon->ProjectileSprite(), parent.position + parent.velocity + parent.angle.Rotate(offset),
 	parent.velocity, parent.angle + angle),
-	weapon(weapon), target(parent.target), lifetime(weapon->Lifetime())
+	weapon(weapon), parentShip(parent.parentShip), target(parent.target), lifetime(weapon->Lifetime())
 {
 	government = parent.government;
 	targetGovernment = parent.targetGovernment;
@@ -158,9 +161,9 @@ void Projectile::Move(vector<Visual> &visuals, vector<Projectile> &projectiles)
 			// 0.5x comes from the behavior of BatchDrawList::Add drawing the projectile sprite
 			// half way between its current position and its next position.
 			Point effectPosition = position + 1.5 * velocity;
-			for(const auto &it : weapon->DieEffects())
-				for(int i = 0; i < it.second; ++i)
-					visuals.emplace_back(*it.first, effectPosition, velocity, angle);
+			for(const auto &[effect, count] : weapon->DieEffects())
+				for(int i = 0; i < count; ++i)
+					visuals.emplace_back(*effect, effectPosition, velocity, angle);
 		}
 
 		for(const auto &it : weapon->Submunitions())
@@ -184,20 +187,16 @@ void Projectile::Move(vector<Visual> &visuals, vector<Projectile> &projectiles)
 	// adding any offset from the projectile's velocity, effects will appear to spawn
 	// from behind the projectile, as by the time the effect is visible, the projectile
 	// will have moved one frame forward from this position.
-	for(const auto &it : weapon->LiveEffects())
-		if(!Random::Int(it.second))
-			visuals.emplace_back(*it.first, position, velocity, angle);
+	for(const auto &[effect, period] : weapon->LiveEffects())
+		if(!Random::Int(period))
+			visuals.emplace_back(*effect, position, velocity, angle);
 
-	// If the target has left the system, stop following it. Also stop if the
-	// target has been captured by a different government.
-	// Also stop targeting fighters that have become disabled after this projectile was fired.
+	// Check if the lock on the current target should be broken.
 	const Entity *currentTarget = cachedTarget;
 	if(currentTarget)
 	{
 		currentTarget = TargetPtr().get();
-		if(!currentTarget || !currentTarget->IsTargetable() || currentTarget->GetGovernment() != targetGovernment
-			|| (currentTarget->EntityType() == Entity::Type::SHIP && !targetDisabled
-				&& !FighterHitHelper::IsValidTarget(static_cast<const Ship *>(currentTarget))))
+		if(ShouldBreakTarget(currentTarget))
 		{
 			BreakTarget();
 			currentTarget = nullptr;
@@ -398,7 +397,13 @@ Projectile::ImpactInfo Projectile::GetInfo(double intersection) const
 
 
 
-// Find out which entity this projectile is targeting.
+const weak_ptr<const Ship> &Projectile::ParentShip() const
+{
+	return parentShip;
+}
+
+
+
 const Entity *Projectile::Target() const
 {
 	return cachedTarget;
@@ -431,13 +436,34 @@ void Projectile::BreakTarget()
 
 
 
+bool Projectile::ShouldBreakTarget(const Entity *target) const
+{
+	// The target no longer exists.
+	if(!target)
+		return true;
+	// The target has become untargetable in some way (e.g. jumped out of the system or cloaked).
+	if(!target->IsTargetable())
+		return true;
+	// The target has been captured by a different government.
+	if(target->GetGovernment() != targetGovernment)
+		return true;
+	// The target has become disabled and this projectile shouldn't hit disabled targets.
+	shared_ptr<const Ship> parent = parentShip.lock();
+	if(target->EntityType() == Entity::Type::SHIP && !targetDisabled && target->IsDisabled()
+			&& !HitHelper::IsValid(*static_cast<const Ship *>(target), parent.get(), weapon))
+		return true;
+	return false;
+}
+
+
+
 // TODO: add more conditions in the future. For example maybe proximity to stars
 // and their brightness could could cause IR missiles to lose their locks more
 // often, and dense asteroid fields could do the same for radar and optically
 // guided missiles.
 void Projectile::CheckLock(const Entity &target)
 {
-	static const double RELOCK_RATE = .3;
+	static constexpr double RELOCK_RATE = .3;
 	double base = hasLock ? 1. : RELOCK_RATE;
 	hasLock = false;
 

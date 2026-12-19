@@ -92,7 +92,7 @@ void TradingPanel::Step()
 void TradingPanel::Draw()
 {
 	Information info;
-	const Interface *tradeUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "trade (small screen)" : "trade");
+	const Interface *tradeUi = GameData::Interfaces().Get("trade");
 	Rectangle box = tradeUi->GetBox("content");
 	int minX = box.Left();
 	int firstY = box.Top();
@@ -199,7 +199,7 @@ void TradingPanel::Draw()
 	}
 
 	bool hasOutfitter = planet.HasOutfitter();
-	canSellOutfits = outfitCargo && (hasOutfitter || Preferences::Has("Sell outfits without outfitter"));
+	canSellOutfits = outfitCargo && (hasOutfitter || Preferences::Has(Preferences::TRADE_SELL_OUTFITS_WITHOUT_SHOP));
 	canStoreOutfits = outfitCargo && hasOutfitter;
 	if(canSellOutfits)
 		info.SetCondition("can sell outfits");
@@ -235,10 +235,8 @@ bool TradingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, 
 		Buy(1000000000);
 	else if(key == 'e' || (key == 's' && shift))
 	{
-		for(const auto &it : player.Cargo().Commodities())
+		for(const auto &[commodity, amount] : player.Cargo().Commodities())
 		{
-			const string &commodity = it.first;
-			const int64_t &amount = it.second;
 			int64_t price = system.Trade(commodity);
 			if(!price || !amount)
 				continue;
@@ -255,7 +253,7 @@ bool TradingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, 
 	}
 	else if((key == 'n' || (key == 'm' && shift)) && player.Cargo().MinablesSizePrecise())
 	{
-		if(Preferences::Has("Confirm selling minables"))
+		if(Preferences::Has(Preferences::TRADE_CONFIRM_MINABLES))
 			GetUI().Push(DialogPanel::CallFunctionIfOk([this]() { SellOutfitsOrMinables(true); },
 				OutfitSalesMessage(true), 1, Truncate::NONE, true));
 		else
@@ -263,7 +261,7 @@ bool TradingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, 
 	}
 	else if((key == 'f' || (key == 'o' && shift)) && canSellOutfits)
 	{
-		if(Preferences::Has("Confirm selling outfits"))
+		if(Preferences::Has(Preferences::TRADE_CONFIRM_OUTFITS))
 			GetUI().Push(DialogPanel::CallFunctionIfOk([this]() { SellOutfitsOrMinables(false); },
 				OutfitSalesMessage(false), 1, Truncate::NONE, true));
 		else
@@ -286,7 +284,7 @@ bool TradingPanel::Click(int x, int y, MouseButton button, int clicks)
 	if(button != MouseButton::LEFT)
 		return false;
 
-	const Interface *tradeUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "trade (small screen)" : "trade");
+	const Interface *tradeUi = GameData::Interfaces().Get("trade");
 	Rectangle box = tradeUi->GetBox("content");
 	int minX = box.Left();
 	int firstY = box.Top();
@@ -313,7 +311,7 @@ bool TradingPanel::Click(int x, int y, MouseButton button, int clicks)
 
 bool TradingPanel::Hover(int x, int y)
 {
-	const Interface *tradeUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "trade (small screen)" : "trade");
+	const Interface *tradeUi = GameData::Interfaces().Get("trade");
 	Rectangle box = tradeUi->GetBox("content");
 	int minX = box.Left();
 	int firstY = box.Top();
@@ -420,7 +418,7 @@ string TradingPanel::OutfitSalesMessage(bool sellMinables) const
 	out << " for " << Format::CreditString(profit) << '?' << endl;
 
 	// Sort by decreasing value.
-	sort(outfitValue.begin(), outfitValue.end(), [](const OutfitInfo &left, const OutfitInfo &right)
+	ranges::sort(outfitValue, [](const OutfitInfo &left, const OutfitInfo &right)
 	{
 		return right.value < left.value;
 	});

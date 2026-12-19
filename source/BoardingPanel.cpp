@@ -26,9 +26,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/FontSet.h"
 #include "text/Format.h"
 #include "GameData.h"
+#include "Gamerules.h"
 #include "Government.h"
 #include "Information.h"
 #include "Interface.h"
+#include "Messages.h"
 #include "PlayerInfo.h"
 #include "Preferences.h"
 #include "Random.h"
@@ -44,6 +46,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 #include <utility>
 
 using namespace std;
@@ -55,7 +58,7 @@ BoardingPanel::BoardingPanel(PlayerInfo &player, const shared_ptr<Ship> &victim)
 	: player(player), you(player.FlagshipPtr()), victim(victim),
 	tooltip(300, Alignment::LEFT, Tooltip::Direction::DOWN_RIGHT, Tooltip::Corner::BOTTOM_LEFT,
 		GameData::Colors().Get("tooltip background"), GameData::Colors().Get("medium"), true),
-	attackOdds(*you, *victim), defenseOdds(*victim, *you)
+	attackOdds(*you, *victim), defenseOdds(*victim, *you), pastCasualties(player.GetBoardingCasualties(victim))
 {
 	Audio::Pause();
 	// The escape key should close this panel rather than bringing up the main menu.
@@ -64,9 +67,9 @@ BoardingPanel::BoardingPanel(PlayerInfo &player, const shared_ptr<Ship> &victim)
 	// Figure out how much the victim's commodities are worth in the current
 	// system and add them to the list of plunder.
 	const System &system = *player.GetSystem();
-	for(const auto &it : victim->Cargo().Commodities())
-		if(it.second)
-			plunder.emplace_back(it.first, it.second, system.Trade(it.first));
+	for(const auto &[commodity, count] : victim->Cargo().Commodities())
+		if(count)
+			plunder.emplace_back(commodity, count, system.Trade(commodity));
 
 	// You cannot plunder hand to hand weapons, because they are kept in the
 	// crew's quarters, not mounted on the exterior of the ship. Certain other
@@ -74,9 +77,9 @@ BoardingPanel::BoardingPanel(PlayerInfo &player, const shared_ptr<Ship> &victim)
 	auto AddPlunder = [this](const map<const Outfit *, int> &outfits, bool inCargo) -> void {
 		for(auto &[outfit, count] : outfits)
 		{
-			// Don't include outfits that are installed and unplunderable. But,
-			// "unplunderable" outfits can still be stolen from cargo.
-			if(!count || (!inCargo && outfit->GetPrecise("unplunderable")))
+			// Don't include outfits that are installed and unplunderable or unremovable,
+			// but such outfits can still be stolen from cargo.
+			if(!count || (!inCargo && (outfit->GetPrecise("unplunderable") || outfit->GetPrecise("unremovable"))))
 				continue;
 			plunder.emplace_back(outfit, count, inCargo);
 		}
@@ -243,7 +246,7 @@ void BoardingPanel::Draw()
 		// but not knowing what your true odds are is annoying.
 		double odds = attackOdds.Odds(crew, vCrew);
 		if(!isCapturing)
-			odds *= (1. - victim->Attributes().Get("self destruct"));
+			odds *= (1. - victim->CaptureSelfDestructChance());
 		info.SetString("attack odds",
 			Format::Percentage(odds, 1, false));
 		info.SetString("attack casualties",
@@ -270,9 +273,95 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 {
 	if((key == 'd' || key == 'x' || key == SDLK_ESCAPE || (key == 'w' && (mod & (KMOD_CTRL | KMOD_GUI)))) && CanExit())
 	{
+		const Gamerules &rules = GameData::GetGamerules();
+		Gamerules::CaptureProfitSharing profitSharing = rules.GetCaptureProfitSharing();
 		// When closing the panel, mark the player dead if their ship was captured.
 		if(playerDied)
 			player.Die();
+		// Handle any death benefits or crew bonuses that are owed.
+		else if(profitSharing != Gamerules::CaptureProfitSharing::OFF)
+		{
+			bool all = profitSharing == Gamerules::CaptureProfitSharing::ALL_CREW;
+			bool payCrewBonuses = profitSharing == Gamerules::CaptureProfitSharing::SURVIVING_CREW || all;
+			bool payDeathBenefits = profitSharing == Gamerules::CaptureProfitSharing::DEAD_CREW || all;
+			int minimumDeathBenefit = rules.CaptureMinimumDeathBenefit();
+
+			int64_t deathBenefits = 0;
+			int64_t crewBonuses = 0;
+			int casualties = player.GetBoardingCasualties(victim);
+
+			// Even if boarding wasn't successful, you may need to pay a minimum amount
+			// per dead crew member.
+			if(payDeathBenefits && minimumDeathBenefit)
+			{
+				// Account for any payments that were scheduled during past boarding attempts.
+				deathBenefits = (casualties - pastCasualties) * minimumDeathBenefit;
+			}
+			// If capture of the ship was successful, then death benefits may be paid
+			// based off of the value of the ship.
+			if(successfulCapture)
+			{
+				// Determine the value per share of this ship.
+				double crewShares = remainingCrew * rules.CaptureSurvivingCrewShares();
+				double familyShares = casualties * rules.CaptureDeadCrewShares();
+				double totalShares = rules.CaptureCaptainShares();
+				if(payCrewBonuses)
+					totalShares += crewShares;
+				if(payDeathBenefits)
+					totalShares += familyShares;
+				if(totalShares)
+				{
+					int64_t captureValue = 0;
+					double valueFraction = rules.CaptureValueBasis().value_or(Depreciation::Captured());
+					if(rules.LockOnCapture())
+					{
+						// The impact of a ship being locked on its value only applies to the chassis.
+						captureValue += victim->ChassisCost() * victim->RewiringMultiplier();
+						for(const auto &[outfit, count] : victim->Outfits())
+							captureValue += outfit->Cost() * count;
+						captureValue *= valueFraction;
+					}
+					else
+						captureValue = victim->Cost() * valueFraction;
+					int64_t valuePerShare = captureValue / totalShares;
+
+					if(payCrewBonuses)
+						crewBonuses = crewShares * valuePerShare;
+					if(payDeathBenefits)
+					{
+						// Benefits only need to be paid on a per-share basis if the
+						// share size per crew is greater than the minimum per casualty.
+						int64_t benefitsByShares = familyShares * valuePerShare;
+						if(benefitsByShares > casualties * minimumDeathBenefit)
+						{
+							// Account for any payments that were scheduled during past boarding attempts.
+							deathBenefits = benefitsByShares - pastCasualties * minimumDeathBenefit;
+						}
+					}
+				}
+			}
+			if(deathBenefits || crewBonuses)
+			{
+				string message = "You must pay ";
+				if(deathBenefits)
+				{
+					message += Format::Number(deathBenefits) + " credits in death benefits for the "
+						+ ((casualties > 1) ? "families of your dead crew members" : "family of your dead crew member");
+					if(crewBonuses)
+						message += " and ";
+				}
+				if(crewBonuses)
+				{
+					message += Format::Number(crewBonuses) + " credits in crew bonuses for the surviving crew member"
+						+ ((remainingCrew > 1) ? "s" : "");
+				}
+				Messages::Add({message + ".", GameData::MessageCategories().Get("normal")});
+				if(deathBenefits)
+					player.Accounts().AddDeathBenefits(deathBenefits);
+				if(crewBonuses)
+					player.Accounts().AddCrewBonuses(crewBonuses);
+			}
+		}
 		GetUI().Pop(this);
 	}
 	else if(playerDied)
@@ -308,8 +397,8 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 			int available = count;
 			// Keep track of how many you actually took.
 			count = 0;
-			for(const auto &it : you->Outfits())
-				if(it.first != outfit && it.first->AmmoStoredOrUsed().contains(outfit))
+			for(const auto &other : you->Outfits() | views::keys)
+				if(other != outfit && other->AmmoStoredOrUsed().contains(outfit))
 				{
 					// Figure out how many of these outfits you can install.
 					count = you->Attributes().CanAdd(*outfit, available);
@@ -320,9 +409,16 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 			// Transfer as many as possible of these outfits to your cargo hold.
 			count += cargo.Add(outfit, available - count);
 			if(selectedPlunder.InCargo())
+			{
 				victim->Cargo().Remove(outfit, count);
+				if(GameData::GetGamerules().DepreciationCargoIsPlunder())
+					player.PlunderOutfit(outfit, count);
+			}
 			else
+			{
 				victim->AddOutfit(outfit, -count);
+				player.PlunderOutfit(outfit, count);
+			}
 		}
 		else
 			count = victim->Cargo().Transfer(selectedPlunder.Name(), count, cargo);
@@ -348,7 +444,7 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 		// A ship that self-destructs checks once when you board it, and again
 		// when you try to capture it, to see if it will self-destruct. This is
 		// so that capturing will be harder than plundering.
-		if(Random::Real() < victim->Attributes().Get("self destruct"))
+		if(Random::Real() < victim->CaptureSelfDestructChance())
 		{
 			victim->SelfDestruct();
 			GetUI().Pop(this);
@@ -465,6 +561,7 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 			else if(enemyCasualties)
 				message += "They lose " + to_string(enemyCasualties) + " crew.";
 			AddMessage(message);
+			player.AddBoardingCasualties(victim, yourCasualties);
 
 			// Check if either ship has been captured.
 			if(!you->Crew())
@@ -476,7 +573,12 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 			}
 			else if(!victim->Crew())
 			{
+				// Record how many crew, aside from the captain, are left alive after capturing this ship.
+				remainingCrew = you->Crew() - 1;
+				successfulCapture = true;
 				AddMessage("You have succeeded in capturing this ship.");
+				if(!victim->NeverLocked() && GameData::GetGamerules().LockOnCapture())
+					AddMessage("Its computer systems are locked.");
 				victim->GetGovernment()->Offend(ShipEvent::CAPTURE, victim->CrewValue());
 				int crewTransferred = victim->WasCaptured(you);
 				if(crewTransferred > 0)
@@ -491,11 +593,11 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 				}
 				// Warn the player if outfits exist that are widely illegal.
 				bool foundIllegal = false;
-				for(const auto &it : victim->Outfits())
-					if(it.first->Get("illegal") > 0. || it.first->Get("atrocity") > 0.)
+				for(const auto &[outfit, count] : victim->Outfits())
+					if(outfit->Get("illegal") > 0. || outfit->Get("atrocity") > 0.)
 					{
-						AddMessage("Found " + to_string(it.second) + " "
-							+ (it.second == 1 ? it.first->DisplayName() : it.first->PluralName())
+						AddMessage("Found " + to_string(count) + " "
+							+ (count == 1 ? outfit->DisplayName() : outfit->PluralName())
 							+ "!");
 						foundIllegal = true;
 					}
@@ -601,7 +703,9 @@ BoardingPanel::Plunder::Plunder(const string &commodity, int count, int unitValu
 // Constructor (outfit installed in the victim ship or transported as cargo).
 BoardingPanel::Plunder::Plunder(const Outfit *outfit, int count, bool inCargo)
 	: inCargo(inCargo), name(outfit->DisplayName()), outfit(outfit), count(count),
-	unitValue(outfit->Cost() * (outfit->Get("installable") < 0. ? 1 : Depreciation::Full()))
+	unitValue(outfit->Cost() * ((outfit->GetPrecise("uninstallable") || outfit->GetPrecise("nondepreciable")) ? 1.
+		: !inCargo || GameData::GetGamerules().DepreciationCargoIsPlunder() ? Depreciation::Plundered()
+		: Depreciation::Full()))
 {
 	UpdateStrings();
 }
@@ -686,8 +790,8 @@ bool BoardingPanel::Plunder::CanTake(const Ship &ship) const
 	// Otherwise, check if it is ammo for any of your weapons. If so, check if
 	// you can install it as an outfit.
 	if(outfit)
-		for(const auto &it : ship.Outfits())
-			if(it.first != outfit && it.first->AmmoStoredOrUsed().contains(outfit) && ship.Attributes().CanAdd(*outfit))
+		for(const auto &other : ship.Outfits() | views::keys)
+			if(other != outfit && other->AmmoStoredOrUsed().contains(outfit) && ship.Attributes().CanAdd(*outfit))
 				return true;
 
 	return false;
@@ -781,7 +885,7 @@ bool BoardingPanel::CanAttack() const
 
 
 // Handle the keyboard scrolling and selection in the panel list.
-void BoardingPanel::DoKeyboardNavigation(const SDL_Keycode key)
+void BoardingPanel::DoKeyboardNavigation(SDL_Keycode key)
 {
 	// Scrolling the list of plunder.
 	if(key == SDLK_PAGEUP || key == SDLK_PAGEDOWN)

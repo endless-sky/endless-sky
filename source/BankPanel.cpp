@@ -40,10 +40,10 @@ namespace {
 	const string HEADING[6] = {"Type", "Principal", "Interest", "Term", "Payment", ""};
 	// X coordinates of the columns of the table.
 	const int COLUMN[5] = {20, 130, 210, 280, 330};
-	const int EXTRA_X = 410;
+	constexpr int EXTRA_X = 410;
 
 	// Maximum number of rows of mortgages, etc. to draw.
-	const int MAX_ROWS = 8;
+	constexpr int MAX_ROWS = 8;
 }
 
 
@@ -71,7 +71,7 @@ void BankPanel::Step()
 void BankPanel::Draw()
 {
 	// Draw the "Pay All" button.
-	const Interface *bankUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "bank (small screen)" : "bank");
+	const Interface *bankUi = GameData::Interfaces().Get("bank");
 	const Rectangle box = bankUi->GetBox("content");
 	const int MIN_X = box.Left();
 	const int FIRST_Y = box.Top();
@@ -321,7 +321,7 @@ bool BankPanel::Click(int x, int y, MouseButton button, int clicks)
 	if(button != MouseButton::LEFT)
 		return false;
 
-	const Interface *bankUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "bank (small screen)" : "bank");
+	const Interface *bankUi = GameData::Interfaces().Get("bank");
 	const Rectangle box = bankUi->GetBox("content");
 	const int MIN_X = box.Left();
 	const int FIRST_Y = box.Top();
@@ -357,7 +357,7 @@ bool BankPanel::Hover(int x, int y)
 {
 	hoverRow = -1;
 
-	const Interface *bankUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "bank (small screen)" : "bank");
+	const Interface *bankUi = GameData::Interfaces().Get("bank");
 	const Rectangle box = bankUi->GetBox("content");
 	const int MIN_X = box.Left();
 	const int FIRST_Y = box.Top();

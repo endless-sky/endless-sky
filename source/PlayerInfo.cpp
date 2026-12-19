@@ -17,6 +17,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "AI.h"
 #include "audio/Audio.h"
+#include "ConditionAlias.h"
 #include "Conversation.h"
 #include "ConversationPanel.h"
 #include "DataFile.h"
@@ -78,7 +79,7 @@ namespace {
 			return;
 
 		// Find the current location of the flagship.
-		auto it = find(ships.begin(), ships.end(), flagship);
+		auto it = ranges::find(ships, flagship);
 		if(it != ships.begin() && it != ships.end())
 		{
 			// Move all ships before the flagship one position backwards (which overwrites
@@ -261,9 +262,10 @@ void PlayerInfo::New(const StartConditions &start, const shared_ptr<PilotProfile
 	// Clear any previously loaded data.
 	Clear();
 	this->pilot = pilot;
+	pilot->ApplyGamerules();
 
 	// Copy the core information from the full starting scenario.
-	startData = start;
+	startData = static_cast<CoreStartData>(start);
 	// Load starting conditions from a "start" item in the data files. If no
 	// such item exists, StartConditions defines default values.
 	date = start.GetDate();
@@ -285,9 +287,9 @@ void PlayerInfo::New(const StartConditions &start, const shared_ptr<PilotProfile
 	CreateMissions();
 
 	// Add to the list of events that should happen on certain days.
-	for(const auto &it : GameData::Events())
-		if(it.second.GetDate())
-			AddEvent(it.second, it.second.GetDate());
+	for(const auto &event : GameData::Events() | views::values)
+		if(event.GetDate())
+			AddEvent(event, event.GetDate());
 
 	// Copy any ships in the start conditions. This is done last, since
 	// ship naming can use text substitutions that rely on the above setup
@@ -392,6 +394,13 @@ void PlayerInfo::Load(const filesystem::path &path, const shared_ptr<PilotProfil
 			for(const DataNode &grand : child)
 				if(grand.Size() >= 2)
 					tributeReceived[GameData::Planets().Get(grand.Token(0))] = grand.Value(1);
+		}
+		else if(key == "persistent clearance")
+		{
+			for(const DataNode &grand : child)
+				if(grand.Size() >= 3)
+					clearance[GameData::Planets().Get(grand.Token(0))] = make_pair(grand.Token(1) == "full",
+						grand.Token(2));
 		}
 		else if(key == "max escort count" && hasValue)
 			maxEscortCount = max<int>(0, child.Value(1));
@@ -560,14 +569,14 @@ void PlayerInfo::Load(const filesystem::path &path, const shared_ptr<PilotProfil
 	{
 		for(const auto &it : toDistribute)
 		{
-			const auto missionIt = find_if(missions.begin(), missions.end(),
+			const auto missionIt = ranges::find_if(missions,
 					[&it](const Mission &mission) { return mission.UUID().ToString() == it.first; });
 			if(missionIt != missions.end())
 			{
 				const Mission *cargoOf = &*missionIt;
 				for(const auto &shipCargo : it.second)
 				{
-					auto shipIt = find_if(ships.begin(), ships.end(),
+					auto shipIt = ranges::find_if(ships,
 							[&shipCargo](const shared_ptr<Ship> &ship) { return ship->UUID().ToString() == shipCargo.first; });
 					if(shipIt != ships.end())
 					{
@@ -746,7 +755,7 @@ void PlayerInfo::FinishTransaction()
 
 
 // Apply the given set of changes to the game data.
-void PlayerInfo::AddChanges(list<DataNode> &changes, bool instantChanges)
+void PlayerInfo::AddChanges(const list<DataNode> &changes, bool instantChanges)
 {
 	bool changedPlanets = false;
 	bool changedSystems = false;
@@ -856,7 +865,7 @@ void PlayerInfo::Die(int response, const shared_ptr<Ship> &capturer)
 				ship->SetParent(nullptr);
 		}
 		// Remove the flagship from the player's ship list.
-		auto it = find(ships.begin(), ships.end(), flagship);
+		auto it = ranges::find(ships, flagship);
 		if(it != ships.end())
 			ships.erase(it);
 	}
@@ -915,7 +924,7 @@ const Date &PlayerInfo::GetDate() const
 
 
 // Set the date, and perform all daily actions the given number of times.
-void PlayerInfo::AdvanceDate(int amount)
+void PlayerInfo::AdvanceDate(UI *ui, int amount)
 {
 	if(amount <= 0)
 		return;
@@ -939,11 +948,15 @@ void PlayerInfo::AdvanceDate(int amount)
 		// do any daily mission actions for those that have not failed.
 		for(Mission &mission : missions)
 		{
-			if(mission.CheckDeadline(date) && mission.IsVisible())
-				Messages::Add({"You failed to meet the deadline for the mission \"" + mission.DisplayName() + "\".",
-					GameData::MessageCategories().Get("high")});
+			if(mission.CheckDeadline(date))
+			{
+				if(mission.IsVisible())
+					Messages::Add({"You failed to meet the deadline for the mission \"" + mission.DisplayName() + "\".",
+						GameData::MessageCategories().Get("high")});
+				mission.Do(Mission::DEADLINE, *this, ui);
+			}
 			if(!mission.IsFailed())
-				mission.Do(Mission::DAILY, *this);
+				mission.Do(Mission::DAILY, *this, ui);
 		}
 		DoAccounting();
 	}
@@ -1126,20 +1139,20 @@ PlayerInfo::FleetBalance PlayerInfo::MaintenanceAndReturns() const
 	// correct total maintenance costs. When launched all cargo will be
 	// in the player's ships instead of in the pooled cargo, so no outfit
 	// will be counted twice.
-	for(const auto &outfit : Cargo().Outfits())
+	for(const auto &[outfit, count] : Cargo().Outfits())
 	{
-		b.maintenanceCosts += max<int64_t>(0, outfit.first->Get("maintenance costs")) * outfit.second;
-		b.assetsReturns += max<int64_t>(0, outfit.first->Get("income")) * outfit.second;
+		b.maintenanceCosts += max<int64_t>(0, outfit->Get("maintenance costs")) * count;
+		b.assetsReturns += max<int64_t>(0, outfit->Get("income")) * count;
 	}
 	for(const shared_ptr<Ship> &ship : ships)
 		if(!ship->IsDestroyed())
 		{
 			b.maintenanceCosts += max<int64_t>(0, ship->Attributes().Get("maintenance costs"));
 			b.assetsReturns += max<int64_t>(0, ship->Attributes().Get("income"));
-			for(const auto &outfit : ship->Cargo().Outfits())
+			for(const auto &[outfit, count] : ship->Cargo().Outfits())
 			{
-				b.maintenanceCosts += max<int64_t>(0, outfit.first->Get("maintenance costs")) * outfit.second;
-				b.assetsReturns += max<int64_t>(0, outfit.first->Get("income")) * outfit.second;
+				b.maintenanceCosts += max<int64_t>(0, outfit->Get("maintenance costs")) * count;
+				b.assetsReturns += max<int64_t>(0, outfit->Get("income")) * count;
 			}
 			if(!ship->IsParked())
 			{
@@ -1223,8 +1236,8 @@ const shared_ptr<Ship> &PlayerInfo::FlagshipPtr()
 		}
 	}
 
-	static const shared_ptr<Ship> empty;
-	return (flagship && flagship->IsYours()) ? flagship : empty;
+	static const shared_ptr<Ship> EMPTY;
+	return (flagship && flagship->IsYours()) ? flagship : EMPTY;
 }
 
 
@@ -1282,9 +1295,9 @@ map<const shared_ptr<Ship>, vector<string>> PlayerInfo::FlightCheck() const
 		}
 
 	// Identify transportable ships that cannot jump and have no bay to be carried in.
-	for(auto &bayType : bayCount)
+	for(auto &[type, count] : bayCount)
 	{
-		const auto &shipsOfType = categoryCount[bayType.first];
+		const auto &shipsOfType = categoryCount[type];
 		if(shipsOfType.empty())
 			continue;
 		for(const auto &carriable : shipsOfType)
@@ -1294,8 +1307,8 @@ map<const shared_ptr<Ship>, vector<string>> PlayerInfo::FlightCheck() const
 				// This ship can travel between systems and does not require a bay.
 			}
 			// This ship requires a bay to travel between systems.
-			else if(bayType.second > 0)
-				--bayType.second;
+			else if(count > 0)
+				--count;
 			else
 			{
 				// Include the lack of bay availability amongst any other
@@ -1322,7 +1335,20 @@ void PlayerInfo::CaptureShip(const shared_ptr<Ship> &ship)
 	ship->SetIsYours();
 	if(ship->HasBays())
 		displayCarrierHelp = true;
+	int day = date.DaysSinceEpoch();
+	depreciation.Capture(*ship, day);
+	if(GameData::GetGamerules().DepreciationCargoIsPlunder())
+		for(const auto &[outfit, count] : ship->Cargo().Outfits())
+			depreciation.Plunder(outfit, day, count);
 	CalculateScanners(ship);
+}
+
+
+
+void PlayerInfo::PlunderOutfit(const Outfit *outfit, int count)
+{
+	int day = date.DaysSinceEpoch();
+	depreciation.Plunder(outfit, day, count);
 }
 
 
@@ -1385,7 +1411,7 @@ void PlayerInfo::SellShip(const Ship *selected, bool storeOutfits)
 			// Passing a pointer to Value gets only the hull cost. Passing a reference
 			// gets hull and outfit costs.
 			if(storeOutfits)
-				cost = depreciation.Value(selected, day);
+				cost = depreciation.Value(selected, day, 1, selected->IsLocked());
 			else
 				cost = depreciation.Value(*selected, day);
 
@@ -1394,13 +1420,13 @@ void PlayerInfo::SellShip(const Ship *selected, bool storeOutfits)
 			if(storeOutfits)
 			{
 				CargoHold &storage = Storage();
-				for(const auto &it : selected->Outfits())
-					storage.Add(it.first, it.second);
+				for(const auto &[outfit, count] : selected->Outfits())
+					storage.Add(outfit, count);
 			}
 			else
 			{
-				for(const auto &it : selected->Outfits())
-					stock[it.first] += it.second;
+				for(const auto &[outfit, count] : selected->Outfits())
+					stock[outfit] += count;
 			}
 
 			accounts.AddCredits(cost);
@@ -1423,18 +1449,18 @@ void PlayerInfo::TakeShip(const Ship *shipToTake, const Ship *model, bool takeOu
 			// Record the transfer of this ship in the depreciation and stock info.
 			stockDepreciation.Buy(*shipToTake, date.DaysSinceEpoch(), &depreciation);
 			if(takeOutfits)
-				for(const auto &it : shipToTake->Outfits())
+				for(const auto &[outfit, count] : shipToTake->Outfits())
 				{
 					// We only take all of the outfits specified in the model without putting them in the stock.
 					// The extra outfits of this ship are transferred into the stock.
 					int amountToTake = 0;
 					if(model)
 					{
-						auto outfit = model->Outfits().find(it.first);
-						if(outfit != model->Outfits().end())
-							amountToTake = max(it.second, outfit->second);
+						auto outfitIt = model->Outfits().find(outfit);
+						if(outfitIt != model->Outfits().end())
+							amountToTake = max(count, outfitIt->second);
 					}
-					stock[it.first] += it.second - amountToTake;
+					stock[outfit] += count - amountToTake;
 				}
 			ForgetGiftedShip(*it->get(), false);
 			ships.erase(it);
@@ -1478,7 +1504,7 @@ void PlayerInfo::ParkShip(const Ship *selected, bool isParked)
 
 
 // Rename the given ship.
-void PlayerInfo::RenameShip(const Ship *selected, const string &name)
+void PlayerInfo::RenameShip(const Ship *selected, const string &name) const
 {
 	for(auto &ship : ships)
 		if(ship.get() == selected)
@@ -1548,6 +1574,9 @@ pair<double, double> PlayerInfo::RaidFleetFactors() const
 		deterrence += ship->Deterrence();
 	}
 
+	const Gamerules &rules = GameData::GetGamerules();
+	attraction *= rules.RaidAttractionMultiplier();
+	deterrence *= rules.RaidDeterrenceMultiplier();
 	return make_pair(attraction, deterrence);
 }
 
@@ -1562,12 +1591,12 @@ double PlayerInfo::RaidFleetAttraction(const RaidFleet &raid, const System *syst
 	{
 		// The player's base attraction to a fleet is determined by their fleet attraction minus
 		// their fleet deterrence, minus whatever the minimum attraction of this raid fleet is.
-		pair<double, double> factors = RaidFleetFactors();
+		auto [fleetAttraction, fleetDeterrence] = RaidFleetFactors();
 		// If there is a maximum attraction for this fleet, and we are above it, it will not spawn.
-		if(raid.MaxAttraction() > 0 && factors.first > raid.MaxAttraction())
+		if(raid.MaxAttraction() > 0 && fleetAttraction > raid.MaxAttraction())
 			return 0;
 
-		attraction = .005 * (factors.first - factors.second - raid.MinAttraction());
+		attraction = .005 * (fleetAttraction - fleetDeterrence - raid.MinAttraction());
 		// Then we consider the strength of other fleets in the system.
 		int64_t raidStrength = raidFleet->Strength();
 		if(system && raidStrength)
@@ -1582,12 +1611,12 @@ double PlayerInfo::RaidFleetAttraction(const RaidFleet &raid, const System *syst
 					// the raid attraction will decrease. The amount of increase or decrease is determined
 					// by the strength of the fleet relative to the raid fleet. System fleets which are
 					// stronger have a larger impact.
-					double strength = fleet.Get()->Strength() / fleet.Period();
+					double strength = static_cast<double>(fleet.Get()->Strength()) / fleet.Period();
 					attraction -= (gov->IsEnemy(raidGov) - gov->IsEnemy()) * (strength / raidStrength);
 				}
 			}
 	}
-	return max(0., min(1., attraction));
+	return clamp(attraction, 0., 1.);
 }
 
 
@@ -1698,7 +1727,7 @@ void PlayerInfo::UpdateCargoCapacities()
 	largestCargoHold = 0;
 	flagship = FlagshipPtr();
 	for(const shared_ptr<Ship> &ship : ships)
-		if(ship->GetPlanet() == planet && !ship->IsParked())
+		if(ship->GetPlanet() == planet && !ship->IsParked() && !ship->IsLocked())
 		{
 			int space = ship->Attributes().Get("cargo space");
 			size += space;
@@ -1743,9 +1772,9 @@ void PlayerInfo::Land(UI &ui)
 		{
 			// If any of your ships are destroyed, your cargo "cost basis" should
 			// be adjusted based on what you lost.
-			for(const auto &cargo : (*it)->Cargo().Commodities())
-				if(cargo.second)
-					lostCargo[cargo.first] += cargo.second;
+			for(const auto &[commodity, count] : (*it)->Cargo().Commodities())
+				if(count)
+					lostCargo[commodity] += count;
 			// Also, the ship and everything in it should be removed from your
 			// depreciation records. Transfer it to a throw-away record:
 			Depreciation().Buy(**it, date.DaysSinceEpoch(), &depreciation);
@@ -1811,8 +1840,8 @@ void PlayerInfo::Land(UI &ui)
 	// Ships that are landed with you on the planet should pool all their cargo together.
 	PoolCargo();
 	// Adjust cargo cost basis for any cargo lost due to a ship being destroyed.
-	for(const auto &it : lostCargo)
-		AdjustBasis(it.first, -(costBasis[it.first] * it.second) / (cargo.Get(it.first) + it.second));
+	for(const auto &[commodity, count] : lostCargo)
+		AdjustBasis(commodity, -(costBasis[commodity] * count) / (cargo.Get(commodity) + count));
 
 	// Evaluate changes to NPC spawning criteria.
 	if(!freshlyLoaded)
@@ -1851,7 +1880,7 @@ void PlayerInfo::Land(UI &ui)
 
 	// Hire extra crew back if any were lost in-flight (i.e. boarding) or
 	// some bunks were freed up upon landing (i.e. completed missions).
-	if(Preferences::Has("Rehire extra crew when lost")
+	if(Preferences::Has(Preferences::REHIRE_LOST_CREW)
 			&& (planet->GetPort().HasService(Port::ServicesType::HireCrew) && canUseServices) && flagship)
 	{
 		int added = desiredCrew - flagship->Crew();
@@ -1865,8 +1894,13 @@ void PlayerInfo::Land(UI &ui)
 		}
 	}
 
+	// Save the game to preserve unlocked state for hardcore pilots.
+	if(!freshlyLoaded)
+		Save();
+
 	freshlyLoaded = false;
 	flagship.reset();
+	boardingCasualties.clear();
 }
 
 
@@ -1962,7 +1996,7 @@ bool PlayerInfo::TakeOff(UI &ui, const bool distributeCargo)
 		{
 			if(ship->CanBeCarried() && ship != flagship)
 				toLoad.emplace_back(ship);
-			else if(ship->HasBays())
+			else if(ship->HasBays() && !ship->IsLocked())
 				carriers.emplace_back(ship.get());
 		}
 	if(!toLoad.empty())
@@ -1972,7 +2006,7 @@ bool PlayerInfo::TakeOff(UI &ui, const bool distributeCargo)
 		{
 			// Order carried ships such that those requiring bays are loaded first. For
 			// jump-capable carried ships, prefer loading those with a shorter range.
-			stable_sort(toLoad.begin(), toLoad.end(),
+			ranges::stable_sort(toLoad,
 				[](const shared_ptr<Ship> &a, const shared_ptr<Ship> &b)
 				{
 					return a->JumpsRemaining() < b->JumpsRemaining();
@@ -2000,23 +2034,23 @@ bool PlayerInfo::TakeOff(UI &ui, const bool distributeCargo)
 	// mission cargo or passengers left behind cannot be carried, and those
 	// missions have aborted.
 	vector<const Mission *> missionsToRemove;
-	for(const auto &it : cargo.MissionCargo())
-		if(it.second)
+	for(const auto &[mission, count] : cargo.MissionCargo())
+		if(count)
 		{
-			if(it.first->IsVisible())
-				Messages::Add({"Mission \"" + it.first->DisplayName()
+			if(mission->IsVisible())
+				Messages::Add({"Mission \"" + mission->DisplayName()
 					+ "\" aborted because you do not have space for the cargo.",
 					GameData::MessageCategories().Get("high")});
-			missionsToRemove.push_back(it.first);
+			missionsToRemove.push_back(mission);
 		}
-	for(const auto &it : cargo.PassengerList())
-		if(it.second)
+	for(const auto &[mission, count] : cargo.PassengerList())
+		if(count)
 		{
-			if(it.first->IsVisible())
-				Messages::Add({"Mission \"" + it.first->DisplayName()
+			if(mission->IsVisible())
+				Messages::Add({"Mission \"" + mission->DisplayName()
 					+ "\" aborted because you do not have enough passenger bunks free.",
 					GameData::MessageCategories().Get("high")});
-			missionsToRemove.push_back(it.first);
+			missionsToRemove.push_back(mission);
 
 		}
 	for(const Mission *mission : missionsToRemove)
@@ -2030,46 +2064,46 @@ bool PlayerInfo::TakeOff(UI &ui, const bool distributeCargo)
 	double stored = 0.;
 	if(sold)
 	{
-		for(const auto &commodity : cargo.Commodities())
+		for(const auto &[commodity, count] : cargo.Commodities())
 		{
-			if(!commodity.second)
+			if(!count)
 				continue;
 
 			// Figure out how much income you get for selling this cargo.
-			int64_t value = commodity.second * static_cast<int64_t>(system->Trade(commodity.first));
+			int64_t value = count * static_cast<int64_t>(system->Trade(commodity));
 			income += value;
 
-			int original = originalTotals[commodity.first];
-			auto it = costBasis.find(commodity.first);
+			int original = originalTotals[commodity];
+			auto it = costBasis.find(commodity);
 			if(!original || it == costBasis.end() || !it->second)
 				continue;
 
 			// Now, figure out how much of that income is profit by calculating
 			// the cost basis for this cargo (which is just the total cost basis
 			// multiplied by the percent of the cargo you are selling).
-			int64_t basis = it->second * commodity.second / original;
+			int64_t basis = it->second * count / original;
 			it->second -= basis;
 			totalBasis += basis;
 		}
 		if(!planet->HasOutfitter())
-			for(const auto &outfit : cargo.Outfits())
+			for(const auto &[outfit, count] : cargo.Outfits())
 			{
 				// Compute the total value for each type of excess outfit.
-				if(!outfit.second)
+				if(!count)
 					continue;
-				int64_t cost = depreciation.Value(outfit.first, day, outfit.second);
-				for(int i = 0; i < outfit.second; ++i)
-					stockDepreciation.Buy(outfit.first, day, &depreciation);
+				int64_t cost = depreciation.Value(outfit, day, count);
+				for(int i = 0; i < count; ++i)
+					stockDepreciation.Buy(outfit, day, &depreciation);
 				income += cost;
 			}
 		else
-			for(const auto &outfit : cargo.Outfits())
+			for(const auto &[outfit, count] : cargo.Outfits())
 			{
 				// Transfer the outfits from cargo to the storage on this planet.
-				if(!outfit.second)
+				if(!count)
 					continue;
-				stored += outfit.first->Mass() * outfit.second;
-				cargo.Transfer(outfit.first, outfit.second, Storage());
+				stored += outfit->Mass() * count;
+				cargo.Transfer(outfit, count, Storage());
 			}
 	}
 	accounts.AddCredits(income);
@@ -2133,14 +2167,14 @@ const CargoHold &PlayerInfo::DistributeCargo()
 	// First, try to transfer to the flagship depending on the priority preference.
 	Preferences::FlagshipSpacePriority prioritySetting = Preferences::GetFlagshipSpacePriority();
 	if(prioritySetting == Preferences::FlagshipSpacePriority::PASSENGERS)
-		for(const auto &it : cargo.PassengerList())
-			cargo.TransferPassengers(it.first, it.second, flagship->Cargo());
+		for(const auto &[mission, count] : cargo.PassengerList())
+			cargo.TransferPassengers(mission, count, flagship->Cargo());
 	else if(prioritySetting != Preferences::FlagshipSpacePriority::NONE)
 		cargo.TransferAll(flagship->Cargo(), prioritySetting == Preferences::FlagshipSpacePriority::BOTH);
 
 	// Distribute the remaining cargo among the escorts.
 	for(const shared_ptr<Ship> &ship : ships)
-		if(!ship->IsParked() && !ship->IsDisabled() && ship->GetPlanet() == planet && ship != flagship)
+		if(!ship->IsParked() && !ship->IsDisabled() && !ship->IsLocked() && ship->GetPlanet() == planet && ship != flagship)
 		{
 			ship->Cargo().SetBunks(ship->Attributes().Get("bunks") - ship->RequiredCrew());
 			cargo.TransferAll(ship->Cargo());
@@ -2218,9 +2252,9 @@ void PlayerInfo::RemoveSpecialLog(const string &category, const string &heading)
 
 
 
-void PlayerInfo::RemoveSpecialLog(const string &type)
+void PlayerInfo::RemoveSpecialLog(const string &category)
 {
-	auto it = specialLogs.find(type);
+	auto it = specialLogs.find(category);
 	if(it != specialLogs.end())
 		specialLogs.erase(it);
 }
@@ -2278,7 +2312,7 @@ void PlayerInfo::CacheMissionInformation(Mission &mission, const DistanceMap &he
 	int daysLeft = mission.Deadline() - GetDate() + 1;
 	// If at any point a location can't be reached, it is ignored instead of treating
 	// it as if it has an infinite distance.
-	if(daysLeft > 0 && Preferences::Has("Deadline blink by distance")
+	if(daysLeft > 0 && Preferences::Has(Preferences::MAP_DEADLINE_BLINK_BY_DISTANCE)
 		&& here.HasRoute(*mission.Destination()->GetSystem()))
 	{
 		set<const System *> toVisit;
@@ -2327,7 +2361,7 @@ int PlayerInfo::RemainingDeadline(const Mission &mission) const
 
 
 
-const PlayerInfo::SortType PlayerInfo::GetAvailableSortType() const
+PlayerInfo::SortType PlayerInfo::GetAvailableSortType() const
 {
 	return availableSortType;
 }
@@ -2342,7 +2376,7 @@ void PlayerInfo::NextAvailableSortType()
 
 
 
-const bool PlayerInfo::ShouldSortAscending() const
+bool PlayerInfo::ShouldSortAscending() const
 {
 	return availableSortAsc;
 }
@@ -2357,7 +2391,7 @@ void PlayerInfo::ToggleSortAscending()
 
 
 
-const bool PlayerInfo::ShouldSortSeparateDeadline() const
+bool PlayerInfo::ShouldSortSeparateDeadline() const
 {
 	return sortSeparateDeadline;
 }
@@ -2372,7 +2406,7 @@ void PlayerInfo::ToggleSortSeparateDeadline()
 
 
 
-const bool PlayerInfo::ShouldSortSeparatePossible() const
+bool PlayerInfo::ShouldSortSeparatePossible() const
 {
 	return sortSeparatePossible;
 }
@@ -2516,11 +2550,15 @@ const Mission *PlayerInfo::ActiveInFlightMission() const
 
 
 
-// Update mission NPCs with the player's current conditions.
-void PlayerInfo::UpdateMissionNPCs()
+vector<const NPC *> PlayerInfo::UpdateMissionNPCs()
 {
+	vector<const NPC *> spawn;
 	for(Mission &mission : missions)
-		mission.UpdateNPCs(*this);
+	{
+		vector<const NPC *> npcs = mission.UpdateNPCs();
+		spawn.insert(spawn.end(), npcs.begin(), npcs.end());
+	}
+	return spawn;
 }
 
 
@@ -2584,7 +2622,7 @@ Mission *PlayerInfo::BoardingMission(const shared_ptr<Ship> &ship)
 			? Mission::BOARDING : Mission::ASSISTING);
 
 	// Check for available boarding or assisting missions.
-	for(const auto &[name, mission] : GameData::Missions())
+	for(const auto &mission : GameData::Missions() | views::values)
 		if(mission.IsAtLocation(location) && mission.CanOffer(*this, ship))
 		{
 			availableBoardingMissions.push_back(mission.Instantiate(*this, ship));
@@ -2605,7 +2643,7 @@ void PlayerInfo::CreateEnteringMissions()
 
 	bool hasPriorityMissions = false;
 	unsigned nonBlockingMissions = 0;
-	for(const auto &[name, mission] : GameData::Missions())
+	for(const auto &mission : GameData::Missions() | views::values)
 		if(mission.IsAtLocation(Mission::ENTERING) && mission.CanOffer(*this))
 		{
 			availableEnteringMissions.push_back(mission.Instantiate(*this));
@@ -2629,7 +2667,7 @@ void PlayerInfo::CreateTransitionMissions()
 
 	bool hasPriorityMissions = false;
 	unsigned nonBlockingMissions = 0;
-	for(const auto &[name, mission] : GameData::Missions())
+	for(const auto &mission : GameData::Missions() | views::values)
 		if(mission.IsAtLocation(Mission::TRANSITION) && mission.CanOffer(*this))
 		{
 			availableTransitionMissions.push_back(mission.Instantiate(*this));
@@ -2694,8 +2732,8 @@ bool PlayerInfo::CaptureOverriden(const shared_ptr<Ship> &ship) const
 	// Otherwise, check if there's an already active mission which grants access. This allows trying to board the
 	// ship again after accepting the mission.
 	if(!mission)
-		for(const Mission &mission : Missions())
-			if(mission.OverridesCapture() && !mission.IsFailed() && mission.SourceShip() == ship.get())
+		for(const Mission &m : Missions())
+			if(m.OverridesCapture() && !m.IsFailed() && m.SourceShip() == ship.get())
 				return true;
 	return mission && mission->OverridesCapture() && !mission->IsFailed() && mission->SourceShip() == ship.get();
 }
@@ -2894,7 +2932,7 @@ void PlayerInfo::HandleEvent(const ShipEvent &event, UI &ui)
 		if((event.Type() & ShipEvent::DISABLE) && event.Target() && !event.Target()->IsYours())
 		{
 			auto &rating = conditions["combat rating"];
-			static const int64_t maxRating = 2000000000;
+			static constexpr int64_t maxRating = 2000000000;
 			rating = min(maxRating, rating + (event.Target()->Cost() + 250000) / 500000);
 		}
 
@@ -3044,6 +3082,52 @@ int64_t PlayerInfo::GetTributeTotal() const
 
 
 
+optional<pair<bool, string>> PlayerInfo::HasClearance(const Planet *planet) const
+{
+	// Check mission clearance before checking persistent clearance. That way a mission can grant
+	// you temporary clearance that doesn't require you to hail the planet, then also grant persistent
+	// clearance at the same time that requires any follow-up landings to hail the planet.
+	for(const Mission &mission : missions)
+		if(mission.HasClearance(planet))
+			return make_pair(mission.HasFullClearance(), mission.ClearanceMessage());
+	auto it = clearance.find(planet);
+	if(it != clearance.end())
+		return it->second;
+	return std::nullopt;
+}
+
+
+
+void PlayerInfo::ApplyClearance() const
+{
+	for(const auto &[planet, details] : clearance)
+		if(details.second == "auto")
+			planet->Bribe(details.first);
+	for(const Mission &mission : Missions())
+		if(mission.ClearanceMessage() == "auto")
+		{
+			mission.Destination()->Bribe(mission.HasFullClearance());
+			for(const Planet *planet : mission.Stopovers())
+				planet->Bribe(mission.HasFullClearance());
+		}
+}
+
+
+
+void PlayerInfo::GrantClearance(const Planet *planet, bool fullClearance, const string &message)
+{
+	clearance[planet] = make_pair(fullClearance, message);
+}
+
+
+
+void PlayerInfo::RevokeClearance(const Planet *planet)
+{
+	clearance.erase(planet);
+}
+
+
+
 // Check if the player knows the location of the given system (whether or not
 // they have actually visited it).
 bool PlayerInfo::HasSeen(const System &system, bool excludeMissions) const
@@ -3071,16 +3155,16 @@ bool PlayerInfo::HasSeen(const System &system, bool excludeMissions) const
 					return true;
 			return m.Destination()->IsInSystem(&system);
 		};
-		if(any_of(availableJobs.begin(), availableJobs.end(), usesSystem))
+		if(ranges::any_of(availableJobs, usesSystem))
 			return true;
-		if(any_of(missions.begin(), missions.end(), usesSystem))
+		if(ranges::any_of(missions, usesSystem))
 			return true;
 	}
 
 	if(shrouded)
 	{
 		// All systems linked to a system the player can view are visible.
-		if(any_of(system.Links().begin(), system.Links().end(),
+		if(ranges::any_of(system.Links(),
 				[&](const System *s) noexcept -> bool { return CanView(*s); }))
 			return true;
 		// A shrouded system not linked to a viewable system must be visible from the current system.
@@ -3391,9 +3475,11 @@ bool PlayerInfo::SelectEscorts(const Rectangle &box, bool hasShift)
 	bool first = !hasShift;
 
 	bool matched = false;
+	Ship *flagship = Flagship();
+	bool includeFlagship = Preferences::Has(Preferences::CONTROL_FLAGSHIP_WITH_ORDERS);
 	for(const shared_ptr<Ship> &ship : ships)
-		if(!ship->IsDestroyed() && !ship->IsParked() && ship->GetSystem() == system && ship.get() != Flagship()
-				&& box.Contains(ship->Position()))
+		if(!ship->IsDestroyed() && !ship->IsParked() && ship->GetSystem() == system
+			&& (includeFlagship || ship.get() != flagship) && box.Contains(ship->Position()))
 		{
 			matched = true;
 			SelectEscort(ship, &first);
@@ -3405,7 +3491,6 @@ bool PlayerInfo::SelectEscorts(const Rectangle &box, bool hasShift)
 	// (The UI for having an escort targeted by your flagship and having it
 	// selected for issuing orders is currently the same, so the selection
 	// and target being desynced can easily cause confusion when issuing orders.)
-	Ship *flagship = Flagship();
 	if(!matched && !hasShift && flagship && flagship->GetTargetShip() && flagship->GetTargetShip()->IsYours())
 		flagship->SetTargetShip(nullptr);
 	return matched;
@@ -3635,7 +3720,13 @@ void PlayerInfo::AddStock(const Outfit *outfit, int count)
 
 
 
-// Get depreciation information.
+Depreciation &PlayerInfo::FleetDepreciation()
+{
+	return depreciation;
+}
+
+
+
 const Depreciation &PlayerInfo::FleetDepreciation() const
 {
 	return depreciation;
@@ -3812,8 +3903,8 @@ bool PlayerInfo::DisplayCarrierHelp() const
 // Apply any "changes" saved in this player info to the global game state.
 void PlayerInfo::ApplyChanges()
 {
-	for(const auto &it : reputationChanges)
-		it.first->SetReputation(it.second);
+	for(const auto &[gov, rep] : reputationChanges)
+		gov->SetReputation(rep);
 	reputationChanges.clear();
 	AddChanges(dataChanges);
 	GameData::UpdateSystems();
@@ -3826,21 +3917,15 @@ void PlayerInfo::ApplyChanges()
 	// because EnterSystem() is not called the first time through.
 	GameData::SetDate(GetDate());
 	// SetDate() clears any bribes from yesterday, so restore any auto-clearance.
-	for(const Mission &mission : Missions())
-		if(mission.ClearanceMessage() == "auto")
-		{
-			mission.Destination()->Bribe(mission.HasFullClearance());
-			for(const Planet *planet : mission.Stopovers())
-				planet->Bribe(mission.HasFullClearance());
-		}
+	ApplyClearance();
 
 	// Check if any special persons have been destroyed.
 	GameData::DestroyPersons(destroyedPersons);
 	destroyedPersons.clear();
 
 	// Check which planets you have dominated.
-	for(auto &it : tributeReceived)
-		GameData::GetPolitics().DominatePlanet(it.first);
+	for(const auto &planet : tributeReceived | views::keys)
+		GameData::GetPolitics().DominatePlanet(planet);
 
 	// Issue warnings for any data which has been mentioned but not actually defined, and
 	// ensure that all "undefined" data is appropriately named.
@@ -3869,7 +3954,7 @@ void PlayerInfo::ValidateLoad()
 	if(!planet && !ships.empty())
 	{
 		string warning = "No planet specified for player";
-		auto it = find_if(ships.begin(), ships.end(), [](const shared_ptr<Ship> &ship) noexcept -> bool
+		auto it = ranges::find_if(ships, [](const shared_ptr<Ship> &ship) noexcept -> bool
 			{ return ship->GetPlanet() && ship->GetPlanet()->IsValid() && !ship->IsParked() && ship->CanBeFlagship(); });
 		if(it != ships.end())
 		{
@@ -3929,7 +4014,7 @@ void PlayerInfo::ValidateLoad()
 			Logger::Level::WARNING);
 		travelDestination = nullptr;
 	}
-	if(!travelPlan.empty() && any_of(travelPlan.begin(), travelPlan.end(),
+	if(!travelPlan.empty() && ranges::any_of(travelPlan,
 			[](const System *waypoint) noexcept -> bool { return !waypoint->IsValid(); }))
 	{
 		travelPlan.clear();
@@ -3945,7 +4030,7 @@ void PlayerInfo::ValidateLoad()
 		const auto startCount = GameData::StartOptions().size();
 		if(startCount >= 1)
 		{
-			startData = GameData::StartOptions().front();
+			startData = static_cast<CoreStartData>(GameData::StartOptions().front());
 			// When necessary, record in the pilot file that the starting data is just an assumption.
 			if(startCount >= 2)
 				conditions["unverified start scenario"] = true;
@@ -3982,6 +4067,13 @@ void PlayerInfo::ValidateLoad()
 // Helper to register derived conditions.
 void PlayerInfo::RegisterDerivedConditions()
 {
+	// Read-only custom defined aliases. Add these first so that if a condition alias matches
+	// a reserved condition name, then this provider will be overwritten.
+	for(const auto &name : GameData::ConditionAliases() | views::keys)
+		conditions[name].ProvideNamed([](const ConditionEntry &ce) -> int64_t {
+			return GameData::ConditionAliases().Get(ce.Name())->Evaluate();
+		});
+
 	// Read-only date functions.
 	conditions["day"].ProvideNamed([this](const ConditionEntry &ce) { return date.Day(); });
 	conditions["month"].ProvideNamed([this](const ConditionEntry &ce) { return date.Month(); });
@@ -4097,7 +4189,7 @@ void PlayerInfo::RegisterDerivedConditions()
 	conditions["flagship model: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!flagship)
 			return false;
-		return !ce.NameWithoutPrefix().compare(flagship->TrueModelName()); });
+		return ce.NameWithoutPrefix() == flagship->TrueModelName(); });
 	conditions["flagship disabled"].ProvideNamed([this](const ConditionEntry &ce) -> bool {
 		return flagship && flagship->IsDisabled(); });
 
@@ -4144,7 +4236,7 @@ void PlayerInfo::RegisterDerivedConditions()
 			Logger::Log("Use of \"flagship bays free\" condition while landed is unstable behavior.",
 				Logger::Level::WARNING);
 		const vector<Ship::Bay> &bays = flagship->Bays();
-		return count_if(bays.begin(), bays.end(), [](const Ship::Bay &bay) { return !bay.ship; }); });
+		return ranges::count_if(bays, [](const Ship::Bay &bay) { return !bay.ship; }); });
 
 	conditions["flagship mass"].ProvideNamed([this](const ConditionEntry &ce) -> int64_t {
 		return flagship ? flagship->Mass() : 0; });
@@ -4237,18 +4329,18 @@ void PlayerInfo::RegisterDerivedConditions()
 			return retVal; });
 
 	conditions["name: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
-		return !ce.NameWithoutPrefix().compare(firstName + " " + lastName); });
+		return ce.NameWithoutPrefix() == firstName + " " + lastName; });
 	conditions["first name: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
-		return !ce.NameWithoutPrefix().compare(firstName); });
+		return ce.NameWithoutPrefix() == firstName; });
 	conditions["last name: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
-		return !ce.NameWithoutPrefix().compare(lastName); });
+		return ce.NameWithoutPrefix() == lastName; });
 
 	conditions["original name: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
-		return !ce.NameWithoutPrefix().compare(originalFirstName + " " + originalLastName); });
+		return ce.NameWithoutPrefix() == originalFirstName + " " + originalLastName; });
 	conditions["original first name: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
-		return !ce.NameWithoutPrefix().compare(originalFirstName); });
+		return ce.NameWithoutPrefix() == originalFirstName; });
 	conditions["original last name: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
-		return !ce.NameWithoutPrefix().compare(originalLastName); });
+		return ce.NameWithoutPrefix() == originalLastName; });
 
 	// Conditions for your fleet's attractiveness to pirates.
 	conditions["cargo attractiveness"].ProvideNamed([this](const ConditionEntry &ce) -> int64_t {
@@ -4260,8 +4352,10 @@ void PlayerInfo::RegisterDerivedConditions()
 		return rff.first - rff.second; });
 	conditions["raid chance in system: "].ProvidePrefixed([this](const ConditionEntry &ce) -> double {
 		const System *system = GameData::Systems().Find(ce.NameWithoutPrefix());
-		if(!system || !GameData::GetGamerules().SpawnRaidFleets())
+		double rollChance = GameData::GetGamerules().RaidFleetRollChance();
+		if(!system || !rollChance)
 			return 0.;
+		int spawnAttempts = GameData::GetGamerules().RaidFleetSpawnAttempts();
 
 		// This variable represents the probability of no raid fleets spawning.
 		double safeChance = 1.;
@@ -4269,14 +4363,14 @@ void PlayerInfo::RegisterDerivedConditions()
 		{
 			// The attraction is the % chance for a single instance of this fleet to appear.
 			double attraction = RaidFleetAttraction(raidFleet, system);
-			// Calculate the % chance for no instances to appear from 10 rolls.
-			double noFleetProb = pow(1. - attraction, 10.);
+			// Calculate the % chance for no instances to appear from N rolls.
+			double noFleetProb = pow(1. - attraction, spawnAttempts);
 			// The chance of neither of two fleets appearing is the chance of the first not appearing
 			// times the chance of the second not appearing.
 			safeChance *= noFleetProb;
 		}
 		// The probability of any single fleet appearing is 1 - chance.
-		return round((1. - safeChance) * 1000.); });
+		return round((1. - safeChance) * rollChance * 1000.); });
 
 	// Special conditions about combat power.
 	conditions["flagship strength"].ProvideNamed([this](const ConditionEntry &ce) -> int64_t {
@@ -4339,7 +4433,7 @@ void PlayerInfo::RegisterDerivedConditions()
 		string category = ce.NameWithoutPrefix();
 		for(const shared_ptr<Ship> &ship : ships)
 			if(!ship->IsParked() && !ship->IsDisabled() && ship->GetActualSystem() == system
-					&& !category.compare(ship->Attributes().Category()))
+					&& category == ship->Attributes().Category())
 				++retVal;
 		return retVal; });
 	// The number of ships the player has of the given category anywhere in their fleet.
@@ -4347,7 +4441,7 @@ void PlayerInfo::RegisterDerivedConditions()
 		int64_t retVal = 0;
 		string category = ce.NameWithoutPrefix();
 		for(const shared_ptr<Ship> &ship : ships)
-			if(!ship->IsDestroyed() && !category.compare(ship->Attributes().Category()))
+			if(!ship->IsDestroyed() && category == ship->Attributes().Category())
 				++retVal;
 		return retVal; });
 	// The number of ships the player has of the given model active and present.
@@ -4356,7 +4450,7 @@ void PlayerInfo::RegisterDerivedConditions()
 		string model = ce.NameWithoutPrefix();
 		for(const shared_ptr<Ship> &ship : ships)
 			if(!ship->IsParked() && !ship->IsDisabled() && ship->GetActualSystem() == system
-					&& !model.compare(ship->TrueModelName()))
+					&& model == ship->TrueModelName())
 				++retVal;
 		return retVal; });
 	// The number of ships that the player has of the given model anywhere in their fleet.
@@ -4364,7 +4458,7 @@ void PlayerInfo::RegisterDerivedConditions()
 		int64_t retVal = 0;
 		string model = ce.NameWithoutPrefix();
 		for(const shared_ptr<Ship> &ship : ships)
-			if(!ship->IsDestroyed() && !model.compare(ship->TrueModelName()))
+			if(!ship->IsDestroyed() && model == ship->TrueModelName())
 				++retVal;
 		return retVal; });
 	// The total number of ships the player has active and present.
@@ -4427,8 +4521,8 @@ void PlayerInfo::RegisterDerivedConditions()
 			retVal += ship->OutfitCount(outfit);
 			retVal += ship->Cargo().Get(outfit);
 		}
-		for(const auto &storage : planetaryStorage)
-			retVal += storage.second.Get(outfit);
+		for(const auto &storage : planetaryStorage | views::values)
+			retVal += storage.Get(outfit);
 		return retVal;
 	});
 
@@ -4567,8 +4661,8 @@ void PlayerInfo::RegisterDerivedConditions()
 		if(!outfit)
 			return 0;
 		int64_t retVal = 0;
-		for(const auto &storage : planetaryStorage)
-			retVal += storage.second.Get(outfit);
+		for(const auto &storage : planetaryStorage | views::values)
+			retVal += storage.Get(outfit);
 		return retVal;
 	});
 
@@ -4588,16 +4682,16 @@ void PlayerInfo::RegisterDerivedConditions()
 
 	// This condition corresponds to the method by which the flagship entered the current system.
 	conditions["entered system by: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
-		return !ce.NameWithoutPrefix().compare(EntryToString(entry)); });
+		return ce.NameWithoutPrefix() == EntryToString(entry); });
 	// This condition corresponds to the last system or planet the flagship was at.
 	conditions["previous system: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!previousSystem)
 			return false;
-		return !ce.NameWithoutPrefix().compare(previousSystem->TrueName()); });
+		return ce.NameWithoutPrefix() == previousSystem->TrueName(); });
 	conditions["previous system government: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!previousSystem || !previousSystem->GetGovernment())
 			return false;
-		return !ce.NameWithoutPrefix().compare(previousSystem->GetGovernment()->TrueName()); });
+		return ce.NameWithoutPrefix() == previousSystem->GetGovernment()->TrueName(); });
 	conditions["previous system attribute: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!previousSystem)
 			return false;
@@ -4607,11 +4701,11 @@ void PlayerInfo::RegisterDerivedConditions()
 	conditions["previous planet: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!previousPlanet)
 			return false;
-		return !ce.NameWithoutPrefix().compare(previousPlanet->TrueName()); });
+		return ce.NameWithoutPrefix() == previousPlanet->TrueName(); });
 	conditions["previous planet government: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!previousPlanet || !previousPlanet->GetGovernment())
 			return false;
-		return !ce.NameWithoutPrefix().compare(previousPlanet->GetGovernment()->TrueName()); });
+		return ce.NameWithoutPrefix() == previousPlanet->GetGovernment()->TrueName(); });
 	conditions["previous planet attribute: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!previousPlanet)
 			return false;
@@ -4623,11 +4717,11 @@ void PlayerInfo::RegisterDerivedConditions()
 	conditions["flagship system: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!flagship || !flagship->GetSystem())
 			return false;
-		return !ce.NameWithoutPrefix().compare(flagship->GetSystem()->TrueName()); });
+		return ce.NameWithoutPrefix() == flagship->GetSystem()->TrueName(); });
 	conditions["flagship system government: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!flagship || !flagship->GetSystem() || !flagship->GetSystem()->GetGovernment())
 			return false;
-		return !ce.NameWithoutPrefix().compare(flagship->GetSystem()->GetGovernment()->TrueName()); });
+		return ce.NameWithoutPrefix() == flagship->GetSystem()->GetGovernment()->TrueName(); });
 	conditions["flagship system attribute: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!flagship || !flagship->GetSystem())
 			return false;
@@ -4638,11 +4732,11 @@ void PlayerInfo::RegisterDerivedConditions()
 	conditions["flagship planet: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!flagship || !flagship->GetPlanet())
 			return false;
-		return !ce.NameWithoutPrefix().compare(flagship->GetPlanet()->TrueName()); });
+		return ce.NameWithoutPrefix() == flagship->GetPlanet()->TrueName(); });
 	conditions["flagship planet government: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!flagship || !flagship->GetPlanet() || !flagship->GetPlanet()->GetGovernment())
 			return false;
-		return !ce.NameWithoutPrefix().compare(flagship->GetPlanet()->GetGovernment()->TrueName()); });
+		return ce.NameWithoutPrefix() == flagship->GetPlanet()->GetGovernment()->TrueName(); });
 	conditions["flagship planet attribute: "].ProvidePrefixed([this](const ConditionEntry &ce) -> bool {
 		if(!flagship || !flagship->GetPlanet())
 			return false;
@@ -4844,7 +4938,7 @@ void PlayerInfo::CreateMissions()
 	bool skipJobs = planet && !planet->GetPort().HasService(Port::ServicesType::JobBoard);
 	bool hasPriorityMissions = false;
 	unsigned nonBlockingMissions = 0;
-	for(const auto &[name, mission] : GameData::Missions())
+	for(const auto &mission : GameData::Missions() | views::values)
 	{
 		if(mission.IsAtLocation(Mission::BOARDING) || mission.IsAtLocation(Mission::ASSISTING)
 				|| mission.IsAtLocation(Mission::ENTERING) || mission.IsAtLocation(Mission::TRANSITION))
@@ -4972,12 +5066,12 @@ void PlayerInfo::StepMissions(UI &ui)
 		active.insert(&it);
 
 	vector<const Mission *> missionsToRemove;
-	for(const auto &it : cargo.MissionCargo())
-		if(!active.contains(it.first))
-			missionsToRemove.push_back(it.first);
-	for(const auto &it : cargo.PassengerList())
-		if(!active.contains(it.first))
-			missionsToRemove.push_back(it.first);
+	for(const auto &mission : cargo.MissionCargo() | views::keys)
+		if(!active.contains(mission))
+			missionsToRemove.push_back(mission);
+	for(const auto &mission : cargo.PassengerList() | views::keys)
+		if(!active.contains(mission))
+			missionsToRemove.push_back(mission);
 	for(const Mission *mission : missionsToRemove)
 		cargo.RemoveMissionCargo(mission);
 }
@@ -4997,6 +5091,21 @@ bool PlayerInfo::RecacheJumpRoutes()
 	bool recache = recacheJumpRoutes;
 	recacheJumpRoutes = false;
 	return recache;
+}
+
+
+
+void PlayerInfo::AddBoardingCasualties(const weak_ptr<Ship> &ship, int casualties)
+{
+	boardingCasualties[ship] += casualties;
+}
+
+
+
+int PlayerInfo::GetBoardingCasualties(const weak_ptr<Ship> &ship) const
+{
+	auto it = boardingCasualties.find(ship);
+	return it == boardingCasualties.end() ? 0 : it->second;
 }
 
 
@@ -5078,16 +5187,16 @@ void PlayerInfo::Save(DataWriter &out) const
 	out.Write("map coloring", mapColoring);
 	out.Write("map zoom", mapZoom);
 	// Remember what categories are collapsed.
-	for(const auto &it : collapsed)
+	for(const auto &[panel, categories] : collapsed)
 	{
 		// Skip panels where nothing was collapsed.
-		if(it.second.empty())
+		if(categories.empty())
 			continue;
 
-		out.Write("collapsed", it.first);
+		out.Write("collapsed", panel);
 		out.BeginChild();
 		{
-			for(const auto &cit : it.second)
+			for(const auto &cit : categories)
 				out.Write(cit);
 		}
 		out.EndChild();
@@ -5096,18 +5205,26 @@ void PlayerInfo::Save(DataWriter &out) const
 	out.Write("reputation with");
 	out.BeginChild();
 	{
-		for(const auto &it : GameData::Governments())
-			if(!it.second.IsPlayer())
-				out.Write(it.first, it.second.Reputation());
+		for(const auto &[name, gov] : GameData::Governments())
+			if(!gov.IsPlayer())
+				out.Write(name, gov.Reputation());
 	}
 	out.EndChild();
 
 	out.Write("tribute received");
 	out.BeginChild();
 	{
-		for(const auto &it : tributeReceived)
-			if(it.second > 0)
-				out.Write((it.first)->TrueName(), it.second);
+		for(const auto &[planet, tribute] : tributeReceived)
+			if(tribute > 0)
+				out.Write((planet)->TrueName(), tribute);
+	}
+	out.EndChild();
+
+	out.Write("persistent clearance");
+	out.BeginChild();
+	{
+		for(const auto &[planet, details] : clearance)
+			out.Write(planet->TrueName(), details.first ? "full" : "limited", details.second);
 	}
 	out.EndChild();
 
@@ -5135,13 +5252,13 @@ void PlayerInfo::Save(DataWriter &out) const
 		out.Write("storage");
 		out.BeginChild();
 		{
-			for(const auto &it : planetaryStorage)
-				if(!it.second.IsEmpty())
+			for(const auto &[planet, storage] : planetaryStorage)
+				if(!storage.IsEmpty())
 				{
-					out.Write("planet", it.first->TrueName());
+					out.Write("planet", planet->TrueName());
 					out.BeginChild();
 					{
-						it.second.Save(out);
+						storage.Save(out);
 					}
 					out.EndChild();
 				}
@@ -5167,9 +5284,9 @@ void PlayerInfo::Save(DataWriter &out) const
 		out.Write("basis");
 		out.BeginChild();
 		{
-			for(const auto &it : costBasis)
-				if(it.second)
-					out.Write(it.first, it.second);
+			for(const auto &[commodity, basis] : costBasis)
+				if(basis)
+					out.Write(commodity, basis);
 		}
 		out.EndChild();
 	}
@@ -5212,10 +5329,10 @@ void PlayerInfo::Save(DataWriter &out) const
 		// If the ship is at the player's planet, its mission cargo allocation does not need to be saved.
 		if(ship.GetPlanet() == planet)
 			continue;
-		for(const auto &cargo : ship.Cargo().MissionCargo())
-			offWorldMissionCargo[cargo.first->UUID().ToString()][ship.UUID().ToString()] = cargo.second;
-		for(const auto &passengers : ship.Cargo().PassengerList())
-			offWorldMissionPassengers[passengers.first->UUID().ToString()][ship.UUID().ToString()] = passengers.second;
+		for(const auto &[mission, count] : ship.Cargo().MissionCargo())
+			offWorldMissionCargo[mission->UUID().ToString()][ship.UUID().ToString()] = count;
+		for(const auto &[mission, count] : ship.Cargo().PassengerList())
+			offWorldMissionPassengers[mission->UUID().ToString()][ship.UUID().ToString()] = count;
 	}
 	auto SaveMissionCargoDistribution = [&out](const map<string, map<string, int>> &toSave, bool passengers) -> void
 	{
@@ -5228,9 +5345,9 @@ void PlayerInfo::Save(DataWriter &out) const
 			out.Write("player ships");
 			out.BeginChild();
 			{
-				for(const auto &it : toSave)
-					for(const auto &sit : it.second)
-						out.Write(it.first, sit.first, sit.second);
+				for(const auto &[missionUuid, shipDetails] : toSave)
+					for(const auto &[shipUuid, count] : shipDetails)
+						out.Write(missionUuid, shipUuid, count);
 			}
 			out.EndChild();
 		}
@@ -5262,8 +5379,8 @@ void PlayerInfo::Save(DataWriter &out) const
 		out.Write("gifted ships");
 		out.BeginChild();
 		{
-			for(const auto &it : giftedShips)
-				out.Write(it.first, it.second.ToString());
+			for(const auto &[contentId, uuid] : giftedShips)
+				out.Write(contentId, uuid.ToString());
 		}
 		out.EndChild();
 	}
@@ -5298,9 +5415,9 @@ void PlayerInfo::Save(DataWriter &out) const
 	GameData::WriteEconomy(out);
 
 	// Check which persons have been captured or destroyed.
-	for(const auto &it : GameData::Persons())
-		if(it.second.IsDestroyed())
-			out.Write("destroyed", it.first);
+	for(const auto &[name, person] : GameData::Persons())
+		if(person.IsDestroyed())
+			out.Write("destroyed", name);
 
 
 	// Records of things you have discovered:
@@ -5376,15 +5493,12 @@ void PlayerInfo::Save(DataWriter &out) const
 	out.WriteComment("Installed plugins:");
 	out.Write("plugins");
 	out.BeginChild();
-	for(const auto &it : PluginManager::Get())
-	{
-		const auto &plugin = it.second;
+	for(const auto &plugin : PluginManager::Get() | views::values)
 		if(plugin.IsValid() && plugin.enabled)
 			out.Write(plugin.name);
-	}
 	out.EndChild();
 
-	if(Preferences::Has("Save message log"))
+	if(Preferences::Has(Preferences::SAVE_MSG_LOGS))
 	{
 		out.Write();
 		Messages::SaveLog(out);
@@ -5405,7 +5519,9 @@ void PlayerInfo::Fine(UI &ui)
 		|| !(planet->IsInhabited() || planet->HasCustomSecurity()))
 		return;
 
-	// Planets should not fine you if you have mission clearance or are infiltrating.
+	// Planets should not fine you if you have clearance or are infiltrating.
+	if(clearance.contains(planet))
+		return;
 	for(const Mission &mission : missions)
 		if(mission.HasClearance(planet) || (!mission.HasFullClearance() &&
 					(mission.Destination() == planet || mission.Stopovers().contains(planet))))
@@ -5426,9 +5542,8 @@ void PlayerInfo::Fine(UI &ui)
 			else
 			{
 				message.second = "Before you can leave your ship, the " + gov->DisplayName()
-					+ " authorities show up and begin scanning it. They say, \"Captain "
-					+ LastName()
-					+ ", we detect highly illegal material on your ship.\""
+					+ " authorities of " + planet->DisplayName() + " show up and begin scanning it. "
+					"They say, \"Captain " + LastName() + ", we detect highly illegal material on your ship.\""
 					"\n\tYou are sentenced to lifetime imprisonment on a penal colony."
 					" Your days of traveling the stars have come to an end.";
 				ui.Push(DialogPanel::Info(message.second));
@@ -5478,7 +5593,7 @@ void PlayerInfo::SetFlagship(Ship &other)
 
 void PlayerInfo::HandleFlagshipParking(Ship *oldFirstShip, Ship *newFirstShip)
 {
-	if(Preferences::Has("Automatically unpark flagship") && newFirstShip != oldFirstShip
+	if(Preferences::Has(Preferences::AUTO_UNPARK_FLAGSHIP) && newFirstShip != oldFirstShip
 		&& newFirstShip->CanBeFlagship() && newFirstShip->GetSystem() == system && newFirstShip->IsParked())
 	{
 		newFirstShip->SetIsParked(false);
@@ -5531,7 +5646,7 @@ void PlayerInfo::AddStockShip(const Ship *model, const string &name)
 void PlayerInfo::ForgetGiftedShip(const Ship &oldShip, bool failsMissions)
 {
 	const EsUuid &id = oldShip.UUID();
-	auto shipToForget = find_if(giftedShips.begin(), giftedShips.end(),
+	auto shipToForget = ranges::find_if(giftedShips,
 		[&id](const pair<const string, EsUuid> &shipId) { return shipId.second == id; });
 	if(shipToForget != giftedShips.end())
 	{
@@ -5560,14 +5675,7 @@ void PlayerInfo::CalculateScanners(const shared_ptr<Ship> &ship)
 	const Outfit &attributes = ship->Attributes();
 
 	double cargo = attributes.Get("cargo scan power") * 10000.;
-	double cargoSpeed = attributes.Get("cargo scan efficiency");
-	if(!cargoSpeed)
-		cargoSpeed = cargo;
-
 	double outfit = attributes.Get("outfit scan power") * 10000.;
-	double outfitSpeed = attributes.Get("outfit scan efficiency");
-	if(!outfitSpeed)
-		outfitSpeed = outfit;
 
 	double asteroid = attributes.Get("asteroid scan power") * 10000.;
 	double tactical = attributes.Get("tactical scan power") * 10000.;
@@ -5651,12 +5759,12 @@ void PlayerInfo::DoAccounting()
 		{
 			// Apply reputation penalties for dominated planets.
 			set<const Government *> governments;
-			for(const auto &it : tributeReceived)
+			for(const auto &planet : tributeReceived | views::keys)
 			{
-				double penalty = it.first->DailyTributePenalty();
+				double penalty = planet->DailyTributePenalty();
 				if(penalty)
 				{
-					const Government *gov = it.first->GetGovernment();
+					const Government *gov = planet->GetGovernment();
 					gov->AddReputation(-penalty);
 					if(penalty > 0.)
 						governments.insert(gov);
@@ -5676,11 +5784,14 @@ void PlayerInfo::DoAccounting()
 	// calculation of yearly income to determine maximum mortgage amounts.
 	int64_t assets = 0;
 	map<const Ship *, int> shipCount;
+	map<const Ship *, int> lockedCount;
 	map<const Outfit *, int> outfitCount;
 	for(const shared_ptr<Ship> &ship : ships)
 	{
 		const Ship *base = GameData::Ships().Get(ship->VariantName());
 		++shipCount[base];
+		if(ship->IsLocked())
+			++lockedCount[base];
 		for(const auto &[outfit, count] : ship->Outfits())
 			outfitCount[outfit] += count;
 
@@ -5696,7 +5807,7 @@ void PlayerInfo::DoAccounting()
 
 	int day = date.DaysSinceEpoch();
 	for(const auto &[ship, count] : shipCount)
-		assets += depreciation.Value(ship, day, count);
+		assets += depreciation.Value(ship, day, count, lockedCount[ship]);
 	for(const auto &[outfit, count] : outfitCount)
 		assets += depreciation.Value(outfit, day, count);
 
@@ -5711,7 +5822,9 @@ void PlayerInfo::DoAccounting()
 
 bool PlayerInfo::HasClearance() const
 {
-	return any_of(missions.begin(), missions.end(),
+	if(clearance.contains(planet))
+		return true;
+	return ranges::any_of(missions,
 		[this](const Mission &mission) -> bool {
 			return mission.HasClearance(planet);
 		});

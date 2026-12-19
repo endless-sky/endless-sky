@@ -31,6 +31,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "SystemEntry.h"
 
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <list>
 #include <map>
@@ -116,7 +117,7 @@ public:
 	void FinishTransaction();
 
 	// Apply the given changes and store them in the player's saved game file.
-	void AddChanges(std::list<DataNode> &changes, bool instantChanges = false);
+	void AddChanges(const std::list<DataNode> &changes, bool instantChanges = false);
 	// Add an event that will happen at the given date.
 	void AddEvent(GameEvent event, const Date &date);
 
@@ -131,7 +132,7 @@ public:
 
 	// Get or change the current date.
 	const Date &GetDate() const;
-	void AdvanceDate(int amount = 1);
+	void AdvanceDate(UI *ui = nullptr, int amount = 1);
 
 	// Get basic data about the player's starting scenario.
 	const CoreStartData &StartData() const noexcept;
@@ -184,6 +185,8 @@ public:
 	std::map<const std::shared_ptr<Ship>, std::vector<std::string>> FlightCheck() const;
 	// Add a captured ship to your fleet.
 	void CaptureShip(const std::shared_ptr<Ship> &ship);
+	// Add a plundered outfit to the depreciation record.
+	void PlunderOutfit(const Outfit *outfit, int count);
 	// Buy, receive or sell a ship.
 	// In the case of buying, return whether the ship could be purchased.
 	// In the case of a gift, return a pointer to the newly instantiated ship.
@@ -195,13 +198,13 @@ public:
 	void TakeShip(const Ship *shipToTake, const Ship *model = nullptr, bool takeOutfits = false);
 	std::vector<std::shared_ptr<Ship>>::iterator DisownShip(const Ship *selected);
 	void ParkShip(const Ship *selected, bool isParked);
-	void RenameShip(const Ship *selected, const std::string &name);
+	void RenameShip(const Ship *selected, const std::string &name) const;
 	// Change the order of the given ship in the list.
 	void ReorderShip(int fromIndex, int toIndex);
 	void SetShipOrder(const std::vector<std::shared_ptr<Ship>> &newOrder);
 	// Get the attraction factors of the player's fleet to raid fleets.
 	std::pair<double, double> RaidFleetFactors() const;
-	double RaidFleetAttraction(const RaidFleet &raidFleet, const System *system) const;
+	double RaidFleetAttraction(const RaidFleet &raid, const System *system) const;
 	// Get the player's fleet capacity and the current cost of their fleet.
 	int FleetCapacity() const;
 	int FleetCost() const;
@@ -261,18 +264,20 @@ public:
 	// will elapse. Returns 0 if the give mission doesn't have a deadline.
 	int RemainingDeadline(const Mission &mission) const;
 
-	const SortType GetAvailableSortType() const;
+	SortType GetAvailableSortType() const;
 	void NextAvailableSortType();
-	const bool ShouldSortAscending() const;
+	bool ShouldSortAscending() const;
 	void ToggleSortAscending();
-	const bool ShouldSortSeparateDeadline() const;
+	bool ShouldSortSeparateDeadline() const;
 	void ToggleSortSeparateDeadline();
-	const bool ShouldSortSeparatePossible() const;
+	bool ShouldSortSeparatePossible() const;
 	void ToggleSortSeparatePossible();
 	void SortAvailable();
 
 	const Mission *ActiveInFlightMission() const;
-	void UpdateMissionNPCs();
+	// Update mission NPCs with the player's current conditions.
+	// Return the NPCs that should be spawned right now.
+	std::vector<const NPC *> UpdateMissionNPCs();
 	void AcceptJob(const Mission &mission, UI &ui);
 	// Check to see if there is any mission to offer right now.
 	Mission *MissionToOffer(Mission::Location location);
@@ -317,12 +322,22 @@ public:
 	const std::map<const Planet *, int64_t> &GetTribute() const;
 	int64_t GetTributeTotal() const;
 
+	// If the player has clearance to the given planet, returns if that clearance is full (true) or limited (false),
+	// and a message to display in the hail panel if clearance requires hailing, or "auto" if no hail is required.
+	std::optional<std::pair<bool, std::string>> HasClearance(const Planet *planet) const;
+	// Apply the player's persistent and mission clearance to planets.
+	void ApplyClearance() const;
+	// Grant or revoke clearance to land on a planet. This clearance lives outside
+	// of the context of a mission.
+	void GrantClearance(const Planet *planet, bool fullClearance, const std::string &message);
+	void RevokeClearance(const Planet *planet);
+
 	// Check what the player knows about the given system or planet.
-	bool HasSeen(const System &system, bool excludeMission = false) const;
+	bool HasSeen(const System &system, bool excludeMissions = false) const;
 	bool CanView(const System &system) const;
 	bool HasVisited(const System &system) const;
 	bool HasVisited(const Planet &planet) const;
-	bool KnowsName(const System &system, bool excludeMission = false) const;
+	bool KnowsName(const System &system, bool excludeMissions = false) const;
 	// Marking a system as visited also "sees" its neighbors.
 	void Visit(const System &system);
 	void Visit(const Planet &planet);
@@ -376,6 +391,7 @@ public:
 	int Stock(const Outfit *outfit) const;
 	void AddStock(const Outfit *outfit, int count);
 	// Get depreciation information.
+	Depreciation &FleetDepreciation();
 	const Depreciation &FleetDepreciation() const;
 	const Depreciation &StockDepreciation() const;
 
@@ -405,13 +421,16 @@ public:
 	void SetMapZoom(int level);
 	// Get the set of collapsed categories for the named panel.
 	std::set<std::string> &Collapsed(const std::string &name);
-	// Should help dialogs relating to carriers be displayed?
+	// Should help dialogs be displayed?
 	bool DisplayCarrierHelp() const;
 
 	// Advance any active mission timers that meet the right criteria.
 	void StepMissionTimers(UI &ui);
 	// Checks and resets recacheJumpRoutes. Returns the value that was present upon entry.
 	bool RecacheJumpRoutes();
+
+	void AddBoardingCasualties(const std::weak_ptr<Ship> &ship, int casualties);
+	int GetBoardingCasualties(const std::weak_ptr<Ship> &ship) const;
 
 
 private:
@@ -445,7 +464,7 @@ private:
 	void CreateMissions();
 	void StepMissions(UI &ui);
 	void Autosave() const;
-	void Save(const std::string &path) const;
+	void Save(const std::string &filePath) const;
 	void Save(DataWriter &out) const;
 
 	// Check for and apply any punitive actions from planetary security.
@@ -474,6 +493,7 @@ private:
 	// Handle the daily salaries and payments.
 	void DoAccounting();
 
+	// Whether the player has clearance to the planet they're currently landed on.
 	bool HasClearance() const;
 
 
@@ -560,7 +580,7 @@ private:
 	std::map<const Mission *, int> remainingDeadlines;
 	// How to sort availableJobs
 	bool availableSortAsc = true;
-	SortType availableSortType;
+	SortType availableSortType = SortType::ABC;
 	bool sortSeparateDeadline = false;
 	bool sortSeparatePossible = false;
 
@@ -580,9 +600,15 @@ private:
 	Depreciation stockDepreciation;
 	std::set<std::pair<const System *, const Outfit *>> harvested;
 
-	// Changes that this PlayerInfo wants to make to the global galaxy state:
 	std::vector<std::pair<const Government *, double>> reputationChanges;
 	std::map<const Planet *, int64_t> tributeReceived;
+	// Planets that the player has been granted clearance to land on, regardless
+	// of the player's reputation. The boolean is true if the player has full
+	// access to the planet, and false if they only have landing access but no
+	// service access. The string is the message that appears when the player
+	// hails the planet, or "auto" if hailing is not required to land.
+	std::map<const Planet *, std::pair<bool, std::string>> clearance;
+	// Changes that this PlayerInfo wants to make to the global galaxy state:
 	std::list<DataNode> dataChanges;
 	DataNode economy;
 	// Persons that have been killed in this player's universe:
@@ -613,4 +639,8 @@ private:
 	std::unique_ptr<DataWriter> transactionSnapshot;
 
 	bool recacheJumpRoutes = false;
+	// The number of casualties experienced during a boarding action.
+	// Death benefits may need to be paid on a per-ship basis.
+	typedef std::owner_less<std::weak_ptr<const Ship>> Comp;
+	std::map<std::weak_ptr<Ship>, int, Comp> boardingCasualties;
 };

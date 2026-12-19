@@ -131,7 +131,7 @@ ResourceLevels Entity::AvailableResources() const
 	ResourceLevels available;
 	// An entity should not be able to disable itself through use of an outfit, so
 	// the available hull excludes the hull necessary to remain enabled.
-	available.hull = levels.hull - minimumHull;
+	available.hull = max(0., levels.hull - minimumHull);
 	// The availability of all other resources is just how much this entity currently has.
 	available.shields = levels.shields;
 	available.energy = levels.energy;
@@ -500,6 +500,17 @@ void Entity::CreateSparks(vector<Visual> &visuals, const Effect *effect, double 
 
 int Entity::TakeDamage(std::vector<Visual> &visuals, const DamageDealt &damage, const Government *hitBy)
 {
+	// Create target effect visuals, if there are any.
+	for(const auto &[effect, count] : damage.GetWeapon().TargetEffects())
+		CreateSparks(visuals, effect, count * damage.Scaling());
+
+	return TakeDamage(damage, hitBy);
+}
+
+
+
+int Entity::TakeDamage(const DamageDealt &damage, const Government *hitBy)
+{
 	bool wasDisabled = IsDisabled();
 	bool wasDestroyed = IsDestroyed();
 
@@ -510,10 +521,6 @@ int Entity::TakeDamage(std::vector<Visual> &visuals, const DamageDealt &damage, 
 	// so the only remaining unallowable values are overhealing hull or shields.
 	levels.hull = min(levels.hull, MaxHull());
 	levels.shields = min(levels.shields, MaxShields());
-
-	// Create target effect visuals, if there are any.
-	for(const auto &[effect, count] : damage.GetWeapon().TargetEffects())
-		CreateSparks(visuals, effect, count * damage.Scaling());
 
 	return DoTakeDamage(damage, hitBy, wasDisabled, wasDestroyed);
 }
