@@ -295,7 +295,6 @@ void SpriteLoadManager::SetRecheckThumbnails()
 
 bool SpriteLoadManager::RecheckThumbnails()
 {
-
 	bool ret = recheckThumbnails;
 	recheckThumbnails = false;
 	return ret;

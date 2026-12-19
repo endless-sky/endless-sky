@@ -52,9 +52,9 @@ public:
 	// When this happens, a class can signal to the SpriteLoadManager than a panel
 	// needs to re-request that sprites be loaded.
 	static void SetRecheckThumbnails();
-	static bool RecheckThumbnails();
+	[[nodiscard]] static bool RecheckThumbnails();
 	static void SetRecheckStellarObjects();
-	static bool RecheckStellarObjects();
+	[[nodiscard]] static bool RecheckStellarObjects();
 
 
 private:

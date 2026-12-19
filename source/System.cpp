@@ -18,6 +18,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Angle.h"
 #include "DataNode.h"
 #include "Date.h"
+#include "Effect.h"
 #include "Fleet.h"
 #include "GameData.h"
 #include "Gamerules.h"
@@ -1201,6 +1202,13 @@ set<const Sprite *> System::WorldAssets() const
 		assets.insert(haze);
 	for(const StellarObject &object : objects)
 	{
+		for(const RandomEvent<Hazard> &hazard : object.hazards)
+		{
+			const set<const Sprite *> &hazardAssets = hazard.Get()->WorldAssets();
+			assets.insert(hazardAssets.begin(), hazardAssets.end());
+			for(const Effect *effect : hazard.Get()->EnvironmentalEffects() | views::keys)
+				assets.insert(effect->GetSprite());
+		}
 		if(!object.HasSprite())
 			continue;
 		assets.insert(object.GetSprite());
@@ -1226,7 +1234,7 @@ set<const Sprite *> System::WorldAssets() const
 		const set<const Sprite *> &fleetAssets = fleet.Get()->WorldAssets();
 		assets.insert(fleetAssets.begin(), fleetAssets.end());
 	}
-	for(const RaidFleet &fleet : raidFleets)
+	for(const RaidFleet &fleet : RaidFleets())
 	{
 		const set<const Sprite *> &fleetAssets = fleet.GetFleet()->WorldAssets();
 		assets.insert(fleetAssets.begin(), fleetAssets.end());
@@ -1235,6 +1243,8 @@ set<const Sprite *> System::WorldAssets() const
 	{
 		const set<const Sprite *> &hazardAssets = hazard.Get()->WorldAssets();
 		assets.insert(hazardAssets.begin(), hazardAssets.end());
+		for(const Effect *effect : hazard.Get()->EnvironmentalEffects() | views::keys)
+			assets.insert(effect->GetSprite());
 	}
 
 	return assets;

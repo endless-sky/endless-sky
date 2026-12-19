@@ -207,8 +207,8 @@ Engine::Engine(PlayerInfo &player)
 	if(!player.IsLoaded() || !player.GetSystem())
 		return;
 
-	// Preload any sprite assets for this system.
-	for(const Sprite *sprite : player.GetSystem()->WorldAssets())
+	// Preload any sprite assets that the player needs.
+	for(const Sprite *sprite : player.WorldAssets())
 		SpriteLoadManager::LoadDeferred(queue, sprite);
 	queue.Wait();
 	queue.ProcessSyncTasks();
@@ -1541,17 +1541,8 @@ void Engine::EnterSystem()
 				usedWormhole = &object;
 		}
 	}
-	// Load in any assets used by this system.
-	set<const Sprite *> newAssets;
-	set<const Sprite *> systemAssets = system->WorldAssets();
-	newAssets.insert(systemAssets.begin(), systemAssets.end());
-	// Always keep the player fleet's assets loaded.
-	for(const shared_ptr<Ship> &ship : player.Ships())
-	{
-		set<const Sprite *> shipAssets = ship->WorldAssets();
-		newAssets.insert(shipAssets.begin(), shipAssets.end());
-	}
-	for(const Sprite *sprite : newAssets)
+	// Load in any assets that the player needs.
+	for(const Sprite *sprite : player.WorldAssets())
 		SpriteLoadManager::LoadDeferred(queue, sprite);
 	// Cull images that haven't been seen in a while.
 	SpriteLoadManager::CullOldImages(asyncQueue);

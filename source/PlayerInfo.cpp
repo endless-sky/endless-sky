@@ -774,7 +774,7 @@ void PlayerInfo::AddChanges(const list<DataNode> &changes, bool instantChanges)
 	if(changedPlanets)
 		GameData::RecomputeWormholeRequirements();
 	if((changedPlanets || changedShops) && planet && instantChanges)
-		SpriteLoadManager::RecheckThumbnails();
+		SpriteLoadManager::SetRecheckThumbnails();
 	if(changedSystems)
 	{
 		// Recalculate what systems have been seen.
@@ -792,7 +792,7 @@ void PlayerInfo::AddChanges(const list<DataNode> &changes, bool instantChanges)
 		if(instantChanges)
 		{
 			CacheMissionInformation(true);
-			SpriteLoadManager::RecheckStellarObjects();
+			SpriteLoadManager::SetRecheckStellarObjects();
 		}
 	}
 	recacheJumpRoutes = instantChanges && (changedPlanets || changedSystems);
@@ -2287,6 +2287,26 @@ const list<Mission> &PlayerInfo::AvailableJobs() const
 bool PlayerInfo::HasAvailableInflightMissions() const
 {
 	return !availableEnteringMissions.empty() || !availableTransitionMissions.empty();
+}
+
+
+
+set<const Sprite *> PlayerInfo::WorldAssets() const
+{
+	set<const Sprite *> assets;
+	set<const Sprite *> systemAssets = system->WorldAssets();
+	assets.insert(systemAssets.begin(), systemAssets.end());
+	for(const shared_ptr<Ship> &ship : ships)
+	{
+		set<const Sprite *> shipAssets = ship->WorldAssets();
+		assets.insert(shipAssets.begin(), shipAssets.end());
+	}
+	for(const Mission &mission : missions)
+	{
+		set<const Sprite *> missionAssets = mission.WorldAssets();
+		assets.insert(missionAssets.begin(), missionAssets.end());
+	}
+	return assets;
 }
 
 

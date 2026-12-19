@@ -49,6 +49,7 @@ class RaidFleet;
 class Rectangle;
 class Ship;
 class ShipEvent;
+class Sprite;
 class StartConditions;
 class StellarObject;
 class System;
@@ -248,6 +249,9 @@ public:
 	const std::list<Mission> &Missions() const;
 	const std::list<Mission> &AvailableJobs() const;
 	bool HasAvailableInflightMissions() const;
+
+	// Get the sprite assets that the player needs to remain loaded in.
+	std::set<const Sprite *> WorldAssets() const;
 
 	// For all active missions, cache information that can be requested often but does not change often,
 	// or needs to be calculated at least once.
