@@ -140,19 +140,15 @@ void Interface::Load(const DataNode &node)
 
 
 
-void Interface::SetStep(int step) const
-{
-	for(const unique_ptr<Element> &element : elements)
-		element->SetStep(step);
-}
-
-
-
 // Draw this interface.
-void Interface::Draw(const Information &info, Panel *panel) const
+void Interface::Draw(const Information &info, Panel *panel, optional<int> step) const
 {
 	for(const unique_ptr<Element> &element : elements)
+	{
+		if(step.has_value())
+			element->SetStep(*step);
 		element->Draw(info, panel);
+	}
 }
 
 

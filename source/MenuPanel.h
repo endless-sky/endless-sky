@@ -51,6 +51,7 @@ private:
 private:
 	PlayerInfo &player;
 	UI &gamePanels;
+	int step = 0;
 
 	const Interface *mainMenuUi;
 

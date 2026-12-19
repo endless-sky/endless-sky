@@ -35,6 +35,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "image/MaskManager.h"
 #include "PilotProfile.h"
 #include "PlayerInfo.h"
+#include "Point.h"
 #include "Preferences.h"
 #include "Rectangle.h"
 #include "shader/StarField.h"
@@ -133,7 +134,7 @@ void LoadPanel::Draw()
 
 	GameData::Interfaces().Get("menu background")->Draw(info, this);
 	loadPanel->Draw(info, this);
-	GameData::Interfaces().Get("menu player info")->Draw(info, this);
+	GameData::Interfaces().Get("menu player info")->Draw(info, this, step++);
 
 	// Draw the list of pilots.
 	{

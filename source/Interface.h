@@ -26,6 +26,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -42,11 +43,10 @@ class Interface {
 public:
 	void Load(const DataNode &node);
 
-	// Provide a step for use by animations drawn by this interface.
-	void SetStep(int step) const;
 	// Draw this interface. If the given panel is not null, also register any
 	// buttons in this interface with the panel's list of clickable zones.
-	void Draw(const Information &info, Panel *panel = nullptr) const;
+	// If an integer step is provided, it gets used for drawing animations.
+	void Draw(const Information &info, Panel *panel = nullptr, std::optional<int> step = std::nullopt) const;
 
 	// Get the location of a named point or box.
 	bool HasPoint(const std::string &name) const;
@@ -125,7 +125,7 @@ private:
 		Point padding;
 		std::string visibleIf;
 		std::string activeIf;
-		int step;
+		int step = 0;
 	};
 
 	// This class handles "sprite", "image", and "outline" elements.

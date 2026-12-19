@@ -17,7 +17,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "Panel.h"
 
-#include "Point.h"
 #include "Rectangle.h"
 #include "SavedGame.h"
 #include "Tooltip.h"
@@ -74,6 +73,7 @@ private:
 	PlayerInfo &player;
 	SavedGame loadedInfo;
 	UI &gamePanels;
+	int step = 0;
 
 	std::vector<std::shared_ptr<PilotProfile>> pilots;
 	std::shared_ptr<PilotProfile> selectedPilot;
