@@ -174,6 +174,7 @@ private:
 	// Details for displaying the selected outfit.
 	std::set<std::string> &collapsed;
 	LoadingCircle loadingCircle;
+	OutfitInfoDisplay outfitInfo;
 	std::shared_ptr<RenderBuffer> outfitInfoBuffer;
 	double outfitScrollOffset = 0.;
 	float step = 0.f;

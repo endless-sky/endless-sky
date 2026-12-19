@@ -275,6 +275,7 @@ void BoardingPanel::Draw()
 	boarding->Draw(info, this);
 	// Make sure the tooltip is drawn on top of the plunder list.
 	tooltip.Draw();
+	outfitInfo.DrawTooltips();
 
 	const Rectangle plunderListScrollbar = boarding->GetBox("plunder table: scrollbar");
 	if(scroll.Scrollable())
@@ -293,7 +294,6 @@ void BoardingPanel::DrawOutfitInfo()
 	if(!selectedOutfit)
 		return;
 
-	OutfitInfoDisplay outfitInfo;
 	outfitInfo.Update(*selectedOutfit, player, false, collapsed.contains(DESCRIPTION));
 
 	const Interface *boarding = GameData::Interfaces().Get("boarding");
@@ -302,7 +302,7 @@ void BoardingPanel::DrawOutfitInfo()
 	const Rectangle outfitPaneBackground = boarding->GetBox("outfit description pane background");
 	FillShader::Fill(outfitPaneBackground, *GameData::Colors().Get("panel background"));
 	if(outfitPane.Contains(hoverPoint))
-		outfitInfo.Hover();
+		outfitInfo.Hover(hoverPoint);
 	else
 		outfitInfo.ClearHover();
 
@@ -324,6 +324,11 @@ void BoardingPanel::DrawOutfitInfo()
 		outfitInfoBuffer = make_unique<RenderBuffer>(Point{outfitPane.Width(), bufferHeight});
 	auto target = outfitInfoBuffer->SetTarget();
 
+	outfitInfo.SetOffset(Point(
+		outfitPane.Center().X(),
+		outfitPane.Top() + outfitInfoBuffer->Height() / 2. - outfitScrollOffset
+	));
+
 	const Point thumbnailCenter(3.5, outfitInfoBuffer->Top() + static_cast<int>(tileSize / 2));
 	const Point startPoint(outfitInfoBuffer->Left() + 5., outfitInfoBuffer->Top() + tileSize);
 
@@ -343,7 +348,7 @@ void BoardingPanel::DrawOutfitInfo()
 	if(descriptionOffset)
 	{
 		const Point descriptionDimensions(outfitPane.Width() - 2., descriptionOffset);
-		const Point descriptionCenter(3., outfitInfoBuffer->Top() + descriptionOffset/2 + bufferHeight/2 -
+		const Point descriptionCenter(3., outfitInfoBuffer->Top() + descriptionOffset / 2 + bufferHeight / 2 -
 			outfitScrollOffset + 10.);
 		Rectangle clickBounds(outfitPane.Center() + descriptionCenter, descriptionDimensions);
 

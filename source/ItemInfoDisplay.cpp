@@ -82,7 +82,8 @@ int ItemInfoDisplay::AttributesHeight() const
 void ItemInfoDisplay::DrawDescription(const Point &topLeft) const
 {
 	Rectangle hoverTarget = Rectangle::FromCorner(topLeft, Point(PanelWidth(), DescriptionHeight()));
-	const Color &color = *GameData::Colors().Get(hasHover && hoverTarget.Contains(UI::GetMouse()) ? "bright" : "medium");
+	bool hovering = hasHover && hoverTarget.Contains(hoverPoint - offset);
+	const Color &color = *GameData::Colors().Get(hovering ? "bright" : "medium");
 	if(descriptionCollapsed)
 	{
 		const Font &font = FontSet::Get(14);
@@ -113,8 +114,9 @@ void ItemInfoDisplay::DrawTooltips() const
 
 
 
-void ItemInfoDisplay::Hover()
+void ItemInfoDisplay::Hover(const Point &hoverPoint)
 {
+	this->hoverPoint = hoverPoint;
 	hasHover = true;
 }
 
@@ -123,6 +125,13 @@ void ItemInfoDisplay::Hover()
 void ItemInfoDisplay::ClearHover()
 {
 	hasHover = false;
+}
+
+
+
+void ItemInfoDisplay::SetOffset(const Point &offset)
+{
+	this->offset = offset;
 }
 
 
@@ -197,8 +206,8 @@ void ItemInfoDisplay::CheckHover(const Table &table, const string &label) const
 	if(!hasHover)
 		return;
 
-	Rectangle zone = table.GetRowBounds();
-	if(!zone.Contains(UI::GetMouse()))
+	Rectangle zone = table.GetRowBounds() + offset;
+	if(!zone.Contains(hoverPoint))
 		return;
 
 	if(label == hover)

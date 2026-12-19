@@ -47,8 +47,10 @@ public:
 	void DrawTooltips() const;
 
 	// Set or clear whether this item is being hovered over.
-	void Hover();
+	void Hover(const Point &hoverPoint);
 	void ClearHover();
+
+	void SetOffset(const Point &offset);
 
 
 protected:
@@ -71,9 +73,16 @@ protected:
 	int maximumHeight = 0;
 
 	// For tooltips:
+	Point hoverPoint;
 	mutable std::string hover;
 	mutable Tooltip tooltip;
 	bool hasHover = false;
 	mutable bool hoveringTooltip = false;
 	bool isShip = false;
+
+	// This info may be drawn within the context of a RenderBuffer, in which case the
+	// location that the info thinks it's at is not the actual location that everything
+	// is being drawn. In that case, use this offest to control behavior like description
+	// hovering and tooltips.
+	Point offset;
 };
