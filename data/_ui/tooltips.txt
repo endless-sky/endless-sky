@@ -1677,14 +1677,6 @@ tip "Reduce large graphics"
 	`- "largest only": only alter sprites with >= 1 million pixels.`
 	`- "all": alter all sprites.`
 
-tip "Defer loading images"
-	`Defer the loading of certain images so that they are loaded when needed instead of loading them when the game is first opened. Images will then be unloaded if you haven't encountered them for a while.`
-	`This will result in a quicker launch time and lower VRAM usage when the game is launched, but you may experience pop-in as sprites are being loaded. Recommended for systems with low VRAM.`
-	`(Requires game restart when changed.)`
-	`- "minimal": defer landscape images of planets and scenes displayed in conversations or logs.`
-	`- "moderate": defer planets, stars, and ship and outfit thumbnails.`
-	`- "aggressive": defer everything aside from the UI.`
-
 tip "Draw background haze"
 	`Draw the background haze when in flight.`
 
