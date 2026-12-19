@@ -1217,6 +1217,11 @@ set<const Sprite *> System::WorldAssets() const
 			const Planet *planet = object.GetPlanet();
 			assets.insert(planet->Landscape());
 			assets.insert(planet->GetPort().Landscape());
+			for(const Fleet *fleet : planet->DefenseFleets())
+			{
+				const set<const Sprite *> &fleetAssets = fleet->WorldAssets();
+				assets.insert(fleetAssets.begin(), fleetAssets.end());
+			}
 		}
 	}
 	for(const Asteroid &asteroid : asteroids)

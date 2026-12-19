@@ -176,6 +176,7 @@ public:
 	// The amount of reputation with this planet's government that is lost
 	// daily if the player has dominated this planet.
 	double DailyTributePenalty() const;
+	const std::vector<const Fleet *> &DefenseFleets() const;
 
 
 private:

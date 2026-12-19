@@ -52,8 +52,9 @@ namespace {
 	map<const Sprite *, int> preloadedLandscapes;
 	// Stellar objects, thumbnails, and other assets remain loaded for up to 100 in-game days before they're culled.
 	// This prevents us from repeatedly reloading sprites that the player is frequently encountering.
+	// These are split into multiple different maps in case we decide to give then differing cull times.
 	constexpr int DAY_LIMIT = 100;
-	map<const Sprite *, int> loadedStellarObjects;
+	map<const Sprite *, int> loadedSystemObjects;
 	map<const Sprite *, int> loadedThumbnails;
 	map<const Sprite *, int> loadedAssets;
 	// Scenes remain loaded for only one in-game day before they're culled, as they are not commonly requested.
@@ -176,15 +177,14 @@ void SpriteLoadManager::PreventSpriteUpload()
 void SpriteLoadManager::FindDeferredFolders()
 {
 	// Whether an image should have its loading deferred is based off of the folder it is located within.
-	// - landscapes, as they consist of hundreds of 720x360 images.
-	// - scenes, as they are rarely used, and many are only used once for a single conversation.
-	// - outfit and ship thumbnails, as they are only seen while landed or in the map sales panels.
-	// - stars, planets, and asteroids, as some rarely seen objects in systems take up a considerable amount of VRAM.
-	deferredFolders.insert({"land", "scene", "thumbnail", "outfit", "star", "planet", "asteroid"});
-
-	// All of these sprites may only be seen in certain areas of the game, so we can keep all alien content unloaded
+	// - landscape: consists of hundreds of 720x360 images where at most one is displayed at any given time.
+	// - scene: rarely used, and many are only used once for a single conversation.
+	// - outfit and ship thumbnails: only seen while landed or in the map sales panels.
+	// - stars, planets, and asteroids: some rarely seen objects in systems take up a considerable amount of VRAM.
+	// - The remaining sprites may only be seen in certain areas of the game, so we can keep all alien content unloaded
 	// if a player is still only flying around in human space, as an example.
-	deferredFolders.insert({"icon", "hardpoint", "projectile", "effect", "ship"});
+	deferredFolders.insert({"land", "scene", "thumbnail", "outfit", "star", "planet", "asteroid", "icon", "hardpoint",
+		"projectile", "effect", "ship"});
 
 	// The only sprites that we never defer (as far as vanilla folders are concerned) are in _menu, font, label, map,
 	// and ui. These are all UI-related, and past tests to defer their loading didn't result in a good experience.
@@ -249,8 +249,8 @@ void SpriteLoadManager::LoadDeferred(TaskQueue &queue, const Sprite *sprite)
 		LoadLandscape(queue, sprite, image);
 	else if(name.starts_with("thumbnail/") || name.starts_with("outfit/"))
 		LoadThumbnail(queue, sprite, image);
-	else if(name.starts_with("star/") || name.starts_with("planet/"))
-		LoadStellarObject(queue, sprite, image);
+	else if(name.starts_with("star/") || name.starts_with("planet/") || name.starts_with("asteroid/"))
+		LoadSystemObject(queue, sprite, image);
 	else if(name.starts_with("scene/"))
 		LoadScene(queue, sprite, image);
 	else
@@ -275,7 +275,7 @@ void SpriteLoadManager::CullOldImages(TaskQueue &queue)
 		}
 	};
 
-	Cull(loadedStellarObjects);
+	Cull(loadedSystemObjects);
 	Cull(loadedThumbnails);
 	Cull(loadedAssets);
 
@@ -357,15 +357,15 @@ void SpriteLoadManager::LoadLandscape(TaskQueue &queue, const Sprite *sprite, co
 
 
 
-void SpriteLoadManager::LoadStellarObject(TaskQueue &queue, const Sprite *sprite, const shared_ptr<ImageSet> &image)
+void SpriteLoadManager::LoadSystemObject(TaskQueue &queue, const Sprite *sprite, const shared_ptr<ImageSet> &image)
 {
-	map<const Sprite *, int>::iterator it = loadedStellarObjects.find(sprite);
-	if(it != loadedStellarObjects.end())
+	map<const Sprite *, int>::iterator it = loadedSystemObjects.find(sprite);
+	if(it != loadedSystemObjects.end())
 	{
 		it->second = 0;
 		return;
 	}
-	loadedStellarObjects[sprite] = 0;
+	loadedSystemObjects[sprite] = 0;
 	LoadSprite(queue, image);
 }
 

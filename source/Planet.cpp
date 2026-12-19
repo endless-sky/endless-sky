@@ -977,3 +977,10 @@ double Planet::DailyTributePenalty() const
 {
 	return dailyTributePenalty;
 }
+
+
+
+const vector<const Fleet *> &Planet::DefenseFleets() const
+{
+	return defenseFleets;
+}

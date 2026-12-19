@@ -1908,6 +1908,17 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
 		for(const Sprite *sprite : flagship->GetTargetSystem()->WorldAssets())
 			SpriteLoadManager::LoadDeferred(queue, sprite);
 	}
+	else if(flagship && flagship->IsLanding())
+	{
+		const Wormhole *wormhole = flagship->GetTargetStellar()->GetPlanet()->GetWormhole();
+		if(wormhole)
+		{
+			// Begin loading the sprites in the next system if the player is in the process of landing on a wormhole.
+			const System &targetSystem = wormhole->WormholeDestination(*playerSystem);
+			for(const Sprite *sprite : targetSystem.WorldAssets())
+				SpriteLoadManager::LoadDeferred(queue, sprite);
+		}
+	}
 	// Check if the flagship just entered a new system.
 	if(flagship && playerSystem != flagship->GetSystem())
 	{
