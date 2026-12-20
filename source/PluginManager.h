@@ -67,10 +67,14 @@ public:
 	// Returns true if there is active install/update activity.
 	static bool DownloadingInBackground();
 
-	// For consistent handling of mutex locks on the sets of plugins (installed/available) between contexts.
+	// For consistent handling of mutex locks on the sets of plugins (installed/available)
+	// between contexts. Additionally, when BOTH are needed, they must be locked in the same
+	// order or risk deadlocks: installed before available (online).
 	// Usage:
 	//		auto iPlugins = Plugins::GetInstalledPluginsLocked();
 	//		iPlugins->Get(...) or iPlugins->Find(...)
+	//		auto aPlugins = Plugins::GetOnlinePluginsLocked();
+	//		aPlugins->Get(...) or aPlugins->Find(...)
 	// Returns the list of plugins that have been identified in the online plugin library.
 	static LockedOrderedSet<Plugin> GetOnlinePluginsLocked();
 	// Returns the list of local plugins that have been identified by the game.

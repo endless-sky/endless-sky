@@ -98,7 +98,6 @@ private:
 	std::string hoverItem;
 	std::function<std::string (const std::string &)> hoverFun;
 
-	Point hoverPoint;
 	Tooltip tooltip;
 
 	std::vector<ClickZone<std::string>> optionZones;
@@ -117,7 +116,7 @@ ListDialogPanel *ListDialogPanel::ShowList(T *t, const std::string &title, const
 	init.buttonOne = buttonOne;
 	init.buttonThree = buttonThree;
 	init.initialValue = std::move(initialSelection);
-	init.hasInputType = NONE;
+	init.hasInputType = NO_INPUT;
 
 	ListDialogInit listInit = {
 		std::move(title),
@@ -146,7 +145,7 @@ ListDialogPanel *ListDialogPanel::ShowList(T *t, const std::string &title, const
 	init.buttonThree = buttonThree;
 	init.buttonFour = buttonFour;
 	init.initialValue = std::move(initialSelection);
-	init.hasInputType = NONE;
+	init.hasInputType = NO_INPUT;
 	init.minHeight = minHeight;
 	init.forceWide = forceWide;
 	init.closeButton = closeButton;
@@ -155,7 +154,7 @@ ListDialogPanel *ListDialogPanel::ShowList(T *t, const std::string &title, const
 		std::move(title),
 		std::move(options),
 		std::bind(hoverFun, t, std::placeholders::_1),
-		{130, Alignment::CENTER, Tooltip::Direction::DOWN_LEFT, Tooltip::Corner::TOP_LEFT,
+		{forceWide ? 260 : 130, Alignment::CENTER, Tooltip::Direction::DOWN_LEFT, Tooltip::Corner::TOP_LEFT,
 			GameData::Colors().Get("tooltip background"), GameData::Colors().Get("medium")}
 	};
 

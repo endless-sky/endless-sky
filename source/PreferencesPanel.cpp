@@ -157,11 +157,13 @@ void PreferencesPanel::Draw()
 		info.SetCondition("hover find");
 	if(page == PLUGINS || page == LIBRARY)
 	{
+		// Note: to avoid deadlock, the order of locking the installed and available plugins
+		// needs to be consistent (installed before available) to avoid future deadlocks.
 		auto iPlugins = PluginManager::GetInstalledPluginsLocked();
+		auto aPlugins = PluginManager::GetOnlinePluginsLocked();
 		auto *iPlugin = iPlugins->Find(selectedPlugin);
 		if(iPlugin && !iPlugin->removed)
 			info.SetCondition("plugin installed");
-		auto aPlugins = PluginManager::GetOnlinePluginsLocked();
 		auto *aPlugin = aPlugins->Find(selectedPlugin);
 		if(aPlugin)
 		{
@@ -212,6 +214,10 @@ void PreferencesPanel::Step()
 		step = 0;
 	queue.ProcessSyncTasks();
 
+	string message = "";
+	string failedDownloads= "";
+	string finishedDownloads= "";
+
 	// Loop over each future, find completed tasks, and if the string is non-empty pop a Dialog to alert the user.
 	auto it = installFeedbacks.begin();
 	while(it != installFeedbacks.end())
@@ -220,29 +226,25 @@ void PreferencesPanel::Step()
 		{
 			string error = it->get();
 
-			bool displayed = false;
-			if(downloadInProgressDialog)
-			{
-				displayed = true;
-				GetUI().Pop(downloadInProgressDialog);
-				downloadInProgressDialog = nullptr;
-			}
-
 			if(!error.empty())
-				// Update interal states based on special error codes; Then process error codes.
+			{
+				// Update internal states based on special error codes; Then process error codes.
 				// Since there can be a race condition between fast fail and ongoing download; when second download
 				//  is complete the dialog that it pops will be on top; would like to avoid that.
 				if(error.starts_with("redownload:") || error.starts_with("downloaded:"))
 				{
 					string url = error.substr(error.find(':') + 1);
 					if(error.starts_with("redownload:"))
+					{
 						PluginManager::UpdateUrlStatus(url, PluginManager::Status::FAILED_DOWNLOAD);
+						failedDownloads += '\n' + url;
+					}
 					else if(error.starts_with("downloaded:"))
 					{
+						finishedDownloads += '\n' + url;
 						// If any of the urls are downloaded, then we have a library to show.
 						downloadedPluginIndex = true;
 						PluginManager::UpdateUrlStatus(url, PluginManager::Status::DOWNLOADED);
-
 						{
 							// Upon completion of downloading the plugins (and icons) for a given plugin library,
 							// load the plugin icons into memory:
@@ -252,7 +254,6 @@ void PreferencesPanel::Step()
 								auto plugin = namePlugin.second;
 								if(!plugin.IsValid())
 									continue;
-
 								// Load the icon for the plugin, if any.
 								auto icon = make_shared<ImageSet>(plugin.GetIconName());
 								string iconPath = (Files::Config() / "icons" / (plugin.name + ".png")).string();
@@ -267,33 +268,12 @@ void PreferencesPanel::Step()
 								}
 							}
 						}
-
 						Resize();
-					}
-
-					string message;
-					for(const auto &[u, props] : PluginManager::GetPluginLibraryUrls())
-						if(props.second == PluginManager::Status::FAILED_DOWNLOAD)
-							message += "\n" + u + "...";
-					if(!message.empty())
-					{
-						downloadInProgressDialog = DialogPanel::CallFunctionIfOk(this,
-							&PreferencesPanel::ProcessPluginIndex,
-							"Failed to download plugin index:" + message + "\n\nWould you like to try again?");
-						GetUI().Push(downloadInProgressDialog);
-					}
-					else if(displayed)
-					{
-						message = GenerateDownloadMessage();
-						if(!message.empty())
-						{
-							downloadInProgressDialog = DialogPanel::Info(message);
-							GetUI().Push(downloadInProgressDialog);
-						}
 					}
 				}
 				else
-					GetUI().Push(DialogPanel::Info(error));
+					message += "Error: " + error + '\n';
+			}
 			else
 			{
 				if(page == PLUGINS)
@@ -310,6 +290,35 @@ void PreferencesPanel::Step()
 		else
 			++it;
 	}
+
+	// Dialog Panel Pop-up strategy:
+	//  - Remainder still downloading:
+	//    If "Downloading..." dialog was still displayed (i.e. had not been dismissed by the user)
+	//    Then: it will be updated with the remaining data (if none, simply dismissed)
+	//  - Successful downloads
+	//  - Failed download events:
+	//    If there are any failed downloads, offer a dialog to re-attempt all downloads.
+	//  Thus, the dialog stack will be: Downloading / Success / Retry stacked until each has been dismissed.
+
+	// An OK dialog for any unexpected errors:
+	if(!message.empty())
+	{
+		GetUI().Push(DialogPanel::Info(message));
+		message = "";
+	}
+
+	// When the in-progress dialog hasn't already been dismissed, update it when changes are detected.
+	// Note: this serves to auto-dismiss as the urls are processed as well.
+	if(!failedDownloads.empty() || !finishedDownloads.empty())
+		ShowDownloadingMessage();
+
+	// Update the success message with any new finished downloads.
+	if(!finishedDownloads.empty())
+		ShowDownloadSuccessMessage(finishedDownloads);
+
+	// Update the failed download retry with any new failed downloads.
+	if(!failedDownloads.empty())
+		ShowDownloadRetryOffer(failedDownloads);
 }
 
 
@@ -1239,6 +1248,9 @@ void PreferencesPanel::DrawPluginInstalls()
 	table.DrawAt(Point(0, firstY - static_cast<int>(pluginListScroll.AnimatedValue())));
 
 	int i = 0;
+
+	// Note: to avoid deadlock, the order of locking the installed and available plugins
+	// needs to be consistent (installed before available) to avoid future deadlocks.
 	auto iPlugins = PluginManager::GetInstalledPluginsLocked();
 	auto aPlugins = PluginManager::GetOnlinePluginsLocked();
 	pluginListScroll.SetMaxValue(aPlugins->size() * 20);
@@ -1821,7 +1833,7 @@ bool PreferencesPanel::CanDeletePluginIndexUrl(const string &)
 
 string PreferencesPanel::HoverPluginIndex(const string &url)
 {
-	return (IsUserPluginIndex(url) ? "User profile" : "Game resource") + ("\n" + url);
+	return (IsUserPluginIndex(url) ? "User profile" : "Game resource") + ('\n' + url);
 }
 
 
@@ -1908,7 +1920,7 @@ bool PreferencesPanel::AskDeletePluginIndexUrl(const string &url)
 	selectedItem = url;  // we will need this in a moment and it's not otherwise used
 	GetUI().Push(DialogPanel::CallFunctionIfOk(this, &PreferencesPanel::DeleteSelectedPluginIndexUrl,
 		"Do you really want to delete this url?\n" + url,
-		Truncate::NONE, false, 50, true // wide
+		Truncate::NONE, false, 60, true // wide
 	));
 	return false;
 }
@@ -1942,7 +1954,7 @@ bool PreferencesPanel::AskForPluginIndexUrl(const string &url, std::function<boo
 {
 	string editUrl = url;
 	GetUI().Push(DialogPanel::MultiButtonDialog(this,
-		"This should start with \"http\" and end with \".json\"", editUrl,
+		"This must start with \"http\" and end with \".json\"", editUrl,
 		DialogPanel::FunctionButton("OK", 's', buttonAction,
 			// Validate: http ... .json
 			[](const string &s) -> bool
@@ -1971,24 +1983,101 @@ bool PreferencesPanel::AskToDownloadPluginLists(const string &)
 			[this](const std::string &) -> bool { ShowPluginLibraryUrls(); return true; }),
 		DialogPanel::FunctionButton("_Download", 'd',
 			[this](const std::string &) -> bool { ProcessPluginIndex(); return true; }),
-		nullopt, -1, false, DialogPanel::InputType::NONE, 1
+		nullopt, -1, false, DialogPanel::InputType::NO_INPUT, 1
 	));
 	return true;
 }
 
 
 
-string PreferencesPanel::GenerateDownloadMessage()
+void PreferencesPanel::ShowDownloadingMessage()
 {
 	string message;
 	for(const auto &[url, props] : PluginManager::GetPluginLibraryUrls())
 	{
-		if(props.second != PluginManager::Status::DOWNLOADED && props.second != PluginManager::Status::DELETED)
+		if(props.second == PluginManager::Status::NOT_DOWNLOADED)
 			message += "\n" + url + "...";
 	}
+
+	if(downloadsInProgressDialog)
+		GetUI().Pop(downloadsInProgressDialog);
+
 	if(!message.empty())
-		return "Downloading plugin index:" + message + "\nPlease wait...";
-	return message;
+	{
+		// Generate an OK dialog box that will clear the state properly.
+		downloadsInProgressDialog = DialogPanel::MultiButtonDialog(this,
+			"Downloading plugin index:" + message + "\nPlease wait...", "",
+			DialogPanel::FunctionButton("OK", 'k', [this](const string &s) -> bool
+				{
+					this->downloadsInProgressDialog = nullptr;
+					return true; // close the DialogPanel
+				}),
+			nullopt, nullopt, nullopt, -1, true, DialogPanel::InputType::NO_INPUT, 1);
+		GetUI().Push(downloadsInProgressDialog);
+	}
+	else
+		downloadsInProgressDialog = nullptr;
+}
+
+
+
+void PreferencesPanel::ShowDownloadSuccessMessage(const string &finishedDownloads)
+{
+	if(downloadsSuccessDialog)
+		GetUI().Pop(downloadsSuccessDialog);
+
+	unacknowledgedSuccessfulDownloads += finishedDownloads;
+	if(!unacknowledgedSuccessfulDownloads.empty())
+	{
+		// Generate an OK dialog box that will clear the state properly.
+		downloadsSuccessDialog = DialogPanel::MultiButtonDialog(this,
+			"The following plugin index(es) have been downloaded successfully:" + unacknowledgedSuccessfulDownloads, "",
+			DialogPanel::FunctionButton("OK", 'k', [this](const string &s) -> bool
+				{
+					this->downloadsSuccessDialog = nullptr;
+					this->unacknowledgedSuccessfulDownloads = ""; // acknowledge these urls have been handled
+					return true; // close the DialogPanel
+				}),
+			nullopt, nullopt, nullopt, -1, true, DialogPanel::InputType::NO_INPUT, 1);
+		GetUI().Push(downloadsSuccessDialog);
+	}
+	else
+		downloadsSuccessDialog = nullptr;
+}
+
+
+
+void PreferencesPanel::ShowDownloadRetryOffer(const string &failedDownloads)
+{
+	if(downloadsRetryOfferDialog)
+		GetUI().Pop(downloadsRetryOfferDialog);
+
+	unacknowledgedRetryOffer += failedDownloads;
+	if(!unacknowledgedRetryOffer.empty())
+	{
+		// TODO: vert sizing is not right, why? could use 20 * (1 + std::ranges::count(s, '\n'));
+		// Generate an OK dialog box that will clear the state properly.
+		downloadsRetryOfferDialog = DialogPanel::MultiButtonDialog(this,
+			"Failed to download the following plugin index(es). Try downloading again?" + \
+			unacknowledgedRetryOffer, "",
+			DialogPanel::FunctionButton("No", 'n', [this](const string &s) -> bool
+				{
+					this->downloadsRetryOfferDialog = nullptr;
+					this->unacknowledgedRetryOffer = ""; // acknowledge these urls have been handled
+					return true; // close the DialogPanel
+				}),
+			DialogPanel::FunctionButton("Retry", 'r', [this](const string &s) -> bool
+				{
+					this->downloadsRetryOfferDialog = nullptr;
+					this->unacknowledgedRetryOffer = ""; // acknowledge these urls have been handled
+					this->ProcessPluginIndex();
+					return true; // close the DialogPanel
+				}),
+			nullopt, nullopt, -1, true, DialogPanel::InputType::NO_INPUT, 1);
+		GetUI().Push(downloadsRetryOfferDialog);
+	}
+	else
+		downloadsRetryOfferDialog = nullptr;
 }
 
 
@@ -1997,6 +2086,12 @@ void PreferencesPanel::ProcessPluginIndex()
 {
 	// This location for this action is opportunistic. Rather than adding another 2-line function.
 	PluginManager::SaveUrlList();
+
+	// Reset all the tracking variables and update (close) the unacknowledged dialogs.
+	unacknowledgedRetryOffer = "";
+	unacknowledgedSuccessfulDownloads = "";
+	ShowDownloadRetryOffer("");
+	ShowDownloadSuccessMessage("");
 
 	int libraryIdx = 0;
 	for(const auto &[url, props] : PluginManager::GetPluginLibraryUrls())
@@ -2013,17 +2108,6 @@ void PreferencesPanel::ProcessPluginIndex()
 					if(installed != PluginManager::Status::DOWNLOADED && installed != PluginManager::Status::DELETED)
 						if(!PluginManager::Download(url, path))
 							return "redownload:" + url;
-					// Crashed after testing with value: `https://asdf`
-					// TODO: handle this better than crashing // add a test
-					// 2026-04-15 20:44:35 | E | curl_easy_perform() failed: Could not resolve hostname
-					// terminate called after throwing an instance of 'nlohmann::json_abi_v3_12_0::detail::parse_error'
-					//   what():  [json.exception.parse_error.101] parse error at line 1, column 1:
-					//   attempting to parse an empty input; check that your input string or stream contains
-					//   the expected JSON
-					// 2026-04-15 20:44:35 | E | curl_easy_perform() failed: Could not resolve hostname
-					// terminate called recursively
-					// Signal: SIGABRT (Aborted)
-
 					PluginManager::LoadOnlinePlugins(queue, path);
 					return "downloaded:" + url;
 				})
@@ -2031,11 +2115,7 @@ void PreferencesPanel::ProcessPluginIndex()
 		++libraryIdx;
 	}
 
-	if(!downloadInProgressDialog)
-	{
-		downloadInProgressDialog = DialogPanel::Info(GenerateDownloadMessage());
-		GetUI().Push(downloadInProgressDialog);
-	}
+	ShowDownloadingMessage();
 }
 
 

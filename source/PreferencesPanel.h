@@ -110,8 +110,9 @@ private:
 	bool AskEditPluginIndexUrl(const std::string &url);
 	bool AskForPluginIndexUrl(const std::string &url, std::function<bool(const std::string &)> buttonAction);
 	bool AskToDownloadPluginLists(const std::string &);
-
-	static std::string GenerateDownloadMessage();
+	void ShowDownloadingMessage();
+	void ShowDownloadSuccessMessage(const std::string &finishedDownloads);
+	void ShowDownloadRetryOffer(const std::string &failedDownloads);
 	void ProcessPluginIndex();
 
 	// Scroll the plugin list until the selected plugin is visible.
@@ -157,9 +158,14 @@ private:
 
 	std::string selectedPlugin;
 
-	// If the plugin index was already downloaded.
+	// If a plugin index was already downloaded, used to determine if the user should be prompted to
+	// download upon entry into the plugin library panel.
 	bool downloadedPluginIndex = false;
-	DialogPanel *downloadInProgressDialog = nullptr;
+	std::string unacknowledgedRetryOffer = "";
+	std::string unacknowledgedSuccessfulDownloads = "";
+	DialogPanel *downloadsInProgressDialog = nullptr;
+	DialogPanel *downloadsRetryOfferDialog = nullptr;
+	DialogPanel *downloadsSuccessDialog = nullptr;
 	ListDialogPanel *editUrlListDialog = nullptr;
 
 	// Vector to store the feedback of the async tasks from downloading/installing/updating/deleting.

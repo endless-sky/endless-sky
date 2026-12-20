@@ -56,6 +56,7 @@ public:
 		FunctionButton() = default;
 		~FunctionButton() = default;
 
+		// FunctionButtons' buttonAction returns a boolean representing if the dialog should be closed if true.
 		FunctionButton(const std::string &buttonLabel, SDL_Keycode buttonKey,
 			std::function<bool(const std::string &)> buttonAction,
 			std::function<bool(const std::string &)> validateFun);
@@ -91,7 +92,7 @@ public:
 	};
 
 	enum InputType {
-		NONE,
+		NO_INPUT,
 		STRING,
 		INTEGER,
 		DOUBLE
@@ -99,17 +100,6 @@ public:
 
 
 public:
-	// TODO: delete this if not used
-	// Clear the input. Reset to default activeButton so that <Enter> does the expected thing.
-	// static inline FunctionButton CLEAR_BUTTON = {"Clear", '_',
-	// 	[](std::string *input, int *activeButton) -> bool
-	// 	{
-	// 		// *input = "";
-	// 		// *activeButton = 1;
-	// 		// Don't close the Dialog.
-	// 		return false;
-	// 	}};
-	// TODO: ---- cut ----
 	// Cancel Button: Get Out.
 	static inline FunctionButton CANCEL_BUTTON = {"Cancel", SDLK_ESCAPE, [](const std::string &) -> bool{return true;}};
 
@@ -425,7 +415,7 @@ DialogPanel *DialogPanel::CallFunctionIfOk(T *t, void (T::*fun)(), std::string m
 	init.buttonOne.voidFun = std::bind(fun, t);
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
-	init.hasInputType = NONE;
+	init.hasInputType = NO_INPUT;
 	init.minHeight = minHeight;
 	init.forceWide = forceWide;
 	return new DialogPanel(init);

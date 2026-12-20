@@ -135,7 +135,7 @@ DialogPanel *DialogPanel::Info(std::string message, Truncate truncate, bool allo
 	init.closeButton = 1;
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
-	init.hasInputType = NONE;
+	init.hasInputType = NO_INPUT;
 	return new DialogPanel(init);
 }
 
@@ -149,7 +149,7 @@ DialogPanel *DialogPanel::CallFunctionOnExit(function<void(bool)> exitFunction, 
 	init.message = std::move(message);
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
-	init.hasInputType = NONE;
+	init.hasInputType = NO_INPUT;
 	return new DialogPanel(init);
 }
 
@@ -166,7 +166,7 @@ DialogPanel *DialogPanel::CallFunctionIfOk(std::function<void()> okFunction, std
 	init.closeButton = 2;
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
-	init.hasInputType = NONE;
+	init.hasInputType = NO_INPUT;
 	return new DialogPanel(init);
 }
 
@@ -184,7 +184,7 @@ DialogPanel *DialogPanel::MissionOfferDialog(std::string message, PlayerInfo &pl
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
 	init.isInterruptable = true;
-	init.hasInputType = NONE;
+	init.hasInputType = NO_INPUT;
 	init.buttonOne.buttonLabel = "Accept";
 	init.buttonOne.buttonKey = 'a';
 	init.buttonOne.buttonAction = [&](const std::string &) -> bool
@@ -361,7 +361,7 @@ void DialogPanel::DialogInit::Ready() {
 		buttonTwo = CANCEL_BUTTON;
 
 	// When to display the text entry field:
-	if(hasInputType != NONE)
+	if(hasInputType != NO_INPUT)
 	{
 		if(buttonOne.intFun)
 			hasInputType = INTEGER;
@@ -645,6 +645,8 @@ void DialogPanel::Resize()
 		textRectSize.X() = Width() - HORIZONTAL_PADDING;
 		if(text->GetTextHeight(false) > maxHeight)
 			textRectSize.Y() = maxHeight;
+		else
+			textRectSize.Y() = text->GetTextHeight(false);
 		text->SetRect(Rectangle(Point{}, textRectSize));
 
 		if(!forceWide && text->GetLongestLineWidth() <= top->Width() - HORIZONTAL_MARGIN - HORIZONTAL_PADDING)
@@ -669,10 +671,9 @@ void DialogPanel::Resize()
 	// A negative height (default) will allow dynamic sizing.
 	int height = minHeight;
 	if(height < 0)
-		height = TOP_PADDING + textRectSize.Y() + BOTTOM_PADDING +
-			(realBottomHeight - BOTTOM_PADDING) * AcceptsInput();
+		height = VERTICAL_PADDING + textRectSize.Y() + (realBottomHeight - BOTTOM_PADDING) * AcceptsInput();
 	// Determine how many extension panels we need.
-	if(height <= realBottomHeight + top->Height() - TOP_PADDING - BOTTOM_PADDING)
+	if(height <= realBottomHeight + top->Height() - VERTICAL_PADDING)
 		extensionCount = 0;
 	else
 		extensionCount = (height - middle->Height()) / middle->Height();
@@ -705,7 +706,7 @@ int DialogPanel::Width() const
 
 bool DialogPanel::AcceptsInput() const
 {
-	return hasTextEntry != NONE;
+	return hasTextEntry != NO_INPUT;
 }
 
 

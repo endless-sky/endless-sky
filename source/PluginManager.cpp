@@ -222,7 +222,9 @@ void PluginManager::LoadOnlinePlugins(TaskQueue &queue, const filesystem::path &
 		for(const auto &pluginInstall : pluginInstallList)
 		{
 			string pluginName = pluginInstall.value("name", "");
+			// Note: order matters to avoid deadlocks, installed before available.
 			auto iPlugins = GetInstalledPluginsLocked();
+			auto aPlugins = GetOnlinePluginsLocked();
 			auto *installedPlugin = iPlugins->Find(pluginName);
 			bool isInstalled = installedPlugin && !installedPlugin->removed;
 			string pluginVersion = pluginInstall.value("version", "");
@@ -230,7 +232,6 @@ void PluginManager::LoadOnlinePlugins(TaskQueue &queue, const filesystem::path &
 			if(pluginInstall.contains("authors"))
 				for(const auto &author : pluginInstall["authors"])
 					authors.emplace_back(author);
-			auto aPlugins = GetOnlinePluginsLocked();
 			Plugin *plugin = aPlugins->Get(pluginName);
 			plugin->name = pluginName;
 			plugin->url = pluginInstall.value("url", "");
@@ -479,17 +480,17 @@ future<string> PluginManager::InstallOrUpdate(const string &name)
 		string url;
 		{
 			auto aPlugins = GetOnlinePluginsLocked();
-			const Plugin *installData = aPlugins->Find(name);
+			const Plugin *installationData = aPlugins->Find(name);
 
 			// Check for malicious paths and bail out if there is one.
-			if(installData->name.find("..") != string::npos || installData->name.find('/') != string::npos ||
-					installData->name.find('\\') != string::npos)
+			if(installationData->name.find("..") != string::npos || installationData->name.find('/') != string::npos ||
+					installationData->name.find('\\') != string::npos)
 			{
 				lock_guard<mutex> guard(busyPluginsMutex);
 				busyPlugins.erase(name);
 				return "This plugin cannot be installed because the name contains unsafe path characters.";
 			}
-			url = installData->url;
+			url = installationData->url;
 		}
 
 		string zipLocation = (Files::UserPlugins() / (name + ".zip")).string();
@@ -498,11 +499,14 @@ future<string> PluginManager::InstallOrUpdate(const string &name)
 		string message;
 		if(success)
 		{
+			// There was a dead-lock with Draw() which should be avoidable if we always lock
+			// in the same order for those few functions that need to lock both the installed
+			// and the available (online) plugin lists in the same context.
+			auto iPlugins = GetInstalledPluginsLocked();
 			auto aPlugins = GetOnlinePluginsLocked();
 			Plugin *installData = aPlugins->Get(name);
 			// Create a new entry for the plugin.
 			Plugin *newPlugin;
-			auto iPlugins = GetInstalledPluginsLocked();
 			newPlugin = iPlugins->Get(installData->name);
 			newPlugin->name = installData->name;
 			newPlugin->authors = installData->authors;
@@ -563,6 +567,9 @@ string PluginManager::DeletePlugin(const string &name)
 	auto iPlugins = GetInstalledPluginsLocked();
 	if(iPlugins->Has(name))
 	{
+		// Note: to avoid deadlock, the order of locking the installed and available plugins
+		// needs to be consistent (installed before available) to avoid future deadlocks.
+		auto aPlugins = GetOnlinePluginsLocked();
 		auto *plugin = iPlugins->Get(name);
 		// Note, we will set the desired state to false as this makes HasChanged indicate restart required if inUse.
 		plugin->desiredState = false;
@@ -582,7 +589,6 @@ string PluginManager::DeletePlugin(const string &name)
 			plugin->removed = true;
 
 		// Clean up the state of the available plugins list, deleted plugins are no longer to be marked outdated.
-		auto aPlugins = GetOnlinePluginsLocked();
 		if(aPlugins->Has(name))
 		{
 			auto *aPlugin = aPlugins->Get(name);
