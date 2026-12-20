@@ -73,7 +73,6 @@ private:
 	PlayerInfo &player;
 	SavedGame loadedInfo;
 	UI &gamePanels;
-	int step = 0;
 
 	std::vector<std::shared_ptr<PilotProfile>> pilots;
 	std::shared_ptr<PilotProfile> selectedPilot;

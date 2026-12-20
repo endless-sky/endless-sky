@@ -166,7 +166,7 @@ void MenuPanel::Draw()
 
 	GameData::Interfaces().Get("menu background")->Draw(info, this);
 	mainMenuUi->Draw(info, this);
-	GameData::Interfaces().Get("menu player info")->Draw(info, this, step++);
+	GameData::Interfaces().Get("menu player info")->Draw(info, this);
 
 	if(!credits.empty())
 		DrawCredits();

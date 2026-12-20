@@ -134,7 +134,7 @@ void LoadPanel::Draw()
 
 	GameData::Interfaces().Get("menu background")->Draw(info, this);
 	loadPanel->Draw(info, this);
-	GameData::Interfaces().Get("menu player info")->Draw(info, this, step++);
+	GameData::Interfaces().Get("menu player info")->Draw(info, this);
 
 	// Draw the list of pilots.
 	{

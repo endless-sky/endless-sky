@@ -46,7 +46,7 @@ public:
 	// Draw this interface. If the given panel is not null, also register any
 	// buttons in this interface with the panel's list of clickable zones.
 	// If an integer step is provided, it gets used for drawing animations.
-	void Draw(const Information &info, Panel *panel = nullptr, std::optional<int> step = std::nullopt) const;
+	void Draw(const Information &info, Panel *panel = nullptr) const;
 
 	// Get the location of a named point or box.
 	bool HasPoint(const std::string &name) const;
@@ -91,8 +91,6 @@ private:
 		// this element is used to calculate the element's position.
 		void Load(const DataNode &node, const Point &globalAnchor);
 
-		// Provide a step for animations drawn by this element.
-		void SetStep(int step);
 		// Draw this element, relative to the given anchor point. If this is a
 		// button, it will add a clickable zone to the given panel.
 		void Draw(const Information &info, Panel *panel) const;
