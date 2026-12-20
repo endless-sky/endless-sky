@@ -1588,8 +1588,10 @@ set<const Sprite *> Ship::WorldAssets() const
 		assets.insert(effect->GetSprite());
 	for(const auto &effect : attributes.ShipFinalExplosions() | views::keys)
 		assets.insert(effect->GetSprite());
-	for(const Outfit *outfit : outfits | views::keys)
+	for(const auto &[outfit, count] : outfits)
 	{
+		if(!count)
+			continue;
 		if(outfit->FlotsamSprite())
 			assets.insert(outfit->FlotsamSprite());
 
@@ -1603,8 +1605,8 @@ set<const Sprite *> Ship::WorldAssets() const
 	}
 
 	// Cargo assets:
-	for(const Outfit *outfit : cargo.Outfits() | views::keys)
-		if(outfit->FlotsamSprite())
+	for(const auto &[outfit, count] : cargo.Outfits())
+		if(count > 0 && outfit->FlotsamSprite())
 			assets.insert(outfit->FlotsamSprite());
 	assets.insert(SpriteSet::Get("effect/box"));
 

@@ -67,12 +67,12 @@ namespace {
 	// Most scenes are only ever used in a single conversation, for example.
 	set<const Sprite *> loadedScenes;
 	// Missions and events can add new sprites to the player's current area that may need to be loaded.
-	// The code that makes these changes may not have access to the TaskQueue in UI, so they
-	// instead send a message to the SpriteLoadManager to tell the current Panel to recheck which
+	// The code that makes these changes can set these flags to inform the current Panel to recheck which
 	// sprites should be loaded.
 	bool recheckThumbnails = false;
 	bool recheckStellarObjects = false;
-	// All deferred loading occurs through this queue.
+	// All deferred async loading occurs through this queue.
+	// Blocked loads can be handled by other TaskQueues.
 	TaskQueue loadingQueue;
 
 	// Determine whether the given path or name is for a sprite whose loading
@@ -85,7 +85,8 @@ namespace {
 		return !persistentFolders.contains(pathStart.string());
 	}
 
-	// Loads a sprite and queues it for upload to the GPU.
+	// Unload a sprite from the GPU, as it is no longer in use or
+	// hasn't been seen for a while.
 	void UnloadSprite(TaskQueue &queue, const Sprite *sprite)
 	{
 		// Don't unload sprites if they were never uploaded to begin with.

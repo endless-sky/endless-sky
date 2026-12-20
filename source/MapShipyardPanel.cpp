@@ -61,15 +61,6 @@ MapShipyardPanel::MapShipyardPanel(const MapPanel &panel, bool onlyHere)
 
 
 
-void MapShipyardPanel::LoadCatalogThumbnails() const
-{
-	for(const auto &names : catalog | views::values)
-		for(const string &entry : names)
-			SpriteLoadManager::LoadDeferred(GameData::Ships().Get(entry)->Thumbnail());
-}
-
-
-
 const Drawable &MapShipyardPanel::SelectedSprite() const
 {
 	return selected->Thumbnail();
@@ -305,6 +296,11 @@ void MapShipyardPanel::Init()
 			}
 		}
 
+	// Sort the vectors and load thumbnails.
 	for(auto &names : catalog | views::values)
+	{
 		ranges::sort(names, BySeriesAndIndex<Ship>());
+		for(const string &entry : names)
+			SpriteLoadManager::LoadDeferred(GameData::Ships().Get(entry)->Thumbnail());
+	}
 }

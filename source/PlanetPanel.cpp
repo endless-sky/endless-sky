@@ -75,7 +75,8 @@ PlanetPanel::PlanetPanel(PlayerInfo &player, function<void()> callback)
 	// landscapes for this system are loaded before showing the planet panel.
 	TaskQueue queue;
 	SpriteLoadManager::LoadDeferred(queue, planet.Landscape());
-	queue.Finish();
+	SpriteLoadManager::LoadDeferred(queue, planet.GetPort().Landscape());
+	queue.FinishAllTasks();
 
 	Audio::Pause();
 }
@@ -150,7 +151,7 @@ void PlanetPanel::Step()
 		for(const Outfit *outfit : outfitterStock)
 			SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
 		// Also load the thumbnails of anything in storage on this planet or from the player's fleet.
-		for(const auto &ship : player.Ships())
+		for(const shared_ptr<Ship> &ship : player.Ships())
 		{
 			// Ships in the same system but on a different planet can still appear in the shops,
 			// so only skip over ships in a different system.
@@ -165,19 +166,22 @@ void PlanetPanel::Step()
 			if(hasShipyard || hasOutfitter)
 				SpriteLoadManager::LoadDeferred(ship->Thumbnail());
 			if(hasOutfitter)
-				for(const auto &outfit : ship->Outfits() | views::keys)
-					SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
+				for(const auto &[outfit, count] : ship->Outfits())
+					if(count > 0)
+						SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
 		}
 		if(hasOutfitter)
 		{
-			for(const auto &outfit : player.Storage().Outfits() | views::keys)
-				SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
-			for(const auto &outfit : player.Cargo().Outfits() | views::keys)
-				SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
+			for(const auto &[outfit, count] : player.Storage().Outfits())
+				if(count > 0)
+					SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
+			for(const auto &[outfit, count] : player.Cargo().Outfits())
+				if(count > 0)
+					SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
 			for(const auto &[outfit, count] : player.GetStock())
 				if(count > 0)
 					SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
-			for(const auto &license : player.Licenses())
+			for(const string &license : player.Licenses())
 			{
 				const Outfit *outfit = GameData::Outfits().Find(license + " License");
 				if(outfit)

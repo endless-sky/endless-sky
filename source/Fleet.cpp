@@ -16,6 +16,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Fleet.h"
 
 #include "DataNode.h"
+#include "Effect.h"
 #include "FormationPattern.h"
 #include "GameData.h"
 #include "Government.h"
@@ -510,6 +511,7 @@ set<const Sprite *> Fleet::WorldAssets(const System *system) const
 		else
 			assets.insert(SpriteSet::Get("effect/box"));
 	}
+	assets.insert(GameData::Effects().Get("flotsam death")->GetSprite());
 
 	return assets;
 }

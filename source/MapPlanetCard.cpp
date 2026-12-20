@@ -58,7 +58,7 @@ void MapPlanetCard::ResetSize()
 
 
 
-std::optional<unsigned> MapPlanetCard::MapModeToCategory(int mode)
+optional<unsigned> MapPlanetCard::MapModeToCategory(int mode)
 {
 	map<int, optional<unsigned>> conversion;
 	if(hasGovernments)
@@ -331,7 +331,7 @@ void MapPlanetCard::Select(bool select)
 
 
 
-void MapPlanetCard::SelectCategory(std::optional<unsigned> category)
+void MapPlanetCard::SelectCategory(optional<unsigned> category)
 {
 	selectedCategory = category;
 }

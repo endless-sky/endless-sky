@@ -132,7 +132,7 @@ void UI::StepAll()
 		panel->Step();
 
 	// Process any tasks queued up by the panels.
-	syncQueue.Finish();
+	syncQueue.FinishAllTasks();
 	asyncQueue.ProcessSyncTasks();
 }
 

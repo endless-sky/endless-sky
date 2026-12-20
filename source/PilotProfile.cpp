@@ -144,7 +144,7 @@ shared_ptr<PilotProfile> &PilotProfile::NewProfile()
 
 
 
-std::string PilotProfile::GetIdentifier(const std::string &pilotName)
+string PilotProfile::GetIdentifier(const string &pilotName)
 {
 	string name = pilotName;
 	map<string, shared_ptr<PilotProfile>> existingProfiles = GetProfileMap();
@@ -163,10 +163,10 @@ std::string PilotProfile::GetIdentifier(const std::string &pilotName)
 
 
 
-void PilotProfile::DeleteProfile(const std::shared_ptr<PilotProfile> &pilot, UI *ui, bool onlySaves)
+void PilotProfile::DeleteProfile(const shared_ptr<PilotProfile> &pilot, UI *ui, bool onlySaves)
 {
 	bool failed = false;
-	for(const std::string &file : pilot->Files() | views::keys)
+	for(const string &file : pilot->Files() | views::keys)
 	{
 		filesystem::path path = Files::Saves() / file;
 		Files::Delete(path);

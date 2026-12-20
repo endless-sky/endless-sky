@@ -495,13 +495,6 @@ void Planet::RandomizeLandscape() const
 
 
 
-bool Planet::HasRandomizedLandscapes() const
-{
-	return landscapes.size() >= 2;
-}
-
-
-
 // Get the name of the ambient audio to play on this planet.
 const string &Planet::MusicName() const
 {

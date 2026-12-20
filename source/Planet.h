@@ -78,8 +78,6 @@ public:
 	const Sprite *Landscape() const;
 	// Randomize this planet's landscape image, if possible.
 	void RandomizeLandscape() const;
-	// Whether this planet has multiple options for its landscape image.
-	bool HasRandomizedLandscapes() const;
 	// Get the name of the ambient audio to play on this planet.
 	const std::string &MusicName() const;
 

@@ -65,6 +65,11 @@ LogbookPanel::LogbookPanel(PlayerInfo &player)
 	CreateSections();
 	if(!sections.empty())
 		selection = AvailableSelections(false).back();
+
+	// Load any deferred scenes that appear in the logbook.
+	for(const auto &entry : player.Logbook() | views::values)
+		for(const Sprite *scene : entry.GetScenes())
+			SpriteLoadManager::LoadDeferred(scene);
 }
 
 
@@ -72,16 +77,6 @@ LogbookPanel::LogbookPanel(PlayerInfo &player)
 void LogbookPanel::Step()
 {
 	MapPanel::Step();
-	// Load any and deferred scenes that appear in the logbook.
-	// This is done here instead of in the constructor because the constructor
-	// does not have access to the UI stack.
-	if(!hasLoadedScenes)
-	{
-		hasLoadedScenes = true;
-		for(const auto &entry : player.Logbook() | views::values)
-			for(const Sprite *scene : entry.GetScenes())
-				SpriteLoadManager::LoadDeferred(scene);
-	}
 }
 
 

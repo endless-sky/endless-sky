@@ -322,7 +322,7 @@ double Minable::MaxHeat() const
 
 
 
-const std::set<const Sprite *> &Minable::WorldAssets() const
+const set<const Sprite *> &Minable::WorldAssets() const
 {
 	if(assets.empty())
 	{

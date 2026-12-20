@@ -129,7 +129,7 @@ void TaskQueue::ProcessSyncTasks(bool all)
 
 
 
-void TaskQueue::Finish()
+void TaskQueue::FinishAllTasks()
 {
 	WaitForAsyncTasks();
 	ProcessSyncTasks(true);

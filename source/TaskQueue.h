@@ -76,7 +76,7 @@ public:
 	// Only executes up to 100 tasks at once, unless told to process all tasks.
 	void ProcessSyncTasks(bool all = false);
 	// Finish all async and sync tasks.
-	void Finish();
+	void FinishAllTasks();
 
 
 private:

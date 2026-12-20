@@ -26,7 +26,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -45,7 +44,6 @@ public:
 
 	// Draw this interface. If the given panel is not null, also register any
 	// buttons in this interface with the panel's list of clickable zones.
-	// If an integer step is provided, it gets used for drawing animations.
 	void Draw(const Information &info, Panel *panel = nullptr) const;
 
 	// Get the location of a named point or box.
@@ -123,7 +121,6 @@ private:
 		Point padding;
 		std::string visibleIf;
 		std::string activeIf;
-		int step = 0;
 	};
 
 	// This class handles "sprite", "image", and "outline" elements.

@@ -26,7 +26,7 @@ using namespace std;
 
 
 
-std::filesystem::path Statistics::FilePath()
+filesystem::path Statistics::FilePath()
 {
 	return Files::Config() / "global statistics.txt";
 }

@@ -212,7 +212,7 @@ Engine::Engine(PlayerInfo &player)
 	// for this so that the load is blocking.
 	for(const Sprite *sprite : player.GetSystem()->WorldAssets(true))
 		SpriteLoadManager::LoadDeferred(queue, sprite);
-	queue.Finish();
+	queue.FinishAllTasks();
 	// Asynchronously preload any other assets the player needs.
 	for(const Sprite *sprite : player.WorldAssets())
 		SpriteLoadManager::LoadDeferred(sprite);
