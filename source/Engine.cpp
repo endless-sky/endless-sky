@@ -207,11 +207,16 @@ Engine::Engine(PlayerInfo &player)
 	if(!player.IsLoaded() || !player.GetSystem())
 		return;
 
-	// Preload any sprite assets that the player needs.
-	for(const Sprite *sprite : player.WorldAssets())
+	// Load any objects for this system so that the player doesn't see any
+	// unloaded objects behind the planet panel. Use the Engine's TaskQueue
+	// for this so that the load is blocking.
+	for(const Sprite *sprite : player.GetSystem()->WorldAssets(true))
 		SpriteLoadManager::LoadDeferred(queue, sprite);
 	queue.Wait();
 	queue.ProcessSyncTasks();
+	// Asynchronously preload any other assets the player needs.
+	for(const Sprite *sprite : player.WorldAssets())
+		SpriteLoadManager::LoadDeferred(sprite);
 
 	// Figure out what planet the player is landed on, if any.
 	const StellarObject *playerObject = player.GetStellarObject();
@@ -484,13 +489,12 @@ void Engine::Step(bool isActive)
 
 	// Process any outstanding sprites that need to be uploaded to the GPU.
 	queue.ProcessSyncTasks();
-	asyncQueue.ProcessSyncTasks();
 
 	// A recently triggered event may have caused new objects to appear in the current system.
 	// Ensure that they are loaded.
 	if(SpriteLoadManager::RecheckStellarObjects())
 		for(const Sprite *sprite : player.GetSystem()->WorldAssets())
-			SpriteLoadManager::LoadDeferred(queue, sprite);
+			SpriteLoadManager::LoadDeferred(sprite);
 
 	// The calculation thread was paused by MainPanel before calling this function, so it is safe to access things.
 	const shared_ptr<Ship> flagship = player.FlagshipPtr();
@@ -1536,9 +1540,9 @@ void Engine::EnterSystem()
 	}
 	// Load in any assets that the player needs.
 	for(const Sprite *sprite : player.WorldAssets())
-		SpriteLoadManager::LoadDeferred(queue, sprite);
+		SpriteLoadManager::LoadDeferred(sprite);
 	// Cull images that haven't been seen in a while.
-	SpriteLoadManager::CullOldImages(asyncQueue);
+	SpriteLoadManager::CullOldImages();
 
 	// Advance the positions of every StellarObject and update politics.
 	// Remove expired bribes, clearance, and grace periods from past fines.
@@ -1884,7 +1888,7 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
 				Audio::Play(sound, SoundCategory::JUMP);
 		// Begin loading the sprites in the next system.
 		for(const Sprite *sprite : flagship->GetTargetSystem()->WorldAssets())
-			SpriteLoadManager::LoadDeferred(queue, sprite);
+			SpriteLoadManager::LoadDeferred(sprite);
 	}
 	else if(flagship && flagship->IsLanding() && flagship->GetTargetStellar())
 	{
@@ -1894,7 +1898,7 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
 			// Begin loading the sprites in the next system if the player is in the process of landing on a wormhole.
 			const System &targetSystem = wormhole->WormholeDestination(*playerSystem);
 			for(const Sprite *sprite : targetSystem.WorldAssets())
-				SpriteLoadManager::LoadDeferred(queue, sprite);
+				SpriteLoadManager::LoadDeferred(sprite);
 		}
 	}
 	// Check if the flagship just entered a new system.

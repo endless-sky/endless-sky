@@ -60,7 +60,7 @@ void SpaceportPanel::UpdateNews()
 	const Sprite *portrait = news->Portrait();
 	// Cache the randomly picked results until the next update is requested.
 	hasPortrait = portrait;
-	SpriteLoadManager::LoadDeferred(GetUI().AsyncQueue(), portrait);
+	SpriteLoadManager::LoadDeferred(portrait);
 	newsInfo.SetSprite("portrait", portrait);
 	newsInfo.SetString("name", news->SpeakerName() + ':');
 	map<string, string> subs;
@@ -83,9 +83,8 @@ void SpaceportPanel::Step()
 		if(mission)
 		{
 			mission->Do(Mission::OFFER, player, &GetUI());
-			TaskQueue &queue = GetUI().AsyncQueue();
 			for(const Sprite *sprite : mission->WorldAssets())
-				SpriteLoadManager::LoadDeferred(queue, sprite);
+				SpriteLoadManager::LoadDeferred(sprite);
 		}
 		else
 			player.HandleBlockedMissions(Mission::SPACEPORT, GetUI());

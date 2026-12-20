@@ -63,10 +63,9 @@ MapShipyardPanel::MapShipyardPanel(const MapPanel &panel, bool onlyHere)
 
 void MapShipyardPanel::LoadCatalogThumbnails() const
 {
-	TaskQueue &queue = GetUI().AsyncQueue();
 	for(const auto &names : catalog | views::values)
 		for(const string &entry : names)
-			SpriteLoadManager::LoadDeferred(queue, GameData::Ships().Get(entry)->Thumbnail());
+			SpriteLoadManager::LoadDeferred(GameData::Ships().Get(entry)->Thumbnail());
 }
 
 

@@ -545,7 +545,6 @@ void MapDetailPanel::GeneratePlanetCards(const System &system)
 	scroll.Set(0);
 	unsigned number = 0;
 	MapPlanetCard::ResetSize();
-	TaskQueue &queue = GetUI().AsyncQueue();
 	for(const StellarObject &object : system.Objects())
 		if(object.HasSprite() && object.HasValidPlanet())
 		{
@@ -556,7 +555,7 @@ void MapDetailPanel::GeneratePlanetCards(const System &system)
 				continue;
 
 			// Make sure that the sprite for this planet is loaded.
-			SpriteLoadManager::LoadDeferred(queue, object.GetSprite());
+			SpriteLoadManager::LoadDeferred(object.GetSprite());
 			planetCards.emplace_back(object, number, player.HasVisited(*planet), this);
 			shown.insert(planet);
 			++number;

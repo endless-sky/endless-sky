@@ -72,6 +72,8 @@ namespace {
 	// sprites should be loaded.
 	bool recheckThumbnails = false;
 	bool recheckStellarObjects = false;
+	// All deferred loading occurs through this queue.
+	TaskQueue loadingQueue;
 
 	// Determine whether the given path or name is for a sprite whose loading
 	// should be deferred until needed.
@@ -195,6 +197,13 @@ double SpriteLoadManager::Progress()
 
 
 
+TaskQueue &SpriteLoadManager::LoadingQueue()
+{
+	return loadingQueue;
+}
+
+
+
 void SpriteLoadManager::LoadSprite(TaskQueue &queue, const shared_ptr<ImageSet> &image)
 {
 	queue.Run([image] { image->Load(); },
@@ -210,9 +219,16 @@ bool SpriteLoadManager::IsDeferred(const Sprite *sprite)
 
 
 
-void SpriteLoadManager::LoadDeferred(TaskQueue &queue, const Drawable &drawable)
+void SpriteLoadManager::LoadDeferred(const Drawable &drawable)
 {
-	LoadDeferred(queue, drawable.GetSprite());
+	LoadDeferred(drawable.GetSprite());
+}
+
+
+
+void SpriteLoadManager::LoadDeferred(const Sprite *sprite)
+{
+	LoadDeferred(loadingQueue, sprite);
 }
 
 
@@ -242,15 +258,15 @@ void SpriteLoadManager::LoadDeferred(TaskQueue &queue, const Sprite *sprite)
 
 
 
-void SpriteLoadManager::CullOldImages(TaskQueue &queue)
+void SpriteLoadManager::CullOldImages()
 {
-	auto Cull = [&queue](map<const Sprite *, int> &loadedSprites) -> void {
+	auto Cull = [](map<const Sprite *, int> &loadedSprites) -> void {
 		for(auto it = loadedSprites.begin(); it != loadedSprites.end(); )
 		{
 			++it->second;
 			if(it->second >= DAY_LIMIT)
 			{
-				UnloadSprite(queue, it->first);
+				UnloadSprite(loadingQueue, it->first);
 				it = loadedSprites.erase(it);
 			}
 			else
@@ -263,7 +279,7 @@ void SpriteLoadManager::CullOldImages(TaskQueue &queue)
 	Cull(loadedAssets);
 
 	for(const Sprite *sprite : loadedScenes)
-		UnloadSprite(queue, sprite);
+		UnloadSprite(loadingQueue, sprite);
 	loadedScenes.clear();
 }
 

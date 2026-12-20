@@ -1196,20 +1196,21 @@ const vector<RaidFleet> &System::RaidFleets() const
 
 
 
-set<const Sprite *> System::WorldAssets() const
+set<const Sprite *> System::WorldAssets(bool onlyObjects) const
 {
 	set<const Sprite *> assets;
 	if(haze)
 		assets.insert(haze);
 	for(const StellarObject &object : objects)
 	{
-		for(const RandomEvent<Hazard> &hazard : object.hazards)
-		{
-			const set<const Sprite *> &hazardAssets = hazard.Get()->WorldAssets();
-			assets.insert(hazardAssets.begin(), hazardAssets.end());
-			for(const Effect *effect : hazard.Get()->EnvironmentalEffects() | views::keys)
-				assets.insert(effect->GetSprite());
-		}
+		if(!onlyObjects)
+			for(const RandomEvent<Hazard> &hazard : object.hazards)
+			{
+				const set<const Sprite *> &hazardAssets = hazard.Get()->WorldAssets();
+				assets.insert(hazardAssets.begin(), hazardAssets.end());
+				for(const Effect *effect : hazard.Get()->EnvironmentalEffects() | views::keys)
+					assets.insert(effect->GetSprite());
+			}
 		if(!object.HasSprite())
 			continue;
 		assets.insert(object.GetSprite());
@@ -1218,11 +1219,12 @@ set<const Sprite *> System::WorldAssets() const
 			const Planet *planet = object.GetPlanet();
 			assets.insert(planet->Landscape());
 			assets.insert(planet->GetPort().Landscape());
-			for(const Fleet *fleet : planet->DefenseFleets())
-			{
-				const set<const Sprite *> &fleetAssets = fleet->WorldAssets(this);
-				assets.insert(fleetAssets.begin(), fleetAssets.end());
-			}
+			if(!onlyObjects)
+				for(const Fleet *fleet : planet->DefenseFleets())
+				{
+					const set<const Sprite *> &fleetAssets = fleet->WorldAssets(this);
+					assets.insert(fleetAssets.begin(), fleetAssets.end());
+				}
 		}
 	}
 	for(const Asteroid &asteroid : asteroids)
@@ -1235,6 +1237,9 @@ set<const Sprite *> System::WorldAssets() const
 		else
 			assets.insert(SpriteSet::Get("asteroid/" + asteroid.Name() + "/spin"));
 	}
+	if(onlyObjects)
+		return assets;
+
 	for(const RandomEvent<Fleet> &fleet : fleets)
 	{
 		const set<const Sprite *> &fleetAssets = fleet.Get()->WorldAssets(this);

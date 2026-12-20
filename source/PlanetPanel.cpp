@@ -136,21 +136,20 @@ void PlanetPanel::Step()
 	// if they haven't been loaded before or a mission action has just completed and we should
 	// re-check what's available in case the mission added something to the planet or player's
 	// inventory.
-	TaskQueue &queue = GetUI().AsyncQueue();
 	if(!hasLoadedThumbnails || SpriteLoadManager::RecheckThumbnails())
 	{
 		hasLoadedThumbnails = true;
 		// If this is a recheck, the landscape image may have changed.
-		SpriteLoadManager::LoadDeferred(queue, planet.Landscape());
-		SpriteLoadManager::LoadDeferred(queue, planet.GetPort().Landscape());
+		SpriteLoadManager::LoadDeferred(planet.Landscape());
+		SpriteLoadManager::LoadDeferred(planet.GetPort().Landscape());
 		// Load the thumbnails for any ships and outfits sold in the shop.
 		for(const Ship *ship : shipyardStock)
 		{
-			SpriteLoadManager::LoadDeferred(queue, ship->GetSprite());
-			SpriteLoadManager::LoadDeferred(queue, ship->Thumbnail());
+			SpriteLoadManager::LoadDeferred(ship->GetSprite());
+			SpriteLoadManager::LoadDeferred(ship->Thumbnail());
 		}
 		for(const Outfit *outfit : outfitterStock)
-			SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
+			SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
 		// Also load the thumbnails of anything in storage on this planet or from the player's fleet.
 		for(const auto &ship : player.Ships())
 		{
@@ -161,29 +160,29 @@ void PlanetPanel::Step()
 			// Top-down sprites can be visible from the player info panel, even without any shops present.
 			// This is primarily here to catch newly gifted ships, since ships the player owned prior to
 			// landing will already have been loaded by Engine::EnterSystem.
-			SpriteLoadManager::LoadDeferred(queue, ship->GetSprite());
+			SpriteLoadManager::LoadDeferred(ship->GetSprite());
 			// Ship thumbnails are visible in both the outfitter and the shipyard, but outfit
 			// thumbnails are only visible in the outfitter.
 			if(hasShipyard || hasOutfitter)
-				SpriteLoadManager::LoadDeferred(queue, ship->Thumbnail());
+				SpriteLoadManager::LoadDeferred(ship->Thumbnail());
 			if(hasOutfitter)
 				for(const auto &outfit : ship->Outfits() | views::keys)
-					SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
+					SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
 		}
 		if(hasOutfitter)
 		{
 			for(const auto &outfit : player.Storage().Outfits() | views::keys)
-				SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
+				SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
 			for(const auto &outfit : player.Cargo().Outfits() | views::keys)
-				SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
+				SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
 			for(const auto &[outfit, count] : player.GetStock())
 				if(count > 0)
-					SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
+					SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
 			for(const auto &license : player.Licenses())
 			{
 				const Outfit *outfit = GameData::Outfits().Find(license + " License");
 				if(outfit)
-					SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
+					SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
 			}
 		}
 	}
@@ -200,7 +199,7 @@ void PlanetPanel::Step()
 		{
 			mission->Do(Mission::OFFER, player, &GetUI());
 			for(const Sprite *sprite : mission->WorldAssets())
-				SpriteLoadManager::LoadDeferred(queue, sprite);
+				SpriteLoadManager::LoadDeferred(sprite);
 		}
 		else
 			player.HandleBlockedMissions(Mission::LANDING, GetUI());
@@ -381,9 +380,8 @@ void PlanetPanel::TakeOffIfReady()
 	if(mission)
 	{
 		mission->Do(Mission::OFFER, player, &GetUI());
-		TaskQueue &queue = GetUI().AsyncQueue();
 		for(const Sprite *sprite : mission->WorldAssets())
-			SpriteLoadManager::LoadDeferred(queue, sprite);
+			SpriteLoadManager::LoadDeferred(sprite);
 		return;
 	}
 

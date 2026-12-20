@@ -61,10 +61,9 @@ MapOutfitterPanel::MapOutfitterPanel(const MapPanel &panel, bool onlyHere)
 
 void MapOutfitterPanel::LoadCatalogThumbnails() const
 {
-	TaskQueue &queue = GetUI().AsyncQueue();
 	for(const auto &outfitNames : catalog | views::values)
 		for(const string &entry : outfitNames)
-			SpriteLoadManager::LoadDeferred(queue, GameData::Outfits().Get(entry)->Thumbnail());
+			SpriteLoadManager::LoadDeferred(GameData::Outfits().Get(entry)->Thumbnail());
 }
 
 

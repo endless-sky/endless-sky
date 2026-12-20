@@ -373,9 +373,8 @@ void ShopPanel::CheckForMissions(Mission::Location location) const
 	if(mission)
 	{
 		mission->Do(Mission::OFFER, player, &GetUI());
-		TaskQueue &queue = GetUI().AsyncQueue();
 		for(const Sprite *sprite : mission->WorldAssets())
-			SpriteLoadManager::LoadDeferred(queue, sprite);
+			SpriteLoadManager::LoadDeferred(sprite);
 	}
 	else
 		player.HandleBlockedMissions(location, GetUI());

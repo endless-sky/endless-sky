@@ -126,9 +126,8 @@ void MainPanel::Step()
 		if(mission)
 		{
 			mission->Do(Mission::OFFER, player, &GetUI());
-			TaskQueue &queue = GetUI().AsyncQueue();
 			for(const Sprite *sprite : mission->WorldAssets())
-				SpriteLoadManager::LoadDeferred(queue, sprite);
+				SpriteLoadManager::LoadDeferred(sprite);
 		}
 		else
 			player.HandleBlockedInflightMissions(GetUI());
@@ -686,9 +685,8 @@ void MainPanel::StepEvents()
 			if(mission && mission->HasSpace(*flagship))
 			{
 				mission->Do(Mission::OFFER, player, &GetUI(), boardedShip);
-				TaskQueue &queue = GetUI().AsyncQueue();
 				for(const Sprite *sprite : mission->WorldAssets())
-					SpriteLoadManager::LoadDeferred(queue, sprite);
+					SpriteLoadManager::LoadDeferred(sprite);
 			}
 			else if(mission)
 				player.HandleBlockedMissions((event.Type() & ShipEvent::BOARD) ? Mission::BOARDING : Mission::ASSISTING,

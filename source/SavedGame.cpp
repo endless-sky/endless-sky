@@ -275,14 +275,14 @@ const string &SavedGame::ShipName() const
 
 
 
-void SavedGame::PopulateInfo(Information &info, TaskQueue &queue) const
+void SavedGame::PopulateInfo(Information &info) const
 {
 	info.SetString("pilot", name);
 	if(shipSprite)
 	{
 		info.SetSprite("ship sprite", shipSprite);
 		info.SetString("ship", shipName);
-		SpriteLoadManager::LoadDeferred(queue, shipSprite);
+		SpriteLoadManager::LoadDeferred(shipSprite);
 	}
 	if(!system.empty())
 		info.SetString("system", system);
