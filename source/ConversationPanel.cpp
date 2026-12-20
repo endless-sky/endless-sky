@@ -118,8 +118,9 @@ void ConversationPanel::Step()
 	if(!hasLoadedScenes)
 	{
 		hasLoadedScenes = true;
+		TaskQueue &queue = GetUI().AsyncQueue();
 		for(const Sprite *scene : conversation.Scenes())
-			SpriteLoadManager::LoadDeferred(GetUI().AsyncQueue(), scene);
+			SpriteLoadManager::LoadDeferred(queue, scene);
 	}
 }
 

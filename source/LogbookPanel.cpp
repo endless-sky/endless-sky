@@ -78,9 +78,10 @@ void LogbookPanel::Step()
 	if(!hasLoadedScenes)
 	{
 		hasLoadedScenes = true;
+		TaskQueue &queue = GetUI().AsyncQueue();
 		for(const auto &entry : player.Logbook() | views::values)
 			for(const Sprite *scene : entry.GetScenes())
-				SpriteLoadManager::LoadDeferred(GetUI().AsyncQueue(), scene);
+				SpriteLoadManager::LoadDeferred(queue, scene);
 	}
 }
 

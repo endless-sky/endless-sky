@@ -301,7 +301,6 @@ void Engine::Place()
 
 	// Give each non-carried, special ship we just added a random heading and position.
 	// (While carried by a parent, ships will not be present in `Engine::ships`.)
-	set<const Sprite *> newAssets;
 	for(const shared_ptr<Ship> &ship : ships)
 	{
 		// Skip over ships that have already been placed by NPC or Fleet.
@@ -309,8 +308,6 @@ void Engine::Place()
 		{
 			// Unmark this ship as placed, as subsequent placements should still be randomized.
 			ship->SetIsPlaced(false);
-			set<const Sprite *> shipAssets = ship->WorldAssets();
-			newAssets.insert(shipAssets.begin(), shipAssets.end());
 			continue;
 		}
 		Point pos;
@@ -357,11 +354,7 @@ void Engine::Place()
 		// This ship is taking off from a planet.
 		else
 			ship->Place(pos, angle.Unit(), angle);
-		set<const Sprite *> shipAssets = ship->WorldAssets();
-		newAssets.insert(shipAssets.begin(), shipAssets.end());
 	}
-	for(const Sprite *sprite : newAssets)
-		SpriteLoadManager::LoadDeferred(queue, sprite);
 	// Move any ships that were randomly spawned into the main list, now
 	// that all special ships have been repositioned.
 	ships.splice(ships.end(), newShips);
