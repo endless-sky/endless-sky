@@ -57,9 +57,10 @@ void SpaceportPanel::UpdateNews()
 
 	// Randomly pick which portrait, if any, is to be shown. Depending on if
 	// this news has a portrait, different interface information gets filled in.
-	auto portrait = news->Portrait();
+	const Sprite *portrait = news->Portrait();
 	// Cache the randomly picked results until the next update is requested.
 	hasPortrait = portrait;
+	SpriteLoadManager::LoadDeferred(GetUI().AsyncQueue(), portrait);
 	newsInfo.SetSprite("portrait", portrait);
 	newsInfo.SetString("name", news->SpeakerName() + ':');
 	map<string, string> subs;

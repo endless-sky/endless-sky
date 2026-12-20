@@ -140,6 +140,9 @@ void PlanetPanel::Step()
 	if(!hasLoadedThumbnails || SpriteLoadManager::RecheckThumbnails())
 	{
 		hasLoadedThumbnails = true;
+		// If this is a recheck, the landscape image may have changed.
+		SpriteLoadManager::LoadDeferred(queue, planet.Landscape());
+		SpriteLoadManager::LoadDeferred(queue, planet.GetPort().Landscape());
 		// Load the thumbnails for any ships and outfits sold in the shop.
 		for(const Ship *ship : shipyardStock)
 		{
