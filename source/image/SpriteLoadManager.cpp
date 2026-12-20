@@ -17,7 +17,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "../Drawable.h"
 #include "ImageSet.h"
-#include "../Preferences.h"
 #include "Sprite.h"
 #include "SpriteSet.h"
 #include "../TaskQueue.h"
@@ -43,8 +42,15 @@ namespace {
 	mutex imageQueueMutex;
 	queue<shared_ptr<ImageSet>> imageQueue;
 
-	// The root folders (starting from the images folder) that use deferred loading.
-	set<string> deferredFolders;
+	// The root folders (starting from the images folder) that contain images that
+	// remain loaded at all times, as opposed to using deferred loading.
+	// These are all UI-related, and past tests to defer their loading didn't result in a good experience.
+	// Either we would have to add a pause whenever the player tries to open certain panels to load in the assets, or
+	// the assets would noticeably pop in upon opening the panel. Many of these images are constantly being used as
+	// well, so deferring their loading to later would only reduce the VRAM footprint once the game is freshly loaded.
+	// Long term, we want most of the UI to be shader-based anyway, leaving very few sprites
+	// that need to be constantly in VRAM.
+	set<string> persistentFolders = {"_menu", "font", "label", "map", "ui"};
 	// The sprites that use deferred loading.
 	map<const Sprite *, shared_ptr<ImageSet>> deferred;
 	// Up to 20 landscape images will be preloaded at a time, with the oldest being culled to make room for new ones.
@@ -74,7 +80,7 @@ namespace {
 		if(path.empty())
 			return false;
 		filesystem::path pathStart = *path.begin();
-		return deferredFolders.contains(pathStart.string());
+		return !persistentFolders.contains(pathStart.string());
 	}
 
 	// Loads a sprite and queues it for upload to the GPU.
@@ -170,29 +176,6 @@ void SpriteLoadManager::Init(TaskQueue &queue, map<string, shared_ptr<ImageSet>>
 void SpriteLoadManager::PreventSpriteUpload()
 {
 	preventSpriteUpload = true;
-}
-
-
-
-void SpriteLoadManager::FindDeferredFolders()
-{
-	// Whether an image should have its loading deferred is based off of the folder it is located within.
-	// - landscape: consists of hundreds of 720x360 images where at most one is displayed at any given time.
-	// - scene: rarely used, and many are only used once for a single conversation.
-	// - outfit and ship thumbnails: only seen while landed or in the map sales panels.
-	// - stars, planets, and asteroids: some rarely seen objects in systems take up a considerable amount of VRAM.
-	// - The remaining sprites may only be seen in certain areas of the game, so we can keep all alien content unloaded
-	// if a player is still only flying around in human space, as an example.
-	deferredFolders.insert({"land", "scene", "thumbnail", "outfit", "star", "planet", "asteroid", "icon", "hardpoint",
-		"projectile", "effect", "ship"});
-
-	// The only sprites that we never defer (as far as vanilla folders are concerned) are in _menu, font, label, map,
-	// and ui. These are all UI-related, and past tests to defer their loading didn't result in a good experience.
-	// Either we would have to add a pause whenever the player tries to open certain panels to load in the assets, or
-	// the assets would noticeably pop in upon opening the panel. Many of these images are constantly being used as
-	// well, so deferring their loading to later would only reduce the VRAM footprint once the game is freshly loaded.
-	// Long term, we want most of the UI to be shader-based anyway, leaving very few sprites
-	// that need to be constantly in VRAM.
 }
 
 
