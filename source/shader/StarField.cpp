@@ -25,8 +25,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "../Random.h"
 #include "../Screen.h"
 #include "../image/Sprite.h"
+#include "../image/SpriteLoadManager.h"
 #include "../image/SpriteSet.h"
 #include "../System.h"
+#include "../TaskQueue.h"
 
 #include <algorithm>
 #include <cmath>
@@ -78,7 +80,14 @@ void StarField::Init(int stars, int width)
 	SetUpGraphics();
 	MakeStars(stars, width);
 
-	lastSprite = SpriteSet::Get("_menu/haze");
+	// The game starts by using the default haze before blending into the
+	// haze matching the player's current system. Make sure that the default
+	// haze is loaded.
+	lastSprite = SpriteSet::Get("haze/haze");
+	TaskQueue queue;
+	SpriteLoadManager::LoadDeferred(queue, lastSprite);
+	queue.FinishAllTasks();
+
 	for(size_t i = 0; i < HAZE_COUNT; ++i)
 	{
 		Point next;
@@ -137,7 +146,14 @@ void StarField::SetHaze(const Sprite *sprite, bool allowAnimation)
 {
 	// If no sprite is given, set the default one.
 	if(!sprite)
-		sprite = SpriteSet::Get("_menu/haze");
+	{
+		sprite = SpriteSet::Get("haze/haze");
+		// Make sure that the default haze is loaded in. If a haze sprite was
+		// given, then it will already have been loaded by the Engine.
+		TaskQueue queue;
+		SpriteLoadManager::LoadDeferred(queue, lastSprite);
+		queue.FinishAllTasks();
+	}
 
 	for(Body &body : haze[0])
 		body.SetSprite(sprite);

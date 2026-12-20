@@ -19,7 +19,7 @@ system Athiri
 	pos 10225.5 -432.5
 	government Uninhabited
 	attributes "beyond patir"
-	haze _menu/haze-chanai
+	haze haze/haze-chanai
 	belt 1074
 	fleet "Magic Asteroid" 900
 	hazard "Beyond Patir Shield Eraser" 1
@@ -42,7 +42,7 @@ system Balnii
 	pos 10268.3 -359.3
 	government Uninhabited
 	attributes "beyond patir"
-	haze _menu/haze-sarifa
+	haze haze/haze-sarifa
 	belt 1497
 	fleet "Magic Asteroid" 900
 	hazard "Beyond Patir Shield Eraser" 1
@@ -59,7 +59,7 @@ system Chanai
 	pos 9883.5 -34.5
 	government Uninhabited
 	attributes "beyond patir"
-	haze _menu/haze-chanai
+	haze haze/haze-chanai
 	belt 1887
 	fleet "Magic Asteroid" 900
 	hazard "Beyond Patir Shield Eraser" 1
@@ -81,7 +81,7 @@ system Ghila
 	pos 9820.5 -100.5
 	government Uninhabited
 	attributes "beyond patir"
-	haze _menu/haze-ghila
+	haze haze/haze-ghila
 	belt 1165
 	fleet "Magic Asteroid" 900
 	hazard "Beyond Patir Shield Eraser" 1
@@ -108,7 +108,7 @@ system Lathia
 	pos 10107.5 -332.5
 	government Uninhabited
 	attributes "beyond patir"
-	haze _menu/haze-lathia
+	haze haze/haze-lathia
 	belt 1815
 	fleet "Magic Asteroid" 250
 	hazard "Beyond Patir Shield Eraser" 1
@@ -126,7 +126,7 @@ system Maithi
 	pos 10092.5 -489.5
 	government Uninhabited
 	attributes "beyond patir"
-	haze _menu/haze-maithi
+	haze haze/haze-maithi
 	habitable 425.92
 	belt 1379
 	fleet "Magic Asteroid" 900
@@ -148,7 +148,7 @@ system Mitera
 	pos 9957.5 -92.5
 	government Uninhabited
 	attributes "beyond patir"
-	haze _menu/haze-mitera
+	haze haze/haze-mitera
 	belt 1464
 	fleet "Magic Asteroid" 900
 	hazard "Beyond Patir Shield Eraser" 1
@@ -169,7 +169,7 @@ system Sarifa
 	pos 10136.5 -406.5
 	government Uninhabited
 	attributes "beyond patir"
-	haze _menu/haze-sarifa
+	haze haze/haze-sarifa
 	habitable 5486.68
 	belt 1757
 	fleet "Magic Asteroid" 900
@@ -191,7 +191,7 @@ system Thepa
 	pos 9975.5 -2.5
 	government Uninhabited
 	attributes "beyond patir"
-	haze _menu/haze-maithi
+	haze haze/haze-maithi
 	belt 1793
 	hazard "Beyond Patir Shield Eraser" 1
 	hazard "Beyond Patir Black Hole Event Horizon" 1
