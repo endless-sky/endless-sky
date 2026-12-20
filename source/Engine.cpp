@@ -212,8 +212,7 @@ Engine::Engine(PlayerInfo &player)
 	// for this so that the load is blocking.
 	for(const Sprite *sprite : player.GetSystem()->WorldAssets(true))
 		SpriteLoadManager::LoadDeferred(queue, sprite);
-	queue.Wait();
-	queue.ProcessSyncTasks();
+	queue.Finish();
 	// Asynchronously preload any other assets the player needs.
 	for(const Sprite *sprite : player.WorldAssets())
 		SpriteLoadManager::LoadDeferred(sprite);
@@ -257,7 +256,7 @@ Engine::~Engine()
 {
 	// Wait for any outstanding task to finish to avoid race conditions when
 	// destroying the engine.
-	queue.Wait();
+	queue.WaitForAsyncTasks();
 }
 
 
@@ -475,7 +474,7 @@ void Engine::CheckNpcSpawns()
 // Wait for the previous calculations (if any) to be done.
 void Engine::Wait()
 {
-	queue.Wait();
+	queue.WaitForAsyncTasks();
 	currentDrawBuffer = currentCalcBuffer;
 }
 
@@ -486,9 +485,6 @@ void Engine::Step(bool isActive)
 {
 	events.swap(eventQueue);
 	eventQueue.clear();
-
-	// Process any outstanding sprites that need to be uploaded to the GPU.
-	queue.ProcessSyncTasks();
 
 	// A recently triggered event may have caused new objects to appear in the current system.
 	// Ensure that they are loaded.

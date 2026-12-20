@@ -70,11 +70,13 @@ public:
 	// any main thread task that still need to be executed!
 	std::shared_future<void> Run(std::function<void()> asyncTask, std::function<void()> syncTask = {});
 
-	// Process any tasks to be scheduled to be executed on the main thread.
-	void ProcessSyncTasks();
-
-	// Waits for all of this queue's task to finish. Ignores any sync tasks to be processed.
-	void Wait() const;
+	// Waits for all of this queue's async tasks to finish.
+	void WaitForAsyncTasks() const;
+	// Process any sync tasks that are scheduled to be executed on the main thread.
+	// Only executes up to 100 tasks at once, unless told to process all tasks.
+	void ProcessSyncTasks(bool all = false);
+	// Finish all async and sync tasks.
+	void Finish();
 
 
 private:

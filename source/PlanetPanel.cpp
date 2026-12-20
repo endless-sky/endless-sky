@@ -75,8 +75,7 @@ PlanetPanel::PlanetPanel(PlayerInfo &player, function<void()> callback)
 	// landscapes for this system are loaded before showing the planet panel.
 	TaskQueue queue;
 	SpriteLoadManager::LoadDeferred(queue, planet.Landscape());
-	queue.Wait();
-	queue.ProcessSyncTasks();
+	queue.Finish();
 
 	Audio::Pause();
 }

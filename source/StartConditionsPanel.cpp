@@ -100,8 +100,7 @@ StartConditionsPanel::StartConditionsPanel(PlayerInfo &player, UI &gamePanels,
 	TaskQueue queue;
 	for(const StartConditions &scenario : scenarios)
 		SpriteLoadManager::LoadDeferred(queue, scenario.GetThumbnail());
-	queue.Wait();
-	queue.ProcessSyncTasks();
+	queue.Finish();
 }
 
 
