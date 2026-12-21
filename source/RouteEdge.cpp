@@ -15,8 +15,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "RouteEdge.h"
 
-using namespace std;
-
 
 
 RouteEdge::RouteEdge(const System *system)

@@ -687,8 +687,12 @@ def check_std_namespace(sanitized_lines: list[str], file_path: str) -> tuple[lis
 	}
 	# This list is open to change.
 
+	needs_namespace: bool = False
 	has_namespace: bool = False
 	for i, line in enumerate(sanitized_lines):
+		if line.startswith("#include <"):
+			needs_namespace = True
+			continue
 		if not has_namespace and line == "using namespace std;":
 			has_namespace = True
 			continue
@@ -698,7 +702,14 @@ def check_std_namespace(sanitized_lines: list[str], file_path: str) -> tuple[lis
 				errors.append(Error(line, i, f"{match} should not be prefixed with std::"))
 
 	if not has_namespace:
-		errors.append(Error(file_path, 0, '.cpp file is missing "using namespace std;"'))
+		# A file without any standard library include may not be able to have a `using namespace std;` line.
+		# One should definitely be used if such an include exists within the file itself, but without recursively
+		# looking through this file's includes, we can only at best consider it a warning if the namespace line
+		# is missing and the file lacks a standard library include.
+		if needs_namespace:
+			errors.append(Error(file_path, 0, '.cpp file is missing "using namespace std;"'))
+		else:
+			warnings.append(Warning(file_path, 0, '.cpp file is potentially missing "using namespace std;"'))
 
 	return errors, warnings
 
