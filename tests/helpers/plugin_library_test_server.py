@@ -11,19 +11,19 @@ PORT = 2639
 # .editorconfig requires lines never have leading spaces, which is constraining how
 # this block of test data can be represented and forcing pure ugliness instead.
 ONE_FAKE_PLUGIN_LIBRARY = """\
-$DATA_NOT_CODE$[
-$DATA_NOT_CODE$  {
-$DATA_NOT_CODE$    "name": "name1",
-$DATA_NOT_CODE$    "authors": "author1",
-$DATA_NOT_CODE$    "homepage": "http://example.com",
-$DATA_NOT_CODE$    "license": "AGPL-3.0",
-$DATA_NOT_CODE$    "version": "1.4.0.1",
-$DATA_NOT_CODE$    "shortDescription": "",
-$DATA_NOT_CODE$    "description": "This is line 1.\nLine 2.",
-$DATA_NOT_CODE$    "url": "https://example.com/not/a/real/plugin.zip",
-$DATA_NOT_CODE$    "iconUrl": "https://example.com/not/a/real/plugin.zip"
-$DATA_NOT_CODE$  }
-$DATA_NOT_CODE$]""".replace("$DATA_NOT_CODE$", "")
+[
+	{
+		"name": "name1",
+		"authors": "author1",
+		"homepage": "http://example.com",
+		"license": "AGPL-3.0",
+		"version": "1.4.0.1",
+		"shortDescription": "",
+		"description": "This is line 1.\nLine 2.",
+		"url": "https://example.com/not/a/real/plugin.zip",
+		"iconUrl": "https://example.com/not/a/real/plugin.zip"
+	}
+]""".replace("\t", "  ")
 
 
 class MyHandler(SimpleHTTPRequestHandler):
