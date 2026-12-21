@@ -39,7 +39,6 @@ OptionalInputDialogPanel *OptionalInputDialogPanel::RequestDoubleWithValidation(
 {
 	DialogInit init;
 	init.hasInputType = DOUBLE;
-	init.buttonOne.doubleFun = std::move(fun);
 	init.buttonOne.validateDoubleFun = std::move(validate);
 	init.message = std::move(message);
 	if(initialValue.has_value())
