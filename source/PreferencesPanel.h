@@ -85,6 +85,7 @@ private:
 
 	// Callbacks related to managing controls profiles.
 	void SaveControls(const std::string &profileName);
+
 	bool CanSave(const std::string &profileName);
 	bool RequestSaveControls(const std::string& profileName);
 	bool DiscardControlChanges(const std::string &profileName);

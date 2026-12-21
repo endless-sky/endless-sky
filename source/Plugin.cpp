@@ -21,13 +21,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <mutex>
 using namespace std;
 
-namespace {
-
-
-	// Keep track of plugins that are undergoing download/file operations to avoid doubling up on activity.
-	mutex busyPluginsMutex;
-	set<string> busyPlugins;
-}
 // Checks if there are any dependencies of any kind.
 bool Plugin::PluginDependencies::IsEmpty() const
 {
@@ -196,14 +189,6 @@ const string &Plugin::Name() const
 bool Plugin::IsValid() const
 {
 	return !name.empty();
-}
-
-
-
-bool Plugin::IsDownloading() const
-{
-	lock_guard<mutex> guard(busyPluginsMutex);
-	return busyPlugins.contains(name);
 }
 
 

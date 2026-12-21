@@ -91,4 +91,5 @@ public:
 	static std::string DeletePlugin(const std::string &name);
 
 	static bool Download(const std::string &url, const std::filesystem::path &location);
+	static bool IsDownloading(const std::string &pluginName);
 };

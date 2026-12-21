@@ -292,15 +292,13 @@ void PreferencesPanel::Step()
 	}
 
 	// Dialog Panel Pop-up strategy:
-	//  - Remainder still downloading:
-	//    If "Downloading..." dialog was still displayed (i.e. had not been dismissed by the user)
-	//    Then: it will be updated with the remaining data (if none, simply dismissed)
-	//  - Successful downloads
-	//  - Failed download events:
-	//    If there are any failed downloads, offer a dialog to re-attempt all downloads.
-	//  Thus, the dialog stack will be: Downloading / Success / Retry stacked until each has been dismissed.
+	//  - If "Downloading..." dialog has not been dismissed by the user, and there is a change,
+	//    it will be updated to reflect the remaining in-progress downloads.
+	//  - When a plugin library index is successful, display all successful downloads that have
+	//    not yet been acknowledged
+	//  - If there are any failed downloads, offer a dialog to re-attempt failed downloads.
 
-	// An OK dialog for any unexpected errors:
+	// There exist a path, above, which may capture other errors, display those as they happen:
 	if(!message.empty())
 	{
 		GetUI().Push(DialogPanel::Info(message));
@@ -309,7 +307,7 @@ void PreferencesPanel::Step()
 
 	// When the in-progress dialog hasn't already been dismissed, update it when changes are detected.
 	// Note: this serves to auto-dismiss as the urls are processed as well.
-	if(!failedDownloads.empty() || !finishedDownloads.empty())
+	if(downloadsInProgressDialog && (!failedDownloads.empty() || !finishedDownloads.empty()))
 		ShowDownloadingMessage();
 
 	// Update the success message with any new finished downloads.
@@ -1273,7 +1271,7 @@ void PreferencesPanel::DrawPluginInstalls()
 		Color color;
 
 		const Sprite *sprite;
-		if(plugin.IsDownloading())
+		if(PluginManager::IsDownloading(plugin.name))
 		{
 			color = Color::Multiply(step / 50. + .25, bright);
 			sprite = SpriteSet::Get("ui/expanded");
@@ -1304,7 +1302,7 @@ void PreferencesPanel::DrawPluginInstalls()
 		// Only include the zone as clickable if it's within the drawing area.
 		bool displayed = table.GetPoint().Y() > pluginListClip->Top() - 20 &&
 			table.GetPoint().Y() < pluginListClip->Bottom() - table.GetRowBounds().Height() + 20;
-		if(displayed && !plugin.IsDownloading())
+		if(displayed && !PluginManager::IsDownloading(plugin.name))
 		{
 			if(plugin.outdated || !installedPlugin)
 			{
@@ -1641,7 +1639,8 @@ void PreferencesPanel::SaveControls(const string &profileName)
 
 
 
-bool PreferencesPanel::CanSave(const string &profileName) {
+bool PreferencesPanel::CanSave(const string &profileName)
+{
 	// Return false if the profileName isn't a valid file name.
 	// Default profile names contain a : which is an invalid character, so we automatically
 	// prevent players from saving profiles matching a default name with this method.

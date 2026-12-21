@@ -664,6 +664,14 @@ bool PluginManager::Download(const string &url, const filesystem::path &location
 
 
 
+bool PluginManager::IsDownloading(const std::string &pluginName) {
+	{
+		lock_guard<mutex> guard(busyPluginsMutex);
+		return busyPlugins.contains(pluginName);
+	}
+}
+
+
 // consider the urls as an object unto itlself so far has been
 // map, but we cna't write to game resoursecxs... can we...
 // ugh. // TODO
