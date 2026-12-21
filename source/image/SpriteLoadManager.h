@@ -64,7 +64,7 @@ private:
 	// previously, unload the least recently seen image.
 	static void LoadLandscape(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
 	// Load a stellar object. Stellar objects remain loaded for 100 in-game days.
-	static void LoadSystemObject(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
+	static void LoadSystemAsset(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
 	// Load a ship or outfit thumbnail. Stellar objects remain loaded for 100 in-game days.
 	static void LoadThumbnail(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
 	// Load a starting scenario, conversation, or logbook scene.
@@ -72,5 +72,5 @@ private:
 	static void LoadScene(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
 	// A catch-all for loading effects, projectiles, ships, and other related assets.
 	// These assets remain loaded for 100 in-game days.
-	static void LoadAsset(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
+	static void LoadMiscAsset(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
 };
