@@ -670,12 +670,14 @@ def check_class_forward_declarations(sanitized_lines, original_lines, file):
 	return errors, warnings
 
 
-
-# Checks that .cpp files contain `using namespace std;` and don't use unnecessary std:: prefixes.
-# sanitized_lines: the lines of the file, without the line separators and the contents of strings and comments
-# file_path: the path to the file
-# Returns a tuple of errors and warnings.
 def check_std_namespace(sanitized_lines: list[str], file_path: str) -> tuple[list[Error], list[Warning]]:
+	"""
+	Checks that .cpp files contain `using namespace std;` and don't use unnecessary std:: prefixes.
+
+	:param sanitized_lines: The lines of the file, without the line separators and the contents of strings and comments.
+	:param file_path: The path to the file being parsed.
+	:return: A tuple of errors and warnings.
+	"""
 	errors: list[Error] = []
 	warnings: list[Warning] = []
 
