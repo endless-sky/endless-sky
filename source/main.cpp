@@ -647,7 +647,9 @@ void GameLoop(PlayerInfo &player, TaskQueue &queue, const Conversation &conversa
 			// Tell all the panels to step forward, then draw them.
 			(menuPanels.IsEmpty() ? gamePanels : menuPanels).StepAll();
 			// Process any sprites that are currently loading.
-			SpriteLoadManager::LoadingQueue().ProcessSyncTasks();
+			// When testing, wait for everything to load instead of only uploading
+			// a chunk every frame.
+			SpriteLoadManager::LoadingQueue().FinishAllTasks();
 
 			if(!isHeadless)
 			{
