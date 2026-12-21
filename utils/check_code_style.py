@@ -690,7 +690,10 @@ def check_std_namespace(sanitized_lines: list[str], file_path: str) -> tuple[lis
 	needs_namespace: bool = False
 	has_namespace: bool = False
 	for i, line in enumerate(sanitized_lines):
-		if line.startswith("#include <"):
+		# <cassert> is a standard library, but you don't need to use std:: on the assert function,
+		# so MacOS builds fail with "using directive refers to implicitly-defined namespace 'std'"
+		# if only <cassert> is present (although it does build fine on Linux regardless).
+		if line.startswith("#include <") and not line.endswith("<cassert>"):
 			needs_namespace = True
 			continue
 		if not has_namespace and line == "using namespace std;":
