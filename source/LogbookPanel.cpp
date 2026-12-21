@@ -303,7 +303,7 @@ void LogbookPanel::SelectEntry(const BookEntry &entry)
 		centeredSystem = options.front();
 	else if(options.size() > 1)
 	{
-		auto it = std::next(ranges::find(options, centeredSystem));
+		auto it = next(ranges::find(options, centeredSystem));
 		centeredSystem = it == options.end() ? options.front() : *it;
 	}
 	if(centeredSystem)

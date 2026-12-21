@@ -683,7 +683,7 @@ def check_std_namespace(sanitized_lines: list[str], file_path: str) -> tuple[lis
 
 	# The std:: prefix may only be used with the following:
 	permitted_prefixed: set[str] = {"move", "isnan", "isinf", "as_const", "get", "greater", "divides", "div", "stoull",
-		"copy_n", "exchange", "next", "prev", "begin", "end", "strftime", "chrono", "atomic", "monostate", "nullopt"
+		"copy_n", "exchange", "begin", "end", "strftime", "chrono", "atomic", "monostate", "nullopt"
 	}
 	# This list is open to change.
 
