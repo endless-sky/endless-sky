@@ -685,7 +685,7 @@ def check_std_namespace(sanitized_lines: list[str], file_path: str) -> tuple[lis
 	permitted_prefixed: set[str] = {"move", "isnan", "isinf", "as_const", "get", "greater", "divides", "div", "stoull",
 		"copy_n", "exchange", "next", "prev", "begin", "end", "strftime", "chrono", "atomic", "monostate", "nullopt"
 	}
-	# This list is open to change
+	# This list is open to change.
 
 	has_namespace: bool = False
 	for i, line in enumerate(sanitized_lines):
