@@ -146,14 +146,7 @@ void StarField::SetHaze(const Sprite *sprite, bool allowAnimation)
 {
 	// If no sprite is given, set the default one.
 	if(!sprite)
-	{
 		sprite = SpriteSet::Get("haze/haze");
-		// Make sure that the default haze is loaded in. If a haze sprite was
-		// given, then it will already have been loaded by the Engine.
-		TaskQueue queue;
-		SpriteLoadManager::LoadDeferred(queue, sprite);
-		queue.FinishAllTasks();
-	}
 
 	for(Body &body : haze[0])
 		body.SetSprite(sprite);

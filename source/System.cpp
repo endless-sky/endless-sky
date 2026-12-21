@@ -1201,6 +1201,8 @@ set<const Sprite *> System::WorldAssets(bool onlyObjects) const
 	set<const Sprite *> assets;
 	if(haze)
 		assets.insert(haze);
+	else
+		assets.insert(SpriteSet::Get("haze/haze"));
 	for(const StellarObject &object : objects)
 	{
 		if(!onlyObjects)
