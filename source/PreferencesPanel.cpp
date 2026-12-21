@@ -215,8 +215,8 @@ void PreferencesPanel::Step()
 	queue.ProcessSyncTasks();
 
 	string message = "";
-	string failedDownloads= "";
-	string finishedDownloads= "";
+	string failedDownloads = "";
+	string finishedDownloads = "";
 
 	// Loop over each future, find completed tasks, and if the string is non-empty pop a Dialog to alert the user.
 	auto it = installFeedbacks.begin();
