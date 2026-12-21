@@ -4887,7 +4887,7 @@ void PlayerInfo::RegisterDerivedConditions()
 
 
 
-void PlayerInfo::TriggerEvent(GameEvent event, std::list<DataNode> &eventChanges)
+void PlayerInfo::TriggerEvent(GameEvent event, list<DataNode> &eventChanges)
 {
 	const string &name = event.TrueName();
 	list<DataNode> changes = event.Apply(*this);

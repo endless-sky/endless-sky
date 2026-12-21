@@ -57,13 +57,12 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "windows/WinVersion.h"
 #endif
 
+#include <cassert>
 #include <chrono>
+#include <exception>
+#include <future>
 #include <iostream>
 #include <map>
-
-#include <cassert>
-#include <future>
-#include <exception>
 #include <ranges>
 #include <string>
 

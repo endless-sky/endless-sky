@@ -15,6 +15,7 @@
 
 import glob
 import sys
+from typing import Any
 
 import regex as re
 
@@ -104,7 +105,7 @@ segment_exclude = [re.compile(regex) for regex in [
 	# Matches any visibility modes; these are followed by ':' marks.
 	"^(public|protected|private|default):$"
 ]]
-# Precompiled  helper regexes
+# Precompiled helper regexes
 after_comment = re.compile("[^\\s#]")
 whitespace_only = re.compile("^\\s*$")
 whitespaces = re.compile("\\s+")
@@ -124,19 +125,26 @@ exclude_include_check = ["source/main.cpp"]
 # line: the current line number
 # reason: the reason for the error
 class Error(object):
+	text: str
+	line: int
+	reason: str
 
-	def __init__(self, text, line, reason):
+	def __init__(self, text: str, line: int, reason: str):
 		self.text = text.replace('\n', '').replace('\r', '')
 		self.line = line
 		self.reason = reason
 
-	def __str__(self):
+	def __str__(self) -> str:
 		return f"\tERROR: line {self.line}: {self.reason} in '{self.text}'"
 
-	def __lt__(self, other):
+	def __lt__(self, other: Any) -> bool:
+		if not isinstance(other, Error):
+			return False
 		return self.line < other.line
 
-	def __eq__(self, other):
+	def __eq__(self, other: Any) -> bool:
+		if not isinstance(other, Error):
+			return False
 		return self.line == other.line and self.text == other.text and self.reason == other.reason
 
 	def __hash__(self):
@@ -149,11 +157,14 @@ class Error(object):
 # line: the current line number
 # reason: the reason for the warning
 class Warning(Error):
+	text: str
+	line: int
+	reason: str
 
-	def __init__(self, text, line, reason):
+	def __init__(self, text: str, line: int, reason: str):
 		Error.__init__(self, text, line, reason)
 
-	def __str__(self):
+	def __str__(self) -> str:
 		return f"\tWARNING: line {self.line}: {self.reason} in '{self.text}'"
 
 
@@ -173,6 +184,8 @@ def check_code_style(file, lines):
 
 	join(issues, check_global_format(sanitized_lines, lines, file))
 	join(issues, check_local_format(sanitized_lines, segmented_lines))
+	if "tests/unit/src/" not in file and file.endswith(".cpp"):
+		join(issues, check_std_namespace(sanitized_lines, file))
 
 	return issues
 
@@ -587,7 +600,7 @@ def check_include(sanitized_lines, original_lines, filepath):
 		quote = last_char == '\"'
 
 		# Check the first group
-		if n == 0 and "tests" not in filepath:
+		if n == 0 and "tests" not in filepath and not file.endswith("main.cpp"):
 			if first_group:
 				matches = [re.search(r"^#include.*\W(\w+.h)", original_lines[i]) for i in group]
 				group_includes = [m.group(1) for m in matches]
@@ -657,36 +670,72 @@ def check_class_forward_declarations(sanitized_lines, original_lines, file):
 	return errors, warnings
 
 
-if __name__ == '__main__':
-	errors = 0
-	warnings = 0
 
-	files = []
+# Checks that .cpp files contain `using namespace std;` and don't use unnecessary std:: prefixes.
+# sanitized_lines: the lines of the file, without the line separators and the contents of strings and comments
+# file_path: the path to the file
+# Returns a tuple of errors and warnings.
+def check_std_namespace(sanitized_lines: list[str], file_path: str) -> tuple[list[Error], list[Warning]]:
+	errors: list[Error] = []
+	warnings: list[Warning] = []
+
+	# The std:: prefix may only be used with the following:
+	permitted_prefixed: set[str] = {"move", "isnan", "isinf", "as_const", "get", "greater", "divides", "div", "stoull",
+		"copy_n", "exchange", "next", "prev", "begin", "end", "strftime", "chrono", "atomic", "monostate", "nullopt"
+	}
+	# This list is open to change
+
+	has_namespace: bool = False
+	for i, line in enumerate(sanitized_lines):
+		if not has_namespace and line == "using namespace std;":
+			has_namespace = True
+			continue
+		matches: list[str] = re.findall(r"[^a-zA-Z]std::(\w+)", line)
+		for match in matches:
+			if match not in permitted_prefixed:
+				errors.append(Error(line, i, f"{match} should not be prefixed with std::"))
+
+	if not has_namespace:
+		errors.append(Error(file_path, 0, '.cpp file is missing "using namespace std;"'))
+
+	return errors, warnings
+
+
+
+if __name__ == '__main__':
+	errors: int = 0
+	warnings: int = 0
+
+	files: list[str] = []
 	if len(sys.argv[1:]) > 0:
 		for pattern in sys.argv[1:]:
 			files += glob.glob(pattern, recursive=True)
 	else:
-		files = glob.glob('source/**/*.cpp', recursive=True) + glob.glob('source/**/*.h', recursive=True) + glob.glob('tests/**/*.cpp', recursive=True) + glob.glob('tests/**/*.h', recursive=True)
+		files = glob.glob('../source/**/*.cpp', recursive=True) + glob.glob('../source/**/*.h', recursive=True) + glob.glob('../tests/**/*.cpp', recursive=True) + glob.glob('../tests/**/*.h', recursive=True)
 	files.sort()
 
 	for file in files:
-		f = open(file, "r", newline='')
-		contents = f.readlines()
-		(e, w) = check_code_style(file, contents)
+		with open(file, "r", newline='') as f:
+			contents: list[str] = f.readlines()
 
-		errors += len(e)
-		warnings += len(w)
+			e: list[Error]
+			w: list[Warning]
+			(e, w) = check_code_style(file, contents)
 
-		e = sorted(set(e))
-		w = sorted(set(w))
-		if e or w:
-			print(file)
-			if e:
-				print(*e, sep='\n')
-			if w:
-				print(*w, sep='\n')
+			errors += len(e)
+			warnings += len(w)
+
+			e = sorted(set(e))
+			w = sorted(set(w))
+			if e or w:
+				print(file)
+				if e:
+					print(*e, sep='\n')
+				if w:
+					print(*w, sep='\n')
+
 	print()
-	text = ""
+	text: str = ""
 	if errors > 0:
 		text += "Found " + str(errors) + " formatting " + ("error" if errors == 1 else "errors")
 		if warnings > 0:

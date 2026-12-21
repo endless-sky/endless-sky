@@ -21,6 +21,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "shader/PointerShader.h"
 #include "UI.h"
 
+using namespace std;
+
 
 
 MenuAnimationPanel::MenuAnimationPanel()

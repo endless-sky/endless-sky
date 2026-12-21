@@ -17,6 +17,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <cassert>
 
+using namespace std;
+
 namespace {
 	Uint32 resize = -1;
 	Uint32 adjustText = -1;

@@ -17,7 +17,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "shader/FillShader.h"
 
-
+using namespace std;
 
 namespace {
 	// In units of frames at 60fps, so half a second.

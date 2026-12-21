@@ -412,7 +412,7 @@ string TradingPanel::OutfitSalesMessage(bool sellMinables) const
 	}
 	if(outfitValue.size() == 1)
 		return "Sell " + outfitValue[0].name + " for " + Format::CreditString(profit) + "?";
-	std::ostringstream out;
+	ostringstream out;
 	out << "Sell ";
 	out << Format::CargoString(tonsSold, sellMinables ? "special commodities" : "outfits");
 	out << " for " << Format::CreditString(profit) << '?' << endl;

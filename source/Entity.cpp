@@ -436,7 +436,7 @@ void Entity::DoStatusEffects(bool disabled)
 
 
 
-void Entity::DoStatusSparks(std::vector<Visual> &visuals) const
+void Entity::DoStatusSparks(vector<Visual> &visuals) const
 {
 	// Sparks are only created for entities where the spark has an actual effect.
 	// All entities have hull and heat, so corrosion and burning can always apply.
@@ -498,7 +498,7 @@ void Entity::CreateSparks(vector<Visual> &visuals, const Effect *effect, double 
 
 
 
-int Entity::TakeDamage(std::vector<Visual> &visuals, const DamageDealt &damage, const Government *hitBy)
+int Entity::TakeDamage(vector<Visual> &visuals, const DamageDealt &damage, const Government *hitBy)
 {
 	// Create target effect visuals, if there are any.
 	for(const auto &[effect, count] : damage.GetWeapon().TargetEffects())
