@@ -18,16 +18,20 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Panel.h"
 
 #include "CaptureOdds.h"
+#include "LoadingCircle.h"
+#include "OutfitInfoDisplay.h"
 #include "ScrollBar.h"
 #include "Tooltip.h"
 
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
 class Outfit;
 class PlayerInfo;
+class RenderBuffer;
 class Ship;
 class TextArea;
 
@@ -53,6 +57,10 @@ protected:
 	virtual bool Hover(int x, int y) override;
 	virtual bool Drag(double dx, double dy) override;
 	virtual bool Scroll(double dx, double dy) override;
+
+
+protected:
+	static constexpr int OUTFIT_SIZE = 183;
 
 
 private:
@@ -127,6 +135,8 @@ private:
 	// Handle the keyboard scrolling and selection in the panel list.
 	void DoKeyboardNavigation(SDL_Keycode key);
 
+	void DrawOutfitInfo();
+
 	void AddMessage(const std::string &message);
 
 
@@ -142,6 +152,8 @@ private:
 	ScrollBar scrollBar;
 	Tooltip tooltip;
 
+	// Whether or not the ship can be captured.
+	bool canCapture = false;
 	bool playerDied = false;
 	bool isCapturing = false;
 	bool isFirstCaptureAction = true;
@@ -154,11 +166,16 @@ private:
 	std::string messages;
 	std::shared_ptr<TextArea> messageDisplay;
 
-	// Whether or not the ship can be captured.
-	bool canCapture = false;
-
 	// If the player boarded this ship multiple times, remember how many casualties
 	// occurred on previous boardings.
 	int pastCasualties = 0;
 	int remainingCrew = 0;
+
+	// Details for displaying the selected outfit.
+	std::set<std::string> &collapsed;
+	LoadingCircle loadingCircle;
+	OutfitInfoDisplay outfitInfo;
+	std::shared_ptr<RenderBuffer> outfitInfoBuffer;
+	double outfitScrollOffset = 0.;
+	float step = 0.f;
 };

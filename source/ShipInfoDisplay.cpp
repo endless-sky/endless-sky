@@ -49,6 +49,7 @@ ShipInfoDisplay::ShipInfoDisplay()
 void ShipInfoDisplay::Update(const Ship &ship, const PlayerInfo &player, bool hasFleetCapacity,
 	bool descriptionCollapsed, bool scrollingPanel, bool isSale)
 {
+	this->descriptionCollapsed = descriptionCollapsed;
 	if(isSale)
 		UpdateDescription(ship.Description(), ship.Attributes().Licenses(), true);
 	else
@@ -58,7 +59,7 @@ void ShipInfoDisplay::Update(const Ship &ship, const PlayerInfo &player, bool ha
 		const Ship *definition = GameData::Ships().Get(ship.VariantName());
 		UpdateDescription(definition->Description(), ship.Attributes().Licenses(), true);
 	}
-	UpdateAttributes(ship, player, hasFleetCapacity, descriptionCollapsed, scrollingPanel, isSale);
+	UpdateAttributes(ship, player, hasFleetCapacity, scrollingPanel, isSale);
 	const Depreciation &depreciation = ship.IsYours() ? player.FleetDepreciation() : player.StockDepreciation();
 	UpdateOutfits(ship, player, depreciation);
 
@@ -143,7 +144,7 @@ void ShipInfoDisplay::DrawOutfits(const Point &topLeft) const
 
 
 void ShipInfoDisplay::UpdateAttributes(const Ship &ship, const PlayerInfo &player, bool hasFleetCapacity,
-	bool descriptionCollapsed, bool scrollingPanel, bool isSale)
+	bool scrollingPanel, bool isSale)
 {
 	bool isGeneric = ship.GivenName().empty() || ship.GetPlanet();
 

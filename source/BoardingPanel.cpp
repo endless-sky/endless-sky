@@ -31,9 +31,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Information.h"
 #include "Interface.h"
 #include "Messages.h"
+#include "OutfitInfoDisplay.h"
 #include "PlayerInfo.h"
 #include "Preferences.h"
 #include "Random.h"
+#include "RenderBuffer.h"
 #include "Ship.h"
 #include "ShipEvent.h"
 #include "ShipInfoPanel.h"
@@ -51,6 +53,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 using namespace std;
 
+namespace {
+	// Label for the description field of the detail pane.
+	const string DESCRIPTION = "description";
+}
+
 
 
 // Constructor.
@@ -58,7 +65,9 @@ BoardingPanel::BoardingPanel(PlayerInfo &player, const shared_ptr<Ship> &victim)
 	: player(player), you(player.FlagshipPtr()), victim(victim),
 	tooltip(300, Alignment::LEFT, Tooltip::Direction::DOWN_RIGHT, Tooltip::Corner::BOTTOM_LEFT,
 		GameData::Colors().Get("tooltip background"), GameData::Colors().Get("medium"), true),
-	attackOdds(*you, *victim), defenseOdds(*victim, *you), pastCasualties(player.GetBoardingCasualties(victim))
+	attackOdds(*you, *victim), defenseOdds(*victim, *you), pastCasualties(player.GetBoardingCasualties(victim)),
+	collapsed(player.Collapsed("boarding")),
+	loadingCircle(30.f, 10, 2.)
 {
 	Audio::Pause();
 	// The escape key should close this panel rather than bringing up the main menu.
@@ -132,6 +141,7 @@ BoardingPanel::~BoardingPanel()
 
 void BoardingPanel::Step()
 {
+	step++;
 	scroll.Step();
 }
 
@@ -142,6 +152,7 @@ void BoardingPanel::Draw()
 {
 	// Draw a translucent black scrim over everything beneath this panel.
 	DrawBackdrop();
+	ClearZones();
 
 	// Draw the list of plunder.
 	const Interface *boarding = GameData::Interfaces().Get("boarding");
@@ -257,13 +268,116 @@ void BoardingPanel::Draw()
 			Format::Number(defenseOdds.DefenderCasualties(vCrew, crew), 1, false));
 	}
 
+	if(selected >= 0 && static_cast<unsigned>(selected) < plunder.size() && plunder[selected].GetOutfit())
+		info.SetCondition("has selection");
+
+	DrawOutfitInfo();
 	boarding->Draw(info, this);
 	// Make sure the tooltip is drawn on top of the plunder list.
 	tooltip.Draw();
+	outfitInfo.DrawTooltips();
 
 	const Rectangle plunderListScrollbar = boarding->GetBox("plunder table: scrollbar");
 	if(scroll.Scrollable())
 		scrollBar.SyncDraw(scroll, plunderListScrollbar.TopRight(), plunderListScrollbar.BottomRight());
+}
+
+
+
+// A modified version of OutfitterPanel::DrawDetails()
+void BoardingPanel::DrawOutfitInfo()
+{
+	if(static_cast<unsigned>(selected) >= plunder.size())
+		return;
+	const BoardingPanel::Plunder &item = plunder[selected];
+	const Outfit *selectedOutfit = item.GetOutfit();
+	if(!selectedOutfit)
+		return;
+
+	outfitInfo.Update(*selectedOutfit, player, false, collapsed.contains(DESCRIPTION));
+
+	const Interface *boarding = GameData::Interfaces().Get("boarding");
+	const Rectangle outfitPane = boarding->GetBox("outfit description pane");
+
+	const Rectangle outfitPaneBackground = boarding->GetBox("outfit description pane background");
+	FillShader::Fill(outfitPaneBackground, *GameData::Colors().Get("panel background"));
+	if(outfitPane.Contains(hoverPoint))
+		outfitInfo.Hover(hoverPoint);
+	else
+		outfitInfo.ClearHover();
+
+	const Drawable &thumbnail = selectedOutfit->Thumbnail();
+	const Sprite *thumbnailSprite = thumbnail.GetSprite();
+	const float tileSize = thumbnailSprite
+		? max(thumbnailSprite->Height(), static_cast<float>(OUTFIT_SIZE))
+		: static_cast<float>(OUTFIT_SIZE);
+	double descriptionOffset = outfitInfo.DescriptionHeight();
+	double bufferHeight = tileSize +
+		descriptionOffset +
+		outfitInfo.RequirementsHeight() +
+		outfitInfo.AttributesHeight();
+
+	// Add a blank area at the bottom if the pane is scrollable.
+	bufferHeight += bufferHeight > outfitPane.Height() ? 30. : 0.;
+
+	if(!outfitInfoBuffer)
+		outfitInfoBuffer = make_unique<RenderBuffer>(Point{outfitPane.Width(), bufferHeight});
+	auto target = outfitInfoBuffer->SetTarget();
+
+	outfitInfo.SetOffset(Point(
+		outfitPane.Center().X(),
+		outfitPane.Top() + outfitInfoBuffer->Height() / 2. - outfitScrollOffset
+	));
+
+	const Point thumbnailCenter(3.5, outfitInfoBuffer->Top() + static_cast<int>(tileSize / 2));
+	const Point startPoint(outfitInfoBuffer->Left() + 5., outfitInfoBuffer->Top() + tileSize);
+
+	const Sprite *background = SpriteSet::Get("ui/outfitter unselected");
+	SpriteShader::Draw(background, thumbnailCenter);
+	if(thumbnailSprite)
+	{
+		if(thumbnailSprite->IsLoaded())
+		{
+			thumbnail.UnpauseAnimation();
+			SpriteShader::Draw(thumbnailSprite, thumbnailCenter, thumbnail.Zoom(), nullptr, thumbnail.GetFrame(step));
+		}
+		else if(thumbnailSprite->HasDimensions())
+			loadingCircle.Draw(thumbnailCenter);
+	}
+
+	if(descriptionOffset)
+	{
+		const Point descriptionDimensions(outfitPane.Width() - 2., descriptionOffset);
+		const Point descriptionCenter(3., outfitInfoBuffer->Top() + descriptionOffset / 2 + bufferHeight / 2 -
+			outfitScrollOffset + 10.);
+		Rectangle clickBounds(outfitPane.Center() + descriptionCenter, descriptionDimensions);
+
+		outfitInfo.DrawDescription(startPoint);
+
+		if(clickBounds.Overlaps(outfitPane))
+			AddZone(
+				Rectangle::WithCorners(
+					Point{clickBounds.Left(), max(clickBounds.Top(), outfitPane.Top())},
+					Point{clickBounds.Right(), min(clickBounds.Bottom(), outfitPane.Bottom())}),
+				[this]() {
+					outfitInfoBuffer.reset();
+					outfitScrollOffset = 0.;
+					if(collapsed.contains(DESCRIPTION))
+						collapsed.erase(DESCRIPTION);
+					else
+						collapsed.insert(DESCRIPTION);
+				}
+			);
+	}
+
+	const Point requirementsPoint(startPoint.X(), startPoint.Y() + descriptionOffset);
+	const Point attributesPoint(startPoint.X(), requirementsPoint.Y() + outfitInfo.RequirementsHeight());
+	outfitInfo.DrawRequirements(requirementsPoint);
+	outfitInfo.DrawAttributes(attributesPoint);
+
+	target.Deactivate();
+	outfitInfoBuffer->SetFadePadding(15.f, 15.f);
+	outfitInfoBuffer->Draw(outfitPane.Center(), outfitPane.Dimensions(), Point{0., outfitScrollOffset});
 }
 
 
@@ -429,7 +543,11 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 		{
 			plunder.erase(plunder.begin() + selected);
 			if(!plunder.empty() && selected == static_cast<int>(plunder.size()))
+			{
 				--selected;
+				outfitInfoBuffer.reset();
+				outfitScrollOffset = 0.;
+			}
 			scroll.SetMaxValue(max(0., 20. * plunder.size()));
 		}
 		else
@@ -639,6 +757,10 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 // Handle mouse clicks.
 bool BoardingPanel::Click(int x, int y, MouseButton button, int clicks)
 {
+	const Point clickPoint(x, y);
+	if(ZoneClick(clickPoint))
+		return true;
+
 	if(scroll.Scrollable() && scrollBar.SyncClick(scroll, x, y, button, clicks))
 		return true;
 
@@ -655,7 +777,11 @@ bool BoardingPanel::Click(int x, int y, MouseButton button, int clicks)
 		// area above the first item is not also clickable.
 		unsigned index = (y + scroll.AnimatedValue() - plunderTableInner.Top() + 20) / 20;
 		if(index > 0 && index <= plunder.size())
+		{
 			selected = index - 1;
+			outfitInfoBuffer.reset();
+			outfitScrollOffset = 0.;
+		}
 	}
 
 	return true;
@@ -671,12 +797,24 @@ bool BoardingPanel::Hover(int x, int y)
 
 
 
-// Allow dragging of the plunder list.
+// Allow scrolling by dragging a scrollable area.
 bool BoardingPanel::Drag(double dx, double dy)
 {
+	// Outfit info panel.
+	const Interface *boarding = GameData::Interfaces().Get("boarding");
+	const Rectangle outfitPane = boarding->GetBox("outfit description pane");
+	if(outfitPane.Contains(hoverPoint))
+	{
+		double maxOffset = outfitInfoBuffer ? outfitInfoBuffer->Height() - outfitPane.Height() : 0.;
+		outfitScrollOffset = std::clamp(outfitScrollOffset - dy, 0., maxOffset);
+		return true;
+	}
+
+	// Plunder list scroll bar.
 	if(scroll.Scrollable() && scrollBar.SyncDrag(scroll, dx, dy))
 		return true;
 
+	// Plunder list can be drag-scrolled from anywhere else in the panel.
 	scroll.Set(scroll - dy);
 	return true;
 }
@@ -887,6 +1025,7 @@ bool BoardingPanel::CanAttack() const
 // Handle the keyboard scrolling and selection in the panel list.
 void BoardingPanel::DoKeyboardNavigation(SDL_Keycode key)
 {
+	int original = selected;
 	// Scrolling the list of plunder.
 	if(key == SDLK_PAGEUP || key == SDLK_PAGEDOWN)
 		// Keep one of the previous items onscreen while paging through.
@@ -903,6 +1042,11 @@ void BoardingPanel::DoKeyboardNavigation(SDL_Keycode key)
 			++selected;
 	}
 	selected = max(0, min(static_cast<int>(plunder.size() - 1), selected));
+	if(selected != original)
+	{
+		outfitInfoBuffer.reset();
+		outfitScrollOffset = 0.;
+	}
 
 	// Scroll down at least far enough to view the current item.
 	double minimumScroll = max(0., 20. * selected - 200.);
