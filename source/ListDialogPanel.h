@@ -88,10 +88,6 @@ private:
 	std::string title;
 	std::vector<std::string> options;
 
-	// Height will resolve to a number of extensionCount middle panels and is not exact.
-	int height = 100;
-	int forceWide = false;
-
 	Rectangle selectionListBox;
 
 	int inputIndex = 0;
