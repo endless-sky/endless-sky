@@ -23,7 +23,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Logger.h"
 #include "data_structures/OrderedSet.h"
 #include "Plugin.h"
-#include "data_structures/Set.h"
 #include "TaskQueue.h"
 
 #include <curl/curl.h>
@@ -53,6 +52,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 using namespace std;
 
+// TODO: add "Enable Plugin Library" to preferences, default to enabled.
+
 namespace {
 	OrderedSet<pair<PluginManager::Source, PluginManager::Status>> pluginListUrls;
 
@@ -63,6 +64,10 @@ namespace {
 	// A list of plugins that can be installed from the online library.
 	mutex onlinePluginsMutex;
 	OrderedSet<Plugin> onlinePlugins;
+
+	// Keep track of plugins that are undergoing download/file operations to avoid doubling up on activity.
+	mutex busyPluginsMutex;
+	set<string> busyPlugins;
 
 	void LoadSettingsFromFile(const filesystem::path &path)
 	{
@@ -83,10 +88,6 @@ namespace {
 				}
 		}
 	}
-
-	// Keep track of plugins that are undergoing download/file operations to avoid doubling up on activity.
-	mutex busyPluginsMutex;
-	set<string> busyPlugins;
 
 	// Shorthand method for returning future<string> values.
 	future<string> FutureString(const string &value)
@@ -636,6 +637,9 @@ bool PluginManager::Download(const string &url, const filesystem::path &location
 	curl_easy_setopt(curl, CURLOPT_WRITEDATA, out);
 	bool keep = true;
 
+	// TODO: PluginManager::Download is called in an async task. Long running requests will block the ability to close
+	//  the Preferences Panel. Test with ttests/helpers/plugin_library_test_server.py by adding a plugin library URL
+	//  such as http://localhost:2639/slow/20.json
 	CURLcode result = curl_easy_perform(curl);
 	if(result != CURLE_OK)
 		Logger::Log(string("curl_easy_perform() failed: ") + curl_easy_strerror(result),
@@ -672,15 +676,3 @@ bool PluginManager::IsDownloading(const std::string &pluginName) {
 		return busyPlugins.contains(pluginName);
 	}
 }
-
-
-// consider the urls as an object unto itlself so far has been
-// map, but we cna't write to game resoursecxs... can we...
-// ugh. // TODO
-
-// [                  ]
-// [                  ]  (double-click is also Edit)
-// [                  ]
-// Delete / Edit / Done
-
-// add Library enable to prefrences

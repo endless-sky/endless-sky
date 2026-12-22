@@ -1,5 +1,25 @@
 #!/usr/bin/env python
 
+"""
+This is a test server for testing the plugin library url-fetching code.
+
+Features:
+	Only feature is the /slow URI which provides delayed responses.
+	Live servers plugin list servers were used for other testing.
+
+Usage:
+
+1. Run this server:
+	python plugin_library_test_server.py
+	On Linux the following also works:
+	./plugin_library_test_server.py
+2. Add test URLs to the plugin library manager such as the following:
+	# Note the number is the number of seconds to delay the response by
+	http://localhost:2639/slow/20.json
+	http://localhost:2639/slow/1.json
+	http://localhost:2639/slow/0.json
+"""
+
 import re
 import socketserver
 import time

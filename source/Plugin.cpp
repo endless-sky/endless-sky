@@ -18,7 +18,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/Format.h"
 #include "Logger.h"
 
-#include <mutex>
 using namespace std;
 
 // Checks if there are any dependencies of any kind.

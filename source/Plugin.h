@@ -15,11 +15,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "data_structures/LockedOrderedSet.h"
 #include "TaskQueue.h"
 
 #include <filesystem>
-#include <future>
 #include <set>
 #include <string>
 #include <vector>
@@ -33,6 +31,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 //    - Updated version available (plugin installed, update available)
 //    - Plugin available for install and not installed yet at all
 //    - On install: mark desired state as enabled
+// TODO: if a plugin zip is corrupted and doesn't load, we should indicate as such.
 class Plugin {
 public:
 	class PluginDependencies {
@@ -84,7 +83,8 @@ protected:
 	std::filesystem::path path;
 	// The about text, if any, of this plugin.
 	std::string description;
-	// The version of this plugin, important if it has been installed over ES.
+	// The version of this plugin, important if it has been installed via the plugin manager library at it is used in
+	// comparison against the current library version of the same plugin.
 	std::string version = "???";
 	// The set of tags which are used to categorize the plugin.
 	std::set<std::string> tags;
@@ -105,7 +105,7 @@ protected:
 
 	// Whether this plugin is in use, i.e. if it was loaded by the game on this start-up.
 	bool inUse = true;
-	// TODO: if a plugin zip is corrupted and doesn't load, we should indicate as such.
+
 	// The desired state of the plugin on the next game start, true = enabled.
 	bool desiredState = true;
 
