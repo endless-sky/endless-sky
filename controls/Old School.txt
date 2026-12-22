@@ -1,35 +1,35 @@
-"Show main menu" 27
-"Forward thrust" 1073741906
-"Turn left" 1073741904
-"Turn right" 1073741903
-"Auto steer" 101
-"Reverse" 1073741905
-"Fire primary weapon" 9
-"Fire secondary weapon" 113
-"Select secondary weapon" 119
-"Land on planet / station" 108
-"Board selected ship" 98
-"Talk to selected ship" 116
-"Scan selected ship" 115
-"Initiate hyperspace jump" 106
-"Select next ship" 110
-"Select nearest hostile ship" 114
-"Select nearest asteroid" 118
-"Deploy / recall fighters" 100
-"Fire afterburner" 97
-"Toggle cloaking device" 99
-"View star map" 109
-"View player info" 105
-"View message log" 47
-"Toggle fullscreen" 1073741892
-"Toggle fast-forward" 1073741881
-"Pause" 112
-"Toggle performance info" 1073741884
-"Show help" 1073741882
-"Fleet: Fight my target" 102
-"Fleet: Toggle hold fire" 121
-"Fleet: Gather around me" 103
-"Fleet: Hold position" 104
-"Fleet: Toggle ammo usage" 117
-"Fleet: Harvest flotsam" 122
-"Mouse turning (hold)" 1073742050
+"Show main menu" 41
+"Forward thrust" 82
+"Turn left" 80
+"Turn right" 79
+Reverse 81
+"Mouse turning (hold)" 226
+"Fire primary weapon" 43
+"Fire secondary weapon" 20
+"Select secondary weapon" 26
+"Land on planet / station" 15
+"Board selected ship" 5
+"Talk to selected ship" 23
+"Scan selected ship" 22
+"Initiate hyperspace jump" 13
+"Select next ship" 17
+"Select nearest hostile ship" 21
+"Select nearest asteroid" 25
+"Deploy / recall fighters" 7
+"Fire afterburner" 4
+"Toggle cloaking device" 6
+"View star map" 16
+"View player info" 12
+"View message log" 56
+"Toggle fullscreen" 68
+"Toggle fast-forward" 57
+"Show help" 58
+Pause 19
+"Toggle performance info" 60
+"Fleet: Fight my target" 9
+"Fleet: Toggle hold fire" 28
+"Fleet: Gather around me" 10
+"Fleet: Hold position" 11
+"Fleet: Harvest flotsam" 29
+"Fleet: Toggle ammo usage" 24
+"Auto steer" 8
