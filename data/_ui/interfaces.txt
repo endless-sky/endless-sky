@@ -18,8 +18,10 @@ color "active" .75 .75 .75 0.
 color "inactive" .25 .25 .25 0.
 
 # Colors generally used for drawing text or lines.
+color "white" 1. 1. 1. 0.
 color "bright" .75 .75 .75 0.
 color "medium" .5 .5 .5 0.
+color "med-dim" .375 .375 .375 0.
 color "dim" .25 .25 .25 0.
 color "dimmer" .18 .18 .18 0.
 color "faint" .1 .1 .1 0.
@@ -223,10 +225,9 @@ color "map route error shadow" 0. 0. 0. 1.
 color "wormholes: Ember Waste" .7 .1 .3
 color "wormholes: beyond Patir" .19 .27 .69
 
-# Color of warning message when users enable or disable plugins via in-game UI.
-color "plugin reload required" .75 .1 .1 0.
-
-
+# Colors used in the plugin panel
+color "plugin reload required" .75 .1 .1
+color "plugin outdated" .75 .75 .5
 
 interface "performance info"
 	anchor top left
