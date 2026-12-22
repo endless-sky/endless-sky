@@ -72,7 +72,7 @@ public:
 	int CreditScore() const;
 	// Get the total amount owed for a specific type of mortgage, or all
 	// mortgages if a blank string is provided.
-	int64_t TotalDebt(const std::string &type = "") const;
+	int64_t TotalDebt(std::optional<Mortgage::Type> type = std::nullopt) const;
 
 
 private:
