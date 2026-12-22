@@ -560,8 +560,7 @@ void Preferences::Init()
 		// Get the mouse location prior to updating the zoom.
 		Point mouse = UI::GetMouse();
 
-		int newZoom = 100;
-		Screen::SetZoom(newZoom);
+		Screen::SetZoom(100);
 
 		// Convert the old UI mouse coordinates to raw window coordinates at the new zoom level.
 		Point point = mouse * Screen::Zoom() / 100.;
