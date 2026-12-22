@@ -24,7 +24,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Date.h"
 #include "Depreciation.h"
 #include "EsUuid.h"
-#include "ExclusiveItem.h"
+#include "data_structures/ExclusiveItem.h"
 #include "GameEvent.h"
 #include "Minable.h"
 #include "Mission.h"

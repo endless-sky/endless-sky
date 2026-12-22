@@ -18,7 +18,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "FleetCargo.h"
 #include "Personality.h"
 #include "Variant.h"
-#include "WeightedList.h"
+#include "data_structures/WeightedList.h"
 
 #include <cstdint>
 #include <list>

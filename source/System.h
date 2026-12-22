@@ -18,9 +18,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Point.h"
 #include "RaidFleet.h"
 #include "RandomEvent.h"
-#include "Set.h"
+#include "data_structures/Set.h"
 #include "StellarObject.h"
-#include "WeightedList.h"
+#include "data_structures/WeightedList.h"
 
 #include <optional>
 #include <set>

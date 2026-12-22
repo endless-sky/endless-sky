@@ -78,6 +78,9 @@ public:
 	bool RequiresBribe() const;
 	// Whether the player is able to access this port after landing.
 	bool CanAccess() const;
+	// If this port is friendly to the player and a payment is required to land,
+	// controls whether the payment is considered a "bribe" if true or a "landing fee" if false.
+	bool LandingPaymentIsBribe() const;
 
 	// Get all the possible sources that can get recharged at this port.
 	int GetRecharges(bool isPlayer = true) const;
@@ -115,6 +118,8 @@ private:
 	ConditionSet toAccess;
 	std::map<int, ConditionSet> toRecharge;
 	std::map<int, ConditionSet> toService;
+
+	bool landingPaymentIsBribe = false;
 
 	// Whether this port has news.
 	bool hasNews = false;

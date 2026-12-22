@@ -361,6 +361,9 @@ void Preferences::Init()
 			speed = min(60, speed + 10);
 		SetScrollSpeed(speed);
 	});
+	settings[SCROLL_SPEED].SetResetPrefFunc([]() -> void {
+		SetScrollSpeed(60);
+	});
 
 	settings[SCREEN_MAXIMIZED] = Setting::OnOff("Screen maximized", false);
 	settings[SHIP_HIGHLIGHTS] = Setting::List("Highlight ships", {"off", "flagship", "owned ships", "all"}, 0);
@@ -379,6 +382,11 @@ void Preferences::Init()
 	settings[STATUS_OVERLAYS_ALL].SetOnToggleFunc([](UI *) -> void {
 		Preferences::CycleStatusOverlays(Preferences::OverlayType::ALL);
 	});
+	settings[STATUS_OVERLAYS_ALL].SetResetPrefFunc([]() -> void {
+		// The reset behavior is shared across all status overlays.
+		while(Preferences::StatusOverlaysState(OverlayType::ALL) != OverlayState::OFF)
+			Preferences::CycleStatusOverlays(OverlayType::ALL);
+	});
 
 	settings[STATUS_OVERLAYS_FLAGSHIP] = Setting::Unique("   Show flagship overlay");
 	settings[STATUS_OVERLAYS_FLAGSHIP].SetDisplayFunc([]() -> pair<string, bool> {
@@ -388,6 +396,11 @@ void Preferences::Init()
 	});
 	settings[STATUS_OVERLAYS_FLAGSHIP].SetOnToggleFunc([](UI *ui) -> void {
 		Preferences::CycleStatusOverlays(Preferences::OverlayType::FLAGSHIP);
+	});
+	settings[STATUS_OVERLAYS_FLAGSHIP].SetResetPrefFunc([]() -> void {
+		// The reset behavior is shared across all status overlays.
+		while(Preferences::StatusOverlaysState(OverlayType::ALL) != OverlayState::OFF)
+			Preferences::CycleStatusOverlays(OverlayType::ALL);
 	});
 
 	settings[STATUS_OVERLAYS_ESCORT] = Setting::Unique("   Show escort overlays");
@@ -399,6 +412,11 @@ void Preferences::Init()
 	settings[STATUS_OVERLAYS_ESCORT].SetOnToggleFunc([](UI *) -> void {
 		Preferences::CycleStatusOverlays(Preferences::OverlayType::ESCORT);
 	});
+	settings[STATUS_OVERLAYS_ESCORT].SetResetPrefFunc([]() -> void {
+		// The reset behavior is shared across all status overlays.
+		while(Preferences::StatusOverlaysState(OverlayType::ALL) != OverlayState::OFF)
+			Preferences::CycleStatusOverlays(OverlayType::ALL);
+	});
 
 	settings[STATUS_OVERLAYS_ENEMY] = Setting::Unique("   Show enemy overlays");
 	settings[STATUS_OVERLAYS_ENEMY].SetDisplayFunc([]() -> pair<string, bool> {
@@ -409,6 +427,11 @@ void Preferences::Init()
 	settings[STATUS_OVERLAYS_ENEMY].SetOnToggleFunc([](UI *) -> void {
 		Preferences::CycleStatusOverlays(Preferences::OverlayType::ENEMY);
 	});
+	settings[STATUS_OVERLAYS_ENEMY].SetResetPrefFunc([]() -> void {
+		// The reset behavior is shared across all status overlays.
+		while(Preferences::StatusOverlaysState(OverlayType::ALL) != OverlayState::OFF)
+			Preferences::CycleStatusOverlays(OverlayType::ALL);
+	});
 
 	settings[STATUS_OVERLAYS_NEUTRAL] = Setting::Unique("   Show neutral overlays");
 	settings[STATUS_OVERLAYS_NEUTRAL].SetDisplayFunc([]() -> pair<string, bool> {
@@ -418,6 +441,11 @@ void Preferences::Init()
 	});
 	settings[STATUS_OVERLAYS_NEUTRAL].SetOnToggleFunc([](UI *) -> void {
 		Preferences::CycleStatusOverlays(Preferences::OverlayType::NEUTRAL);
+	});
+	settings[STATUS_OVERLAYS_NEUTRAL].SetResetPrefFunc([]() -> void {
+		// The reset behavior is shared across all status overlays.
+		while(Preferences::StatusOverlaysState(OverlayType::ALL) != OverlayState::OFF)
+			Preferences::CycleStatusOverlays(OverlayType::ALL);
 	});
 
 	settings[TEXT_ALIGNMENT] = Setting::List("Text alignment", {"left", "center", "right", "justified"}, 3, true);
@@ -443,6 +471,10 @@ void Preferences::Init()
 		else
 			steps = min(120, steps + 20);
 		SetTooltipActivation(steps);
+		CustomEvents::SendTooltipUpdate();
+	});
+	settings[TOOLTIP_ACTIVATION_TIME].SetResetPrefFunc([]() -> void {
+		SetTooltipActivation(60);
 		CustomEvents::SendTooltipUpdate();
 	});
 
@@ -522,6 +554,17 @@ void Preferences::Init()
 		point += .5 * Point(Screen::RawWidth(), Screen::RawHeight());
 		SDL_WarpMouseInWindow(nullptr, point.X(), point.Y());
 	});
+	settings[ZOOM_FACTOR_MAIN].SetResetPrefFunc([]() -> void {
+		// Get the mouse location prior to updating the zoom.
+		Point mouse = UI::GetMouse();
+
+		Screen::SetZoom(100);
+
+		// Convert the old UI mouse coordinates to raw window coordinates at the new zoom level.
+		Point point = mouse * Screen::Zoom() / 100.;
+		point += .5 * Point(Screen::RawWidth(), Screen::RawHeight());
+		SDL_WarpMouseInWindow(nullptr, point.X(), point.Y());
+	});
 
 	settings[ZOOM_FACTOR_VIEW] = Setting::Unique("View zoom factor");
 	settings[ZOOM_FACTOR_VIEW].SetDisplayFunc([]() -> pair<string, bool> {
@@ -538,6 +581,9 @@ void Preferences::Init()
 			ZoomViewOut();
 		else
 			ZoomViewIn();
+	});
+	settings[ZOOM_FACTOR_VIEW].SetResetPrefFunc([]() -> void {
+		zoomIndex = 4;
 	});
 
 #ifdef _WIN32
@@ -744,6 +790,15 @@ void Preferences::Set(const string &name, bool on)
 	auto it = settings.find(name);
 	if(it != settings.end())
 		it->second.SetIndex(on);
+}
+
+
+
+void Preferences::Reset(const string &name)
+{
+	auto it = settings.find(name);
+	if(it != settings.end())
+		it->second.ResetPref();
 }
 
 

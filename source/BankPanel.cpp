@@ -153,7 +153,7 @@ void BankPanel::Draw()
 		}
 		else
 		{
-			table.Draw(mortgage.Type());
+			table.Draw(mortgage.GetTypeString());
 			table.Draw(Format::AbbreviatedNumber(mortgage.Principal()));
 			table.Draw(mortgage.Interest());
 			table.Draw(mortgage.Term());
