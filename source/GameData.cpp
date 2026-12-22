@@ -224,28 +224,7 @@ void GameData::LoadCommands()
 		}
 		// If this is a fresh install, then use one of the default profiles.
 		else
-		{
-			// Detect what the player's keyboard layout is to determine the best fit for their default controls.
-			switch(Command::DetectKeyboardLayout())
-			{
-				case Command::KeyboardLayout::WASD:
-					Command::LoadSettings(Files::Resources() / "controls" / "New School (WASD).txt",
-						"Default: New School (WASD)");
-					break;
-				case Command::KeyboardLayout::ZQSD:
-					Command::LoadSettings(Files::Resources() / "controls" / "New School (ZQSD).txt",
-						"Default: New School (ZQSD)");
-					break;
-				case Command::KeyboardLayout::WARS:
-					Command::LoadSettings(Files::Resources() / "controls" / "New School (WARS).txt",
-						"Default: New School (WARS)");
-					break;
-				default:
-					Command::LoadSettings(Files::Resources() / "controls" / "Old School (Arrow Keys).txt",
-						"Default: Old School (Arrow Keys)");
-					break;
-			}
-		}
+			Command::LoadSettings(Files::Resources() / "controls" / "Modern (WASD).txt", "Default: Modern (WASD)");
 	}
 	else
 	{

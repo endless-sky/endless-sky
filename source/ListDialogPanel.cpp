@@ -38,9 +38,6 @@ ListDialogPanel::ListDialogPanel(DialogInit &init, const ListDialogInit &listIni
 	: DialogPanel(init), title(listInit.title),
 	hoverFun(listInit.hoverFun), tooltip(listInit.tooltip)
 {
-	// The dialog is only set once on initialization so that updates
-	// to the list don't cause the dialog to resize.
-	height = min<int>(300, max<int>(100, listInit.options.size() * 20 + 40));
 	ListDialogPanel::Resize();
 	UpdateList(listInit.options);
 }
