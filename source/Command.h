@@ -29,9 +29,9 @@ class DataNode;
 // everything the AI wants a ship to do, or all keys the player is holding down.
 class Command {
 public:
-	enum class ProfileType : int {
-		ACTIVE,
-		WORKING
+	enum class ProfileType : int_fast8_t {
+		ACTIVE = 0,
+		WORKING,
 	};
 
 	// Empty command:

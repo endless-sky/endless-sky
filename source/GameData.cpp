@@ -222,9 +222,9 @@ void GameData::LoadCommands()
 			SaveCommands();
 			// Don't delete the old file in case the user goes back to an older version.
 		}
-		// If this is a fresh install, then use the default settings.
+		// If this is a fresh install, then use one of the default profiles.
 		else
-			Command::LoadSettings(Files::Resources() / "controls" / "Old School.txt", "Default: Old School");
+			Command::LoadSettings(Files::Resources() / "controls" / "Modern (WASD).txt", "Default: Modern (WASD)");
 	}
 	else
 	{
