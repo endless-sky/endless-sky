@@ -29,9 +29,9 @@ class DataNode;
 // everything the AI wants a ship to do, or all keys the player is holding down.
 class Command {
 public:
-	enum class ProfileType : int {
-		ACTIVE,
-		WORKING
+	enum class ProfileType : int_fast8_t {
+		ACTIVE = 0,
+		WORKING,
 	};
 
 	// Empty command:
@@ -98,7 +98,7 @@ public:
 	static void Init();
 
 	// Load or save the keyboard preferences.
-	static void LoadSettings(const std::filesystem::path &path, const std::string &name);
+	static void LoadSettings(const std::filesystem::path &path, const std::string &name, bool useScancodes = true);
 	static void SaveSettings(const std::filesystem::path &path);
 	static void SetKey(Command command, int keycode);
 	static void MakeWorkingCopy();

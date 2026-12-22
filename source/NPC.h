@@ -17,7 +17,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "DialogSettings.h"
 #include "EsUuid.h"
-#include "ExclusiveItem.h"
+#include "data_structures/ExclusiveItem.h"
 #include "FleetCargo.h"
 #include "FleetPlacement.h"
 #include "LocationFilter.h"

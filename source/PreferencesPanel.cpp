@@ -394,10 +394,12 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 		selected = 0;
 		selectedItem.clear();
 	}
-	else if((key == 'x' || key == SDLK_DELETE) && (page == CONTROLS))
+	else if((key == 'x' || key == SDLK_DELETE) && (page == CONTROLS || page == SETTINGS))
 	{
-		if(!zones[latest].Value().Has(Command::MENU))
+		if(page == CONTROLS && !zones[latest].Value().Has(Command::MENU))
 			Command::SetKey(zones[latest].Value(), 0);
+		else if(page == SETTINGS && !hoverItem.empty())
+			Preferences::Reset(hoverItem);
 	}
 	else if(key == 'e' && page == CONTROLS)
 		SelectProfile();
@@ -898,7 +900,6 @@ void PreferencesPanel::DrawSettings()
 		"Performance",
 		Preferences::SHOW_PERFORMANCE_METRICS,
 		Preferences::REDUCE_LARGE_GRAPHICS,
-		Preferences::DEFER_LOADING_IMAGES,
 		Preferences::SHIP_OUTLINES_SHOP,
 		Preferences::SHIP_OUTLINES_HUD,
 		"",

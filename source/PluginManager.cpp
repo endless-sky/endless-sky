@@ -21,7 +21,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Files.h"
 #include "text/Format.h"
 #include "Logger.h"
-#include "OrderedSet.h"
+#include "data_structures/OrderedSet.h"
+#include "Plugin.h"
+#include "data_structures/Set.h"
 #include "TaskQueue.h"
 
 #include <curl/curl.h>

@@ -545,6 +545,79 @@ effect "avgi internal"
 	"sound category" "engine"
 
 
+effect "amber running light"
+	sprite "effect/lights/amber"
+		"frame time" 4
+		"delay" 15
+	"lifetime" 1
+
+effect "blue running light"
+	sprite "effect/lights/blue"
+		"frame time" 4
+		"delay" 15
+	"lifetime" 1
+
+effect "cyan running light"
+	sprite "effect/lights/cyan"
+		"frame time" 4
+		"delay" 15
+	"lifetime" 1
+	
+effect "green running light"
+	sprite "effect/lights/green"
+		"frame time" 4
+		"delay" 15
+	"lifetime" 1
+	
+effect "indigo running light"
+	sprite "effect/lights/indigo"
+		"frame time" 4
+		"delay" 15
+	"lifetime" 1
+	
+effect "magenta running light"
+	sprite "effect/lights/magenta"
+		"frame time" 4
+		"delay" 15
+	"lifetime" 1
+	
+effect "orange running light"
+	sprite "effect/lights/orange"
+		"frame time" 4
+		"delay" 15
+	"lifetime" 1
+	
+effect "pink running light"
+	sprite "effect/lights/pink"
+		"frame time" 4
+		"delay" 15
+	"lifetime" 1
+	
+effect "purple running light"
+	sprite "effect/lights/purple"
+		"frame time" 4
+		"delay" 15
+	"lifetime" 1
+	
+effect "red running light"
+	sprite "effect/lights/red"
+		"frame time" 4
+		"delay" 15
+	"lifetime" 1
+	
+effect "white running light"
+	sprite "effect/lights/white"
+		"frame time" 4
+		"delay" 15
+	"lifetime" 1
+
+effect "yellow running light"
+	sprite "effect/lights/yellow"
+		"frame time" 4
+		"delay" 15
+	"lifetime" 1
+
+
 effect "spatial hazard"
 	sprite "effect/jump drive"
 		"no repeat"
