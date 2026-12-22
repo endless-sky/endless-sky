@@ -1559,7 +1559,8 @@ void PreferencesPanel::HandleUp(Uint16 mod)
 		break;
 	case PLUGINS:
 	case LIBRARY:
-		if(mod & KMOD_SHIFT)
+		if(page == PLUGINS && mod & KMOD_SHIFT)
+			// Installed plugin order can be changed on the plugin page, only.
 			selected = PluginManager::Move(selected, -1);
 		else
 			selected = max(0, selected - 1);
@@ -1589,7 +1590,8 @@ void PreferencesPanel::HandleDown(Uint16 mod)
 		break;
 	case PLUGINS:
 	case LIBRARY:
-		if(mod & KMOD_SHIFT)
+		if(page == PLUGINS && mod & KMOD_SHIFT)
+			// Installed plugin order can be changed on the plugin page, only.
 			selected = PluginManager::Move(selected, 1);
 		else
 			selected = min(selected + 1, static_cast<int>(pluginZones.size() - 1));
