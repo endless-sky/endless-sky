@@ -216,8 +216,9 @@ void GameData::LoadCommands()
 		if(Files::Exists(Files::Config() / "keys.txt"))
 		{
 			// Migrate old settings to new.
-			Command::LoadSettings(Files::Config() / "keys.txt", "Migrated Profile");
-			// Save a copy of the old settings to the new location.
+			// The old keys.txt file stored commands by keycode instead of by scancode.
+			Command::LoadSettings(Files::Config() / "keys.txt", "Migrated Profile", false);
+			// Save a copy of the old settings with the new location and format.
 			SaveCommands();
 			// Don't delete the old file in case the user goes back to an older version.
 		}

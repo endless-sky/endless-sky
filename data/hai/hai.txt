@@ -446,6 +446,12 @@ phrase "friendly hai"
 		"We extol the diversity of human spaceship technology. Some of your more primitive engines, however, must try your patience."
 		"We understand that different species have different diets. However, it is still unnerving to know some humans eat squirrels."
 		"Zero-g cricket is a fascinating human sport. Although, we have found it is much more entertaining to play than to watch."
+		"Hai festivals are so entertaining because we use the illusions created by Octopus Jammers."
+		"Human language classes are offered in every Hai school. This particular Hai barely passed. Translation software is great!"
+		"The novelty of human transport vessels makes up for their less than comfortable passenger accommodations. Do you really hang hammocks from your engines?"
+		"Do humans consider banana bread to be a gift or an insult? You should know that this Hai in particular loves acorn cookies."
+		"Using ionic mechanisms for propulsion instead of weaponry is as absurd as using atomic technology for bombs instead of engines."
+		"If you are in need of money, accepting missions in the southern part of Hai space makes for peaceful yet steady work."
 
 phrase "friendly disabled hai"
 	word

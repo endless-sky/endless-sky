@@ -46,8 +46,8 @@ int64_t Mortgage::Maximum(int64_t annualRevenue, int creditScore, double current
 
 
 // Create a new mortgage of the given amount.
-Mortgage::Mortgage(string type, int64_t principal, int creditScore, int term)
-	: type(std::move(type)),
+Mortgage::Mortgage(Type type, int64_t principal, int creditScore, int term)
+	: type(type),
 	principal(principal),
 	interest((600 - creditScore / 2.) * .00001),
 	interestString("0." + to_string(600 - creditScore / 2) + "%"),
@@ -60,8 +60,8 @@ Mortgage::Mortgage(string type, int64_t principal, int creditScore, int term)
 // Create a mortgage with a specific interest rate instead of using the player's
 // credit score. Due to how the class is set up, the interest rate must currently
 // be within the range [0, 1).
-Mortgage::Mortgage(string type, int64_t principal, double interest, int term)
-	: type(std::move(type)),
+Mortgage::Mortgage(Type type, int64_t principal, double interest, int term)
+	: type(type),
 	principal(principal),
 	interest(interest * .01),
 	interestString("0." + to_string(static_cast<int>(1000. * interest)) + "%"),
@@ -83,9 +83,21 @@ Mortgage::Mortgage(const DataNode &node)
 void Mortgage::Load(const DataNode &node)
 {
 	if(node.Size() >= 2)
-		type = node.Token(1);
-	else
-		type = "Mortgage";
+	{
+		const string &value = node.Token(1);
+		if(value == "Mortgage")
+			type = Type::MORTGAGE;
+		else if(value == "Fine")
+			type = Type::FINE;
+		else if(value == "Debt")
+			type = Type::DEBT;
+		else if(value == "Death Benefits")
+			type = Type::DEATH_BENEFITS;
+		else if(value == "Crew Bonuses")
+			type = Type::CREW_BONUSES;
+		else
+			node.PrintTrace("Unrecognized mortgage type. Defaulting to \"Mortgage\".");
+	}
 
 	for(const DataNode &child : node)
 	{
@@ -108,7 +120,7 @@ void Mortgage::Load(const DataNode &node)
 
 void Mortgage::Save(DataWriter &out) const
 {
-	out.Write("mortgage", type);
+	out.Write("mortgage", GetTypeString());
 	out.BeginChild();
 	{
 		out.Write("principal", principal);
@@ -156,9 +168,29 @@ int64_t Mortgage::PayExtra(int64_t amount)
 // The type is "Mortgage" if this is a mortgage you applied for from a bank,
 // "Fine" if this is a fine imposed on you for illegal activities, and
 // "Debt" if this is debt given to you by a mission.
-const string &Mortgage::Type() const
+Mortgage::Type Mortgage::GetType() const
 {
 	return type;
+}
+
+
+
+string Mortgage::GetTypeString() const
+{
+	switch(type)
+	{
+		case Mortgage::Type::MORTGAGE:
+			return "Mortgage";
+		case Mortgage::Type::FINE:
+			return "Fine";
+		case Mortgage::Type::DEBT:
+			return "Debt";
+		case Mortgage::Type::DEATH_BENEFITS:
+			return "Death Benefits";
+		case Mortgage::Type::CREW_BONUSES:
+			return "Crew Bonuses";
+	}
+	return "";
 }
 
 
