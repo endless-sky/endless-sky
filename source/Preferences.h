@@ -206,6 +206,7 @@ public:
 
 	static bool Has(const std::string &name);
 	static void Set(const std::string &name, bool on = true);
+	static void Reset(const std::string &name);
 	static int Toggle(const std::string &name, UI *ui = nullptr);
 	static void Scroll(const std::string &name, double dy);
 
