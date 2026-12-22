@@ -247,7 +247,6 @@ protected:
 
 		InputType hasInputType = STRING;
 
-		// TODO: incorporate this change
 		std::function<bool(const std::string &, char)> filterCharFun;
 
 		bool canCancel = true;
@@ -335,9 +334,7 @@ protected:
 	// The number of extra segments in this dialog.
 	int extensionCount;
 
-	// TODO: what to do with this:
 	std::function<bool(const std::string &, char)> filterCharFun;
-	// TODO: ---- cut ----
 
 	bool allowsFastForward;
 	bool forceWide;

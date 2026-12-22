@@ -385,7 +385,7 @@ DialogPanel::DialogPanel(DialogInit &init)
 	buttonList[1] = std::move(init.buttonTwo);
 	buttonList[2] = std::move(init.buttonThree);
 	buttonList[3] = std::move(init.buttonFour);
-	filterCharFun = move(init.filterCharFun);
+	filterCharFun = std::move(init.filterCharFun);
 	activeButton = init.activeButton;
 	closeButton = init.closeButton;
 	minHeight = init.minHeight;
