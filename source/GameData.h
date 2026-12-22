@@ -17,7 +17,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "CategoryType.h"
 #include "Message.h"
-#include "Set.h"
+#include "data_structures/Set.h"
 #include "Shop.h"
 #include "Swizzle.h"
 #include "Trade.h"
