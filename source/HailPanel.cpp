@@ -211,21 +211,18 @@ void HailPanel::Draw()
 		info.SetCondition("show assist");
 		if(hasLanguage && !ship->IsDisabled())
 		{
-			if(requestedToBribeShip)
-				info.SetCondition("show pay bribe");
+			info.SetString("payment", requestedToBribeShip ? "_Pay _Bribe" : "_Offer _Bribe");
 			if(ship->GetGovernment()->IsEnemy())
-			{
-				if(requestedToBribeShip)
-					info.SetCondition("can pay bribe");
-				else
-					info.SetCondition("can bribe");
-			}
+				info.SetCondition("can bribe");
 			else if(!ship->CanBeCarried() && ship->GetShipToAssist() != player.FlagshipPtr())
 				info.SetCondition("can assist");
 		}
 	}
 	else
 	{
+		const Government *gov = planet->GetGovernment();
+		info.SetString("payment", ((gov && gov->IsEnemy()) || planet->GetPort().LandingPaymentIsBribe()) ? "_Pay _Bribe"
+			: "_Pay Landing Fee");
 		if(!GameData::GetPolitics().HasDominated(planet))
 			info.SetCondition("show dominate");
 		else
@@ -347,7 +344,7 @@ bool HailPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 				SetMessage("You don't seem to be in need of repairs or fuel assistance.");
 		}
 	}
-	else if((key == 'b' || key == 'o') && hasLanguage)
+	else if((key == 'p' || key == 'b' || key == 'o') && hasLanguage)
 	{
 		if(!gov)
 			return true;
@@ -388,7 +385,9 @@ bool HailPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 			else
 			{
 				planet->Bribe();
-				Messages::Add({"You bribed the authorities on " + planet->DisplayName() + " "
+				bool isBribe = (gov && gov->IsEnemy()) || planet->GetPort().LandingPaymentIsBribe();
+				string message = isBribe ? "You bribed the authorities on " : "You paid a landing fee to ";
+				Messages::Add({message + planet->DisplayName() + " "
 					+ Format::CreditString(bribe) + " to permit you to land.",
 					GameData::MessageCategories().Get("normal")});
 			}
