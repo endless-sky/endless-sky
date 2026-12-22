@@ -16,6 +16,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Fleet.h"
 
 #include "DataNode.h"
+#include "Effect.h"
 #include "FormationPattern.h"
 #include "GameData.h"
 #include "Government.h"
@@ -26,6 +27,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Random.h"
 #include "Ship.h"
 #include "ShipJumpNavigation.h"
+#include "image/SpriteSet.h"
 #include "StellarObject.h"
 #include "System.h"
 
@@ -486,6 +488,32 @@ void Fleet::Place(const System &system, Ship &ship)
 int64_t Fleet::Strength() const
 {
 	return variants.Average(mem_fn(&Variant::Strength));
+}
+
+
+
+set<const Sprite *> Fleet::WorldAssets(const System *system) const
+{
+	set<const Sprite *> assets;
+	set<const Ship *> ships;
+	for(const Variant &variant : variants)
+		for(const Ship *ship : variant.Ships())
+			ships.insert(ship);
+	for(const Ship *ship : ships)
+	{
+		set<const Sprite *> shipAssets = ship->WorldAssets();
+		assets.insert(shipAssets.begin(), shipAssets.end());
+	}
+	for(const Outfit *outfit : cargo.PossibleOutfits(system))
+	{
+		if(outfit->FlotsamSprite())
+			assets.insert(outfit->FlotsamSprite());
+		else
+			assets.insert(SpriteSet::Get("effect/box"));
+	}
+	assets.insert(GameData::Effects().Get("flotsam death")->GetSprite());
+
+	return assets;
 }
 
 

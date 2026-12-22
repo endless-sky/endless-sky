@@ -29,6 +29,7 @@ class FormationPattern;
 class Government;
 class Ship;
 class ShipEvent;
+class Sprite;
 class System;
 
 
@@ -69,6 +70,8 @@ public:
 	// and handle the outcome of the event. Returns false if
 	// the event doesn't target this person.
 	bool Do(const ShipEvent &event);
+
+	std::set<const Sprite *> WorldAssets() const;
 
 
 private:

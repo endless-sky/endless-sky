@@ -27,6 +27,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PlayerInfo.h"
 #include "Ship.h"
 #include "image/Sprite.h"
+#include "image/SpriteLoadManager.h"
 #include "image/SpriteSet.h"
 #include "System.h"
 
@@ -281,6 +282,7 @@ void SavedGame::PopulateInfo(Information &info) const
 	{
 		info.SetSprite("ship sprite", shipSprite);
 		info.SetString("ship", shipName);
+		SpriteLoadManager::LoadDeferred(shipSprite);
 	}
 	if(!system.empty())
 		info.SetString("system", system);

@@ -774,7 +774,7 @@ void PlayerInfo::AddChanges(const list<DataNode> &changes, bool instantChanges)
 	if(changedPlanets)
 		GameData::RecomputeWormholeRequirements();
 	if((changedPlanets || changedShops) && planet && instantChanges)
-		SpriteLoadManager::RecheckThumbnails();
+		SpriteLoadManager::SetRecheckThumbnails();
 	if(changedSystems)
 	{
 		// Recalculate what systems have been seen.
@@ -792,7 +792,7 @@ void PlayerInfo::AddChanges(const list<DataNode> &changes, bool instantChanges)
 		if(instantChanges)
 		{
 			CacheMissionInformation(true);
-			SpriteLoadManager::RecheckStellarObjects();
+			SpriteLoadManager::SetRecheckStellarObjects();
 		}
 	}
 	recacheJumpRoutes = instantChanges && (changedPlanets || changedSystems);
@@ -2291,6 +2291,29 @@ bool PlayerInfo::HasAvailableInflightMissions() const
 
 
 
+set<const Sprite *> PlayerInfo::WorldAssets() const
+{
+	set<const Sprite *> assets;
+	set<const Sprite *> systemAssets = system->WorldAssets();
+	assets.insert(systemAssets.begin(), systemAssets.end());
+	for(const shared_ptr<Ship> &ship : ships)
+	{
+		set<const Sprite *> shipAssets = ship->WorldAssets();
+		assets.insert(shipAssets.begin(), shipAssets.end());
+	}
+	for(const Mission &mission : missions)
+	{
+		set<const Sprite *> missionAssets = mission.WorldAssets();
+		assets.insert(missionAssets.begin(), missionAssets.end());
+	}
+	for(const Outfit *outfit : cargo.Outfits() | views::keys)
+		if(outfit->FlotsamSprite())
+			assets.insert(outfit->FlotsamSprite());
+	return assets;
+}
+
+
+
 void PlayerInfo::CacheMissionInformation(bool onlyDeadlines)
 {
 	remainingDeadlines.clear();
@@ -2576,6 +2599,9 @@ void PlayerInfo::AcceptJob(const Mission &mission, UI &ui)
 			it->Do(Mission::ACCEPT, *this, &ui);
 			if(it->IsFailed())
 				RemoveMission(Mission::Trigger::FAIL, *it, ui);
+			else
+				for(const Sprite *sprite : it->WorldAssets())
+					SpriteLoadManager::LoadDeferred(sprite);
 			// Might not have cargo anymore, so some jobs can be sorted to end.
 			SortAvailable();
 			break;

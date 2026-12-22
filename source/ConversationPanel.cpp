@@ -90,6 +90,10 @@ ConversationPanel::ConversationPanel(PlayerInfo &player, const Conversation &con
 	if(useTransactions)
 		player.StartTransaction();
 
+	// Start loading any scenes in the conversation.
+	for(const Sprite *scene : conversation.Scenes())
+		SpriteLoadManager::LoadDeferred(scene);
+
 	// Begin at the start of the conversation.
 	Goto(0);
 }
@@ -106,21 +110,6 @@ ConversationPanel::~ConversationPanel()
 void ConversationPanel::SetCallback(function<void(int)> fun)
 {
 	callback = std::move(fun);
-}
-
-
-
-void ConversationPanel::Step()
-{
-	// Load any and deferred scenes that may appear in the conversation.
-	// This is done here instead of in the constructor because the constructor
-	// does not have access to the UI stack.
-	if(!hasLoadedScenes)
-	{
-		hasLoadedScenes = true;
-		for(const Sprite *scene : conversation.Scenes())
-			SpriteLoadManager::LoadDeferred(GetUI().AsyncQueue(), scene);
-	}
 }
 
 

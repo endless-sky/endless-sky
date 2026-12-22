@@ -73,7 +73,7 @@ void TaskQueue::SetWorkerThreadCount(uint64_t count)
 TaskQueue::~TaskQueue()
 {
 	// Make sure every task that belongs to this queue is finished.
-	Wait();
+	WaitForAsyncTasks();
 }
 
 
@@ -102,11 +102,20 @@ shared_future<void> TaskQueue::Run(function<void()> asyncTask, function<void()> 
 
 
 
+// Waits for all of this queue's task to finish. Ignores any sync tasks to be processed.
+void TaskQueue::WaitForAsyncTasks() const
+{
+	while(!IsDone())
+		this_thread::yield();
+}
+
+
+
 // Process any tasks to be scheduled to be executed on the main thread.
-void TaskQueue::ProcessSyncTasks()
+void TaskQueue::ProcessSyncTasks(bool all)
 {
 	unique_lock<mutex> lock(syncMutex);
-	for(int i = 0; !syncTasks.empty() && i < MAX_SYNC_TASKS; ++i)
+	for(int i = 0; !syncTasks.empty() && (all || i < MAX_SYNC_TASKS); ++i)
 	{
 		// Extract the one item we should work on right now.
 		auto task = std::move(syncTasks.front());
@@ -120,11 +129,10 @@ void TaskQueue::ProcessSyncTasks()
 
 
 
-// Waits for all of this queue's task to finish. Ignores any sync tasks to be processed.
-void TaskQueue::Wait() const
+void TaskQueue::FinishAllTasks()
 {
-	while(!IsDone())
-		this_thread::yield();
+	WaitForAsyncTasks();
+	ProcessSyncTasks(true);
 }
 
 

@@ -17,7 +17,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "Panel.h"
 
-#include "Point.h"
 #include "Rectangle.h"
 #include "SavedGame.h"
 #include "Tooltip.h"

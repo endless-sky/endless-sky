@@ -57,14 +57,14 @@ bool CapacityList::Capacity::Required() const
 
 
 
-const std::string &CapacityList::Capacity::Name() const
+const string &CapacityList::Capacity::Name() const
 {
 	return displayName;
 }
 
 
 
-const std::string &CapacityList::Capacity::Attribute() const
+const string &CapacityList::Capacity::Attribute() const
 {
 	return backingAttribute;
 }

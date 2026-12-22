@@ -788,7 +788,7 @@ void UniverseObjects::AddJumpRange(double neighborDistance)
 
 
 
-void UniverseObjects::DestroyPersons(const std::vector<std::string> &names)
+void UniverseObjects::DestroyPersons(const vector<string> &names)
 {
 	for(const string &name : names)
 		persons.Get(name)->Destroy();
@@ -835,7 +835,7 @@ const Set<Confusion> &UniverseObjects::Confusions() const
 
 
 
-const std::vector<Trade::Commodity> &UniverseObjects::Commodities() const
+const vector<Trade::Commodity> &UniverseObjects::Commodities() const
 {
 	return trade.Commodities();
 }

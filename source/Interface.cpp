@@ -413,6 +413,7 @@ void Interface::Element::Place(const Rectangle &bounds, Panel *panel) const
 
 // Constructor.
 Interface::ImageElement::ImageElement(const DataNode &node, const Point &globalAnchor)
+	: loadingCircle(30.f, 10, 2.)
 {
 	if(node.Size() < 2)
 		return;
@@ -491,6 +492,12 @@ void Interface::ImageElement::Draw(const Rectangle &rect, const Information &inf
 	const Sprite *sprite = GetSprite(info, state);
 	if(!sprite || !sprite->Width() || !sprite->Height())
 		return;
+	if(!sprite->IsLoaded())
+	{
+		loadingCircle.Step();
+		loadingCircle.Draw(rect.Center());
+		return;
+	}
 
 	float frame = info.GetSpriteFrame(name);
 	Point unit = info.GetSpriteUnit(name);

@@ -24,7 +24,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PlayerInfo.h"
 #include "Preferences.h"
 #include "Random.h"
-#include "Screen.h"
+#include "image/SpriteLoadManager.h"
 #include "TextArea.h"
 #include "UI.h"
 
@@ -57,9 +57,10 @@ void SpaceportPanel::UpdateNews()
 
 	// Randomly pick which portrait, if any, is to be shown. Depending on if
 	// this news has a portrait, different interface information gets filled in.
-	auto portrait = news->Portrait();
+	const Sprite *portrait = news->Portrait();
 	// Cache the randomly picked results until the next update is requested.
 	hasPortrait = portrait;
+	SpriteLoadManager::LoadDeferred(portrait);
 	newsInfo.SetSprite("portrait", portrait);
 	newsInfo.SetString("name", news->SpeakerName() + ':');
 	map<string, string> subs;
@@ -80,7 +81,11 @@ void SpaceportPanel::Step()
 		if(!mission)
 			mission = player.MissionToOffer(Mission::LANDING);
 		if(mission)
+		{
 			mission->Do(Mission::OFFER, player, &GetUI());
+			for(const Sprite *sprite : mission->WorldAssets())
+				SpriteLoadManager::LoadDeferred(sprite);
+		}
 		else
 			player.HandleBlockedMissions(Mission::SPACEPORT, GetUI());
 	}

@@ -26,6 +26,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 using namespace std;
 
@@ -199,4 +200,30 @@ void FleetCargo::SetCargo(Ship *ship) const
 	int extraCrew = ship->Attributes().Get("bunks") - ship->RequiredCrew();
 	if(extraCrew > 0)
 		ship->AddCrew(Random::Int(extraCrew + 1));
+}
+
+
+
+set<const Outfit *> FleetCargo::PossibleOutfits(const System *origin) const
+{
+	set<const Outfit *> outfits;
+	auto AddChoices = [this, &outfits](const System *system) -> void {
+		auto choices = OutfitChoices(outfitters, system, numeric_limits<int>::max());
+		outfits.insert(choices.begin(), choices.end());
+	};
+
+	// When random fleets are spawned, they are placed in either the current system the player is in,
+	// or they are placed in an adjacent system and jump into this one. If they are placed in an adjacent
+	// system, their cargo is populated from that adjacent system. Therefore, consider all jump neighbors
+	// to the given origin when determining the possible outfits that this FleetCargo could give to a ship.
+	if(outfitters.empty() && origin)
+	{
+		set<const System *> systems = origin->JumpNeighbors(System::DEFAULT_NEIGHBOR_DISTANCE);
+		systems.insert(origin);
+		for(const System *system : systems)
+			AddChoices(system);
+	}
+	else
+		AddChoices(origin);
+	return outfits;
 }

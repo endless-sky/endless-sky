@@ -1393,6 +1393,20 @@ const list<NPC> &Mission::NPCs() const
 
 
 
+set<const Sprite *> Mission::WorldAssets() const
+{
+	set<const Sprite *> assets;
+	for(const NPC &npc : npcs)
+		for(const shared_ptr<Ship> &ship : npc.Ships())
+		{
+			set<const Sprite *> shipAssets = ship->WorldAssets();
+			assets.insert(shipAssets.begin(), shipAssets.end());
+		}
+	return assets;
+}
+
+
+
 vector<const NPC *> Mission::UpdateNPCs()
 {
 	vector<const NPC *> spawn;

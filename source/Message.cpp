@@ -234,7 +234,7 @@ const string &Message::TrueName() const
 
 
 
-void Message::SetTrueName(const std::string &name)
+void Message::SetTrueName(const string &name)
 {
 	this->name = name;
 }

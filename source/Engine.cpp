@@ -207,17 +207,15 @@ Engine::Engine(PlayerInfo &player)
 	if(!player.IsLoaded() || !player.GetSystem())
 		return;
 
-	// Preload any landscapes and objects for this system.
-	for(const StellarObject &object : player.GetSystem()->Objects())
-	{
-		if(!object.HasSprite())
-			continue;
-		SpriteLoadManager::LoadDeferred(queue, object.GetSprite());
-		if(object.HasValidPlanet())
-			SpriteLoadManager::LoadDeferred(queue, object.GetPlanet()->Landscape());
-	}
-	queue.Wait();
-	queue.ProcessSyncTasks();
+	// Load any objects for this system so that the player doesn't see any
+	// unloaded objects behind the planet panel. Use the Engine's TaskQueue
+	// for this so that the load is blocking.
+	for(const Sprite *sprite : player.GetSystem()->WorldAssets(true))
+		SpriteLoadManager::LoadDeferred(queue, sprite);
+	queue.FinishAllTasks();
+	// Asynchronously preload any other assets the player needs.
+	for(const Sprite *sprite : player.WorldAssets())
+		SpriteLoadManager::LoadDeferred(sprite);
 
 	// Figure out what planet the player is landed on, if any.
 	const StellarObject *playerObject = player.GetStellarObject();
@@ -258,7 +256,7 @@ Engine::~Engine()
 {
 	// Wait for any outstanding task to finish to avoid race conditions when
 	// destroying the engine.
-	queue.Wait();
+	queue.WaitForAsyncTasks();
 }
 
 
@@ -476,7 +474,7 @@ void Engine::CheckNpcSpawns()
 // Wait for the previous calculations (if any) to be done.
 void Engine::Wait()
 {
-	queue.Wait();
+	queue.WaitForAsyncTasks();
 	currentDrawBuffer = currentCalcBuffer;
 }
 
@@ -488,16 +486,11 @@ void Engine::Step(bool isActive)
 	events.swap(eventQueue);
 	eventQueue.clear();
 
-	// Process any outstanding sprites that need to be uploaded to the GPU.
-	queue.ProcessSyncTasks();
-	asyncQueue.ProcessSyncTasks();
-
 	// A recently triggered event may have caused new objects to appear in the current system.
 	// Ensure that they are loaded.
 	if(SpriteLoadManager::RecheckStellarObjects())
-		for(const StellarObject &object : player.GetSystem()->Objects())
-			if(object.HasSprite())
-				SpriteLoadManager::LoadDeferred(asyncQueue, object.GetSprite());
+		for(const Sprite *sprite : player.GetSystem()->WorldAssets())
+			SpriteLoadManager::LoadDeferred(sprite);
 
 	// The calculation thread was paused by MainPanel before calling this function, so it is safe to access things.
 	const shared_ptr<Ship> flagship = player.FlagshipPtr();
@@ -1529,23 +1522,23 @@ void Engine::EnterSystem()
 		"." : ". No inhabited planets detected."),
 		GameData::MessageCategories().Get("daily")});
 
-	// Preload landscapes and determine if the player used a wormhole.
-	// (It is allowed for a wormhole's exit point to have no sprite.)
+	// Determine if the player used a wormhole. (It is allowed for a wormhole's exit point to have no sprite.)
 	const StellarObject *usedWormhole = nullptr;
 	for(const StellarObject &object : system->Objects())
 	{
-		if(object.HasSprite())
-			SpriteLoadManager::LoadDeferred(asyncQueue, object.GetSprite());
 		if(object.HasValidPlanet())
 		{
-			SpriteLoadManager::LoadDeferred(asyncQueue, object.GetPlanet()->Landscape(true));
+			object.GetPlanet()->RandomizeLandscape();
 			if(object.GetPlanet()->IsWormhole() && !usedWormhole
 					&& flagship->Position().Distance(object.Position()) < 1.)
 				usedWormhole = &object;
 		}
 	}
+	// Load in any assets that the player needs.
+	for(const Sprite *sprite : player.WorldAssets())
+		SpriteLoadManager::LoadDeferred(sprite);
 	// Cull images that haven't been seen in a while.
-	SpriteLoadManager::CullOldImages(asyncQueue);
+	SpriteLoadManager::CullOldImages();
 
 	// Advance the positions of every StellarObject and update politics.
 	// Remove expired bribes, clearance, and grace periods from past fines.
@@ -1890,9 +1883,19 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
 			for(const auto &sound : jumpSounds | views::keys)
 				Audio::Play(sound, SoundCategory::JUMP);
 		// Begin loading the sprites in the next system.
-		for(const StellarObject &object : flagship->GetTargetSystem()->Objects())
-			if(object.HasSprite())
-				SpriteLoadManager::LoadDeferred(asyncQueue, object.GetSprite());
+		for(const Sprite *sprite : flagship->GetTargetSystem()->WorldAssets())
+			SpriteLoadManager::LoadDeferred(sprite);
+	}
+	else if(flagship && flagship->IsLanding() && flagship->GetTargetStellar())
+	{
+		const Wormhole *wormhole = flagship->GetTargetStellar()->GetPlanet()->GetWormhole();
+		if(wormhole)
+		{
+			// Begin loading the sprites in the next system if the player is in the process of landing on a wormhole.
+			const System &targetSystem = wormhole->WormholeDestination(*playerSystem);
+			for(const Sprite *sprite : targetSystem.WorldAssets())
+				SpriteLoadManager::LoadDeferred(sprite);
+		}
 	}
 	// Check if the flagship just entered a new system.
 	if(flagship && playerSystem != flagship->GetSystem())

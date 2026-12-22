@@ -35,6 +35,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "image/MaskManager.h"
 #include "PilotProfile.h"
 #include "PlayerInfo.h"
+#include "Point.h"
 #include "Preferences.h"
 #include "Rectangle.h"
 #include "shader/StarField.h"

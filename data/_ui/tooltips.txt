@@ -1672,7 +1672,10 @@ tip "Render motion blur"
 	`Toggle whether motion blur is rendered for all moving objects.`
 
 tip "Reduce large graphics"
-	`Reduce the size of very large (images with >= 1 million pixels) or all graphics to half their dimensions. UI sprites are excluded. (Not recommended for high-resolution displays, but may be used to free up memory. Requires game restart.)`
+	`Cut the resolution of certain sprites in half. UI sprites are excluded. Not recommended for high-resolution displays, but may be used to free up memory.`
+	`(Requires game restart when changed.)`
+	`- "largest only": only alter sprites with >= 1 million pixels.`
+	`- "all": alter all sprites.`
 
 tip "Draw background haze"
 	`Draw the background haze when in flight.`
@@ -1714,7 +1717,8 @@ tip "Cloaked ship outlines"
 	`- "fast": simply shifts the ship to being red.`
 
 tip "Texture filtering"
-	`Choose the interpolation method used when sampling textures. (Requires game restart.)`
+	`Choose the interpolation method used when sampling textures.`
+	`(Requires game restart when changed.)`
 	`- "linear": produces a smoother, fuzzier image.`
 	`- "nearest": produces a sharper, blockier image`
 

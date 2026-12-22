@@ -339,7 +339,7 @@ Conversation Conversation::Instantiate(map<string, string> &subs, int jumps, int
 
 
 
-const std::set<const Sprite *> &Conversation::Scenes() const
+const set<const Sprite *> &Conversation::Scenes() const
 {
 	return scenes;
 }

@@ -42,6 +42,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PrintData.h"
 #include "Random.h"
 #include "Screen.h"
+#include "image/SpriteLoadManager.h"
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"
 #include "Statistics.h"
@@ -493,6 +494,8 @@ void GameLoop(PlayerInfo &player, TaskQueue &queue, const Conversation &conversa
 
 			// Tell all the panels to step forward, then draw them.
 			((!isDebugPaused && menuPanels.IsEmpty()) ? gamePanels : menuPanels).StepAll();
+			// Process any sprites that are currently loading.
+			SpriteLoadManager::LoadingQueue().ProcessSyncTasks();
 
 			// Caps lock slows the frame rate in debug mode.
 			// Slowing eases in and out over a couple of frames.
@@ -643,6 +646,10 @@ void GameLoop(PlayerInfo &player, TaskQueue &queue, const Conversation &conversa
 
 			// Tell all the panels to step forward, then draw them.
 			(menuPanels.IsEmpty() ? gamePanels : menuPanels).StepAll();
+			// Process any sprites that are currently loading.
+			// When testing, wait for everything to load instead of only uploading
+			// a chunk every frame.
+			SpriteLoadManager::LoadingQueue().FinishAllTasks();
 
 			if(!isHeadless)
 			{

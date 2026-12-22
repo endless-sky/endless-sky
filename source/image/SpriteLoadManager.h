@@ -27,34 +27,36 @@ class System;
 class TaskQueue;
 
 
+
 // The class responsible for loading sprites at the start of the game, and
 // for managing the loading and unloading of sprites that use deferred loading.
 class SpriteLoadManager {
 public:
 	static void Init(TaskQueue &queue, std::map<std::string, std::shared_ptr<ImageSet>> images);
 	static void PreventSpriteUpload();
-	static void FindDeferredFolders();
 	static double Progress();
+	static TaskQueue &LoadingQueue();
 
 	// Load an individual sprite in full.
 	static void LoadSprite(TaskQueue &queue, const std::shared_ptr<ImageSet> &image);
 
 	// Determine whether the given sprite uses deferred loading.
 	static bool IsDeferred(const Sprite *sprite);
-	// Begin loading a sprite that was previously deferred. This is done for various images to speed up
-	// the program's startup and reduce VRAM usage.
-	static void LoadDeferred(TaskQueue &queue, const Drawable &drawable);
+	// Begin loading a sprite that was previously deferred. This is done for
+	// various images to speed up the program's startup and reduce VRAM usage.
+	static void LoadDeferred(const Drawable &drawable);
+	static void LoadDeferred(const Sprite *sprite);
 	static void LoadDeferred(TaskQueue &queue, const Sprite *sprite);
-	// Cull old stellar objects and thumbnails that haven't been seen in a while.
-	static void CullOldImages(TaskQueue &queue);
+	// Cull old assets that haven't been seen in a while.
+	static void CullOldImages();
 
 	// Changes can be made by missions or events that cause new assets to appear.
 	// When this happens, a class can signal to the SpriteLoadManager than a panel
 	// needs to re-request that sprites be loaded.
 	static void SetRecheckThumbnails();
-	static bool RecheckThumbnails();
+	[[nodiscard]] static bool RecheckThumbnails();
 	static void SetRecheckStellarObjects();
-	static bool RecheckStellarObjects();
+	[[nodiscard]] static bool RecheckStellarObjects();
 
 
 private:
@@ -62,9 +64,13 @@ private:
 	// previously, unload the least recently seen image.
 	static void LoadLandscape(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
 	// Load a stellar object. Stellar objects remain loaded for 100 in-game days.
-	static void LoadStellarObject(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
+	static void LoadSystemAsset(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
 	// Load a ship or outfit thumbnail. Stellar objects remain loaded for 100 in-game days.
 	static void LoadThumbnail(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
 	// Load a starting scenario, conversation, or logbook scene.
+	// These assets remain loaded for only a single in-game day.
 	static void LoadScene(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
+	// A catch-all for loading effects, projectiles, ships, and other related assets.
+	// These assets remain loaded for 100 in-game days.
+	static void LoadMiscAsset(TaskQueue &queue, const Sprite *sprite, const std::shared_ptr<ImageSet> &image);
 };

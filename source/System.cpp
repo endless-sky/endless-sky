@@ -18,6 +18,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Angle.h"
 #include "DataNode.h"
 #include "Date.h"
+#include "Effect.h"
 #include "Fleet.h"
 #include "GameData.h"
 #include "Gamerules.h"
@@ -25,6 +26,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Hazard.h"
 #include "Logger.h"
 #include "Minable.h"
+#include "Person.h"
 #include "Planet.h"
 #include "Random.h"
 #include "image/Sprite.h"
@@ -1190,6 +1192,82 @@ const vector<RaidFleet> &System::RaidFleets() const
 	static const vector<RaidFleet> EMPTY;
 	// If the system defines its own raid fleets then those are used in lieu of the government's fleets.
 	return noRaids ? EMPTY : ((raidFleets.empty() && government) ? government->RaidFleets() : raidFleets);
+}
+
+
+
+set<const Sprite *> System::WorldAssets(bool onlyObjects) const
+{
+	set<const Sprite *> assets;
+	if(haze)
+		assets.insert(haze);
+	else
+		assets.insert(SpriteSet::Get("haze/haze"));
+	for(const StellarObject &object : objects)
+	{
+		if(!onlyObjects)
+			for(const RandomEvent<Hazard> &hazard : object.hazards)
+			{
+				const set<const Sprite *> &hazardAssets = hazard.Get()->WorldAssets();
+				assets.insert(hazardAssets.begin(), hazardAssets.end());
+				for(const Effect *effect : hazard.Get()->EnvironmentalEffects() | views::keys)
+					assets.insert(effect->GetSprite());
+			}
+		if(!object.HasSprite())
+			continue;
+		assets.insert(object.GetSprite());
+		if(object.HasValidPlanet())
+		{
+			const Planet *planet = object.GetPlanet();
+			assets.insert(planet->Landscape());
+			assets.insert(planet->GetPort().Landscape());
+			if(!onlyObjects)
+				for(const Fleet *fleet : planet->DefenseFleets())
+				{
+					const set<const Sprite *> &fleetAssets = fleet->WorldAssets(this);
+					assets.insert(fleetAssets.begin(), fleetAssets.end());
+				}
+		}
+	}
+	for(const Asteroid &asteroid : asteroids)
+	{
+		if(asteroid.Type())
+		{
+			const set<const Sprite *> &minableAssets = asteroid.Type()->WorldAssets();
+			assets.insert(minableAssets.begin(), minableAssets.end());
+		}
+		else
+			assets.insert(SpriteSet::Get("asteroid/" + asteroid.Name() + "/spin"));
+	}
+	if(onlyObjects)
+		return assets;
+
+	for(const RandomEvent<Fleet> &fleet : fleets)
+	{
+		const set<const Sprite *> &fleetAssets = fleet.Get()->WorldAssets(this);
+		assets.insert(fleetAssets.begin(), fleetAssets.end());
+	}
+	for(const RaidFleet &fleet : RaidFleets())
+	{
+		const set<const Sprite *> &fleetAssets = fleet.GetFleet()->WorldAssets(this);
+		assets.insert(fleetAssets.begin(), fleetAssets.end());
+	}
+	for(const RandomEvent<Hazard> &hazard : hazards)
+	{
+		const set<const Sprite *> &hazardAssets = hazard.Get()->WorldAssets();
+		assets.insert(hazardAssets.begin(), hazardAssets.end());
+		for(const Effect *effect : hazard.Get()->EnvironmentalEffects() | views::keys)
+			assets.insert(effect->GetSprite());
+	}
+	// Also include any person ships that could possibly spawn in this system.
+	for(const Person &person : GameData::Persons() | views::values)
+		if(person.Frequency(this))
+		{
+			const set<const Sprite *> &personAssets = person.WorldAssets();
+			assets.insert(personAssets.begin(), personAssets.end());
+		}
+
+	return assets;
 }
 
 
