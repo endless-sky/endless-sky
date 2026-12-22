@@ -457,6 +457,7 @@ void PluginManager::TogglePlugin(const string &name)
 }
 
 
+
 future<string> PluginManager::InstallOrUpdate(const string &name)
 {
 	{
