@@ -2923,6 +2923,6 @@ news "hopper local"
 			"One Earth tradition that we did away with was putting wilted lettuce in hamburgers. If tourists complain, we just add more meat and ketchup. Maybe a free lemonade."
 			"It'd be safer if our system was closer to Tarazed. Still better than being far south, next to the pirates. Don't know why they risk their lives like that when you can make a decent living digging literal gold out of the ground."
 			"Birds live in Australis, / And the cows live in Kaus, / If you don't mind the rust, / You're welcome at my house!"
-			"Hopper? But I barely know her!"
+			"Hopper? I hardly know her!"
 		word
 			`"`
