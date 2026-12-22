@@ -15,7 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "LockedOrderedSet.h"
+#include "data_structures/LockedOrderedSet.h"
 #include "TaskQueue.h"
 
 #include <filesystem>

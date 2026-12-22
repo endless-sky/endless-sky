@@ -298,9 +298,9 @@ bool ListDialogPanel::Scroll(double dx, double dy)
 
 void ListDialogPanel::ScrollToSelection()
 {
-	while(inputIndex * 20 - listScroll < 0)
+	while(inputIndex * 20 - listScroll.Value() < 0)
 		listScroll.Scroll(-Preferences::ScrollSpeed());
-	while((inputIndex + 1) * 20 - listScroll > listClip->Height())
+	while((inputIndex + 1) * 20 - listScroll.Value() > listClip->Height())
 		listScroll.Scroll(Preferences::ScrollSpeed());
 	input = options.empty() ? "" : options[inputIndex];
 	OnInputChange();
