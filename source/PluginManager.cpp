@@ -367,6 +367,7 @@ bool PluginManager::DeleteLibraryUrl(const string &url)
 }
 
 
+
 OrderedSet<pair<PluginManager::Source, PluginManager::Status>> PluginManager::GetPluginLibraryUrls()
 {
 	return pluginListUrls;
