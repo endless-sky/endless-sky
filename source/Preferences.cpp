@@ -157,7 +157,6 @@ const string Preferences::CAMERA_ACCELERATION = "camera acceleration";
 const string Preferences::CONTROL_FLAGSHIP_WITH_ORDERS = "control flagship with orders";
 const string Preferences::DAMAGED_FIGHTERS_RETREAT = "Damaged fighters retreat";
 const string Preferences::DATE_FORMAT = "date format";
-const string Preferences::DEFER_LOADING_IMAGES = "Defer loading images";
 const string Preferences::DESTINATION_NOTIFICATION = "notification settings";
 const string Preferences::DRAW_BACKGROUND_HAZE = "Draw background haze";
 const string Preferences::DRAW_STARFIELD = "Draw starfield";
@@ -254,7 +253,6 @@ void Preferences::Init()
 	settings[CONTROL_FLAGSHIP_WITH_ORDERS] = Setting::OnOff("Control ship with orders", false);
 	settings[DAMAGED_FIGHTERS_RETREAT] = Setting::OnOff("Damaged fighters retreat", true);
 	settings[DATE_FORMAT] = Setting::List("Date format", {"dd/mm/yyyy", "mm/dd/yyyy", "yyyy-mm-dd"}, 0, true);
-	settings[DEFER_LOADING_IMAGES] = Setting::OnOff("Defer loading images", false);
 	settings[DESTINATION_NOTIFICATION] = Setting::List("Notify on destination", {"off", "message", "both"}, 1);
 	settings[DRAW_BACKGROUND_HAZE] = Setting::OnOff("Draw background haze", true);
 	settings[DRAW_STARFIELD] = Setting::OnOff("Draw starfield", true);

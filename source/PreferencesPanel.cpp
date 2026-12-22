@@ -708,7 +708,6 @@ void PreferencesPanel::DrawSettings()
 		"Performance",
 		Preferences::SHOW_PERFORMANCE_METRICS,
 		Preferences::REDUCE_LARGE_GRAPHICS,
-		Preferences::DEFER_LOADING_IMAGES,
 		Preferences::SHIP_OUTLINES_SHOP,
 		Preferences::SHIP_OUTLINES_HUD,
 		"",
