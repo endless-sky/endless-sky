@@ -26,6 +26,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <dwmapi.h>
 
+using namespace std;
+
 
 
 void WinWindow::UpdateTitleBarTheme(SDL_Window *window)

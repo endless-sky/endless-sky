@@ -168,7 +168,7 @@ DialogPanel *DialogPanel::RequestIntegerWithValidation(function<void(int)> fun,
 	DialogInit init;
 	init.message = std::move(message);
 	if(initialValue.has_value())
-		init.initialValue = std::to_string(initialValue.value());
+		init.initialValue = to_string(initialValue.value());
 	init.intFun = std::move(fun);
 	init.validateIntFun = std::move(validate);
 	init.truncate = truncate;

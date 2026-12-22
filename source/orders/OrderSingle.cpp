@@ -15,6 +15,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "OrderSingle.h"
 
+using namespace std;
+
 
 
 OrderSingle::OrderSingle(Types type)
