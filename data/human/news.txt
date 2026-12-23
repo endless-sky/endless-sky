@@ -2926,3 +2926,129 @@ news "hopper local"
 			"Hopper? I hardly know her!"
 		word
 			`"`
+			
+news "new sahara local"
+	location
+		planet "New Sahara"
+	name
+		word
+			"Local"
+	message
+		word
+			`"`
+		word
+			"I hear luxury spaceships get to use water in their showers twice a day. Isn't that a laugh? They live better on a ship than we do on a planet."
+			"Activists point to us as a shining example of renewable energy. Then their opposition points out that not a lot of people live here."
+			"I heard the Sahara was a big, dry desert on Earth, but that the stars at night were as pretty as on New Sahara. These days, it's not a big deal when you can fly into space so easily."
+			"I am so sick of efficiency. It's nothing but freighters and solar panels and giant autonomous factories and a few people looking at them for 80 credits a day."
+			"Does rice taste better when it hasn't been through hyperspace? I once tried couscous from Heartland and it tasted way worse than what we have locally."
+			"Our neighbor systems have poor mining planets with bad air and dim sunlight. If they all knew how easy life was here, we would be in trouble."
+			"We get a lot of Navy ships passing by from Ingot. Since New Sahara is so close, we enjoy their protection without having them landing and breathing down our necks. It also might be because we don't have an outfitter…"
+			"Cloud spotting isn't quite as entertaining when there's only one or two in the sky. But we use them for fortune telling, if you're interested in that sort of thing."
+			"Most of our factories build solar panels. The contract we have prohibits us from selling them, but you can buy them in New China one jump over."
+			"The deeper down you go, the better the air conditioning. There's even a small place way below called Full Freeze, where you can buy snow cones and go ice skating."
+		word
+			`"`
+			
+news "midgard local"
+	location
+		planet "Midgard"
+	name
+		word
+			"Local"
+	message
+		word
+			`"`
+		word
+			"Zero-g cricket? Is that like zero gravity fencing?"
+			"I love the high towers connected by bridges. It feels intimidating, as an advanced city should be."
+			"We have a central tower. It's officially called Main Plaza but most of us refer to it as Tourist Trap."
+			"Many of us talk of giving up the city life and starting a cozy farm. They don't realize that unless you're rich, you'd have to go off-planet for that. Our farms are as mechanical and robotic as any other industry."
+			"The capital is better known as The New Wreck of the Week or simply, The Wreck."
+			"Your cargo should scan properly now. Apologies, this terminal acts up every now and then."
+			"You may forget yourself in the city, but as soon as you look up at the sky, you'll notice there's something important missing. When we visit Sol, it's to see Luna."
+			"If you want a Lionheart salesman to take you seriously, watch what you say. Oblivious tourists ask about the Bactrian while pirates ask about Aeries and Corvettes."
+			"Want to know why we're better than Naos? Feel this wall right here. Solid, hard granite. Not fiberglass plastic. We don't make buildings out of plastic!"
+			"Why not check out our zoos? They have all the biomes. You'll feel like you took a round trip across the Milky Way."
+			"The automatic trading system was implemented after the dockworkers' union organized a strike here."
+		word
+			`"`
+
+news "skillet local"
+	location
+		planet "Skillet"
+	name
+		word
+			"Local"
+	message
+		word
+			`"`
+		word
+			"Are you an artist? Please put away the red paint."
+			"Isn't strip mining bad for the planet? Just kidding. I hate Skillet."
+			"We have a big celebration whenever it rains. It's not always the same food, but you can count on all you can eat steak, cheesy fritters, and corn on the cob."
+			"You can't breathe here without tasting iron, blood, and dust."
+			"You have to know how to ride a horse and drive a truck. If you're versatile, people will know you as dependable, someone who gets things done."
+			"Think I'll add a leaf of spinach to my corn. Don't want to get iron deficiency."
+			"Rollin' boxcars, train tracks, it ain't luck, it's Skillet skill."
+			"Here, have some sunglasses. Don't stare at metal and don't tell pirates about this place."
+			"Do you want to try riding a horse?"
+			"Betelgeuse Shipyards is a reliable employer who gives us honest work."
+			"If you need air conditioning, you're not cut out for life on Skillet."
+			"We don't have to worry about pirates because they're afraid of hard work and iron spirit."
+			"No gift shops here, sorry. If you want a souvenir, we have some, er, cast iron skillets."
+			"Solidity is our virtue. / The Firebird still flies. / We do our work and we are paid. / That's the way it is. / That's the way it should be."
+		word
+			`"`
+
+news "sinter local"
+	location
+		planet "Sinter"
+	name
+		word
+			"Local"
+	message
+		word
+			`"`
+		word
+			"Sinter isn't so bad as long as you don't live here."
+			"This robot here is Grace and this robot here is Klutz. Grace is well built for hospitality services. Klutz crashes into things and malfunctions all the time, but someone painted a smiley face on it and now it's like a beloved pet."
+			"Don't forget your oxygen tank when you go outside."
+			"Some of our suits are built with automatic exoskeletons, so that humans can train robots and robots can train humans."
+			"The land is tricky to build on, but there's a lot of it."
+			"The heat from the smelter is comforting, but the noise can be disorienting if you're not used to it."
+			"When captains near Tarazed say they've discovered a secret profitable trading route, it's usually exporting metal from here and importing industrial goods back."
+			"Klutz broke down again and for some reason it left the hub. Anybody want to go out and take a look at it?"
+			"Do you have business over in Sadr? Actually, I don't want to know."
+			"Tarazed funded the industries here so it wouldn't have an uninhabited system neighboring it."
+			"We're far enough from Nunki and close enough to Tarazed that pirates prefer frequenting Albaldah and of course, Nunki. They'll still chase prey to here, though. "
+			"If you're looking to buy a home here, I recommend purchasing one connected to a hub. The freedom of an isolated house can be alluring to some types, but it is also lonely and dangerous."
+		word
+			`"`
+
+news "new switzerland local"
+	location
+		planet "New Switzerland"
+	name
+		word
+			"Local"
+	message
+		word
+			`"`
+		word
+			"You're acquainted with earthquake safety procedure, I hope."
+			"Do you prefer skiing or snowboarding?"
+			"All the food we import is paid for by the spring water we export."
+			"A quarter of the gems we mine are sold in our souvenir shops."
+			"The location of the landing pads were carefully planned so it would be safe from avalanches."
+			"We take care of our mountains so they don't end up like Mount Everest."
+			"Have you tried New Swiss Chocolate? It's as pure as the air and as fragrant as the trees."
+			"Parliament has been trying to reclassify some of the food we export as luxury goods. Makes no sense, if you ask me. Food is food."
+			"It's a lot cheaper to vacation here than in the Paradise Planets."
+			"The Milky Way is full of planets to mine. I don't see why New Switzerland has to be one of them."
+			"I can tell if a gemstone was mined here or synthetically grown."
+			"Tourists call our log cabins quaint. What else would you build near a forest?"
+			"Try not to get in trouble. Our hospitals are low-tech, to put it nicely."
+			"The only thing worse than scammers selling bottled New Switzerland air are swindlers trying to sell bottled sunshine."
+		word
+			`"`
