@@ -707,6 +707,7 @@ void PreferencesPanel::DrawSettings()
 		"\t",
 		"Performance",
 		Preferences::SHOW_PERFORMANCE_METRICS,
+		Preferences::LEVELS_OF_DETAIL,
 		Preferences::REDUCE_LARGE_GRAPHICS,
 		Preferences::SHIP_OUTLINES_SHOP,
 		Preferences::SHIP_OUTLINES_HUD,

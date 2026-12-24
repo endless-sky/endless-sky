@@ -35,6 +35,7 @@ void DrawList::Clear(int step, double zoom)
 	items.clear();
 	this->step = step;
 	this->zoom = zoom;
+	isHighDPI = (Screen::IsHighResolution() ? zoom > .5 : zoom > 1.);
 }
 
 
@@ -176,8 +177,8 @@ void DrawList::Push(const Drawable &drawable, const Point &pos, const Angle &fac
 {
 	SpriteShader::Item item;
 
-	item.texture = drawable.GetSprite()->Texture();
-	item.swizzleMask = drawable.GetSprite()->SwizzleMask();
+	item.texture = drawable.GetSprite()->Texture(isHighDPI);
+	item.swizzleMask = drawable.GetSprite()->SwizzleMask(isHighDPI);
 	item.frame = drawable.GetFrame(step);
 	item.frameCount = drawable.GetSprite()->Frames();
 	item.uniqueSwizzleMaskFrames = drawable.GetSprite()->SwizzleMaskFrames() > 1;
