@@ -1671,6 +1671,12 @@ tip "Show CPU / GPU load"
 tip "Render motion blur"
 	`Toggle whether motion blur is rendered for all moving objects.`
 
+tip "Levels of detail"
+	`Controls the number of levels of detail that the game loads for image assets. Only has an effect if you have the high DPI plugin installed, or are using plugins with high DPI assets.`
+	`(Requires a game restart to take full effect.)`
+	` - "1": The game only loads one level of detail for all sprites. If high DPI resolution assets are present, then only they will be loaded for a particular sprite.`
+	` - "2": The game loads both the normal resolution and high DPI resolution, then swaps between them based on the zoom level. This can result in improved visual fidelity for assets when zoomed out, but requires more VRAM to keep both levels of detail loaded at once.`
+
 tip "Reduce large graphics"
 	`Reduce the size of very large (images with >= 1 million pixels) or all graphics to half their dimensions. UI sprites are excluded. (Not recommended for high-resolution displays, but may be used to free up memory. Requires game restart.)`
 

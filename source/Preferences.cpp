@@ -180,6 +180,7 @@ const string Preferences::HUD_TURRET_OVERLAY = "Turret overlays";
 const string Preferences::HUD_PLANET_LABELS = "Show planet labels";
 const string Preferences::INTERRUPT_FAST_FORWARD = "Interrupt fast-forward";
 const string Preferences::LANDING_ZOOM = "Landing zoom";
+const string Preferences::LEVELS_OF_DETAIL = "Levels of detail";
 const string Preferences::MAP_DEADLINE_BLINK_BY_DISTANCE = "Deadline blink by distance";
 const string Preferences::MAP_HIDE_UNEXPLORED = "Hide unexplored map regions";
 const string Preferences::MAP_SHOW_ESCORTS = "Show escort systems on map";
@@ -295,6 +296,7 @@ void Preferences::Init()
 	settings[HUD_PLANET_LABELS] = Setting::OnOff("Show planet labels", true);
 	settings[INTERRUPT_FAST_FORWARD] = Setting::OnOff("Interrupt fast-forward", false);
 	settings[LANDING_ZOOM] = Setting::OnOff("Landing zoom", false);
+	settings[LEVELS_OF_DETAIL] = Setting::List("Levels of detail", {"1", "2"}, 0, true);
 	settings[MAP_DEADLINE_BLINK_BY_DISTANCE] = Setting::OnOff("Deadline blink by distance", true);
 	settings[MAP_HIDE_UNEXPLORED] = Setting::OnOff("Hide unexplored map regions", true);
 	settings[MAP_SHOW_ESCORTS] = Setting::OnOff("Show escort systems on map", true);

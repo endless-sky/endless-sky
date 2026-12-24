@@ -19,6 +19,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ImageBuffer.h"
 #include "../Logger.h"
 #include "../Preferences.h"
+#include "../Screen.h"
 
 #include "../opengl.h"
 
@@ -149,14 +150,15 @@ void Sprite::AddFrames(ImageBuffer &buffer1x, ImageBuffer &buffer2x, bool noRedu
 	if(!buffer1x.Pixels())
 		return;
 
-	// Use only the 2x resolution image if it is provided.
+	if(Preferences::Has(Preferences::LEVELS_OF_DETAIL) || !buffer2x.Pixels())
+		AddBuffer(name, buffer1x, &texture[0], noReduction);
 	if(buffer2x.Pixels())
 	{
-		AddBuffer(name, buffer2x, &texture, noReduction);
+		AddBuffer(name, buffer2x, &texture[1], noReduction);
+		// The 1x buffer loading may have been skipped by the LOD preference being set to 1.
+		// Make sure the buffer has been cleared.
 		buffer1x.Clear();
 	}
-	else
-		AddBuffer(name, buffer1x, &texture, noReduction);
 }
 
 
@@ -171,18 +173,17 @@ void Sprite::AddSwizzleMaskFrames(ImageBuffer &buffer1x, ImageBuffer &buffer2x, 
 			swizzleMaskFrames = 1;
 	}
 
-	// Do nothing if the buffer is empty.
+	// Do nothing if the 1x buffer is empty.
 	if(!buffer1x.Pixels())
 		return;
 
-	// Use only the 2x resolution image if it is provided.
+	if(Preferences::Has(Preferences::LEVELS_OF_DETAIL) || !buffer2x.Pixels())
+		AddBuffer(name, buffer1x, &swizzleMask[0], noReduction);
 	if(buffer2x.Pixels())
 	{
-		AddBuffer(name, buffer2x, &swizzleMask, noReduction);
+		AddBuffer(name, buffer2x, &swizzleMask[1], noReduction);
 		buffer1x.Clear();
 	}
-	else
-		AddBuffer(name, buffer1x, &swizzleMask, noReduction);
 }
 
 
@@ -197,15 +198,15 @@ bool Sprite::IsLoaded() const
 // Free up all textures loaded for this sprite.
 void Sprite::Unload()
 {
-	if(texture)
+	if(texture[0] || texture[1])
 	{
-		glDeleteTextures(1, &texture);
-		texture = 0;
+		glDeleteTextures(2, texture);
+		texture[0] = texture[1] = 0;
 	}
-	if(swizzleMask)
+	if(swizzleMask[0] || swizzleMask[1])
 	{
-		glDeleteTextures(1, &swizzleMask);
-		swizzleMask = 0;
+		glDeleteTextures(2, swizzleMask);
+		swizzleMask[0] = swizzleMask[1] = 0;
 	}
 	isLoaded = false;
 	// Dimension and frame information is retained.
@@ -267,16 +268,33 @@ Point Sprite::Center() const
 
 
 
-// Get the texture index.
 uint32_t Sprite::Texture() const
 {
-	return texture;
+	return Texture(Screen::IsHighResolution());
 }
 
 
 
-// Get the texture index.
+uint32_t Sprite::Texture(bool isHighDPI) const
+{
+	// If the LOD preference is set to 1, we could have a 2x texture but no 1x texture.
+	if(!texture[0])
+		return texture[1];
+	return (isHighDPI && texture[1]) ? texture[1] : texture[0];
+}
+
+
+
 uint32_t Sprite::SwizzleMask() const
 {
-	return swizzleMask;
+	return SwizzleMask(Screen::IsHighResolution());
+}
+
+
+
+uint32_t Sprite::SwizzleMask(bool isHighDPI) const
+{
+	if(!swizzleMask[0])
+		return swizzleMask[1];
+	return (isHighDPI && swizzleMask[1]) ? swizzleMask[1] : swizzleMask[0];
 }
