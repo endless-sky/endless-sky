@@ -36,7 +36,7 @@ void Announcement::Load(const DataNode &node, const ConditionsStore *conditions)
 
 		if(key == "to" && hasValue && child.Token(1) == "display")
 			toDisplay.Load(node, conditions);
-		else if(key == "text" && hasValue)
+		else if(key == "entry" && hasValue)
 			entries.emplace_back(child.Token(1), BookEntry(child));
 		else
 			child.PrintTrace("Skipping unrecognized attribute:");
