@@ -16,6 +16,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "MenuPanel.h"
 
 #include "audio/Audio.h"
+#include "BookPanel.h"
 #include "Command.h"
 #include "Files.h"
 #include "text/Font.h"
@@ -221,6 +222,8 @@ bool MenuPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		GetUI().Quit();
 		return true;
 	}
+	else if(key == 'a')
+		GetUI().Push(new BookPanel());
 	else if(key == ' ')
 		scrollingPaused = !scrollingPaused;
 	else if(key == SDLK_DOWN)

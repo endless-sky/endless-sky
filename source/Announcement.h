@@ -1,0 +1,45 @@
+/* Announcement.h
+Copyright (c) 2026 by Amazinite
+
+Endless Sky is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later version.
+
+Endless Sky is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with
+this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+#pragma once
+
+#include "BookEntry.h"
+#include "ConditionSet.h"
+
+#include <string>
+#include <utility>
+
+class DataNode;
+class ConditionsStore;
+
+
+
+// An Announcement is text and imagery that can be displayed in a BookPanel from the MenuPanel.
+class Announcement {
+public:
+	Announcement() = default;
+
+	void Load(const DataNode &node, const ConditionsStore *conditions);
+
+	bool CanDisplay() const;
+	const std::pair<std::string, std::string> &Section() const;
+	const std::vector<std::pair<std::string, BookEntry>> &Entries() const;
+
+
+private:
+	ConditionSet toDisplay;
+	std::pair<std::string, std::string> section;
+	std::vector<std::pair<std::string, BookEntry>> entries;
+};

@@ -754,6 +754,13 @@ const Set<ConditionAlias> &GameData::ConditionAliases()
 
 
 
+const Set<Announcement> &GameData::Announcements()
+{
+	return objects->announcements;
+}
+
+
+
 const set<string> &GameData::UniverseWormholeRequirements()
 {
 	return objects->universeWormholeRequirements;

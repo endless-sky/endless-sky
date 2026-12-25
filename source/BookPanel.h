@@ -34,6 +34,8 @@ class PlayerInfo;
 // on the left side of the screen, allowing another panel to be drawn on the right side.
 class BookPanel : public Panel {
 public:
+	// A constructor for displaying announcements.
+	BookPanel();
 	// A constructor for displaying a player's log entries.
 	explicit BookPanel(const PlayerInfo &player);
 
@@ -88,6 +90,8 @@ private:
 
 	std::vector<Selection> AvailableSelections(bool visibleOnly = true) const;
 
+	int TotalWidth() const;
+
 
 private:
 	// Whether this panel is being used as an overlay onto another panel,
@@ -95,6 +99,7 @@ private:
 	// below this one will be darkened, and clicking the darkened region will
 	// close the BookPanel.
 	bool isOverlay;
+	int textWidth;
 
 	// Whether the scenes shown by logbook entries have been preloaded yet.
 	bool hasLoadedScenes = false;

@@ -15,6 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
+#include "Announcement.h"
 #include "CapacityList.h"
 #include "CategoryList.h"
 #include "CategoryType.h"
@@ -194,6 +195,7 @@ private:
 	Set<Wormhole> wormholes;
 	Set<Gamerules> gamerulesPresets;
 	Set<ConditionAlias> conditionAliases;
+	Set<Announcement> announcements;
 
 	// This is used for speeding up the route calculations.
 	std::set<std::string> universeWormholeRequirements;

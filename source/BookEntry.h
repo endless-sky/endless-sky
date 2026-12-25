@@ -39,6 +39,9 @@ public:
 
 
 public:
+	BookEntry() = default;
+	explicit BookEntry(const DataNode &node);
+
 	bool IsEmpty() const;
 	void Load(const DataNode &node, std::optional<int> startAt = std::nullopt);
 	void Add(const BookEntry &other);

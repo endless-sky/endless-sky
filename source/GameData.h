@@ -29,6 +29,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <string>
 #include <vector>
 
+class Announcement;
 class CapacityList;
 class CategoryList;
 class Color;
@@ -160,6 +161,7 @@ public:
 	static const Set<Wormhole> &Wormholes();
 	static const Set<Gamerules> &GamerulesPresets();
 	static const Set<ConditionAlias> &ConditionAliases();
+	static const Set<Announcement> &Announcements();
 
 	static const std::set<std::string> &UniverseWormholeRequirements();
 

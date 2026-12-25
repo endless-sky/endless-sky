@@ -25,6 +25,8 @@ target_sources(EndlessSkyLib PRIVATE
 	Angle.cpp
 	Angle.h
 	Animate.h
+	Announcement.cpp
+	Announcement.h
 	Armament.cpp
 	Armament.h
 	AsteroidField.cpp

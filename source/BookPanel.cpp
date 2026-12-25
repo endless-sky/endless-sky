@@ -15,12 +15,14 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "BookPanel.h"
 
+#include "Announcement.h"
 #include "text/DisplayText.h"
 #include "shader/FillShader.h"
 #include "text/Font.h"
 #include "text/FontSet.h"
 #include "text/Layout.h"
 #include "GameData.h"
+#include "Interface.h"
 #include "PlayerInfo.h"
 #include "Preferences.h"
 #include "Screen.h"
@@ -33,9 +35,7 @@ using namespace std;
 
 namespace {
 	constexpr double SIDEBAR_WIDTH = 100.;
-	constexpr double TEXT_WIDTH = 400.;
 	constexpr double PAD = 10.;
-	constexpr double WIDTH = SIDEBAR_WIDTH + TEXT_WIDTH;
 	constexpr double LINE_HEIGHT = 25.;
 
 	// The minimum distance in pixels between the selected month
@@ -46,6 +46,26 @@ namespace {
 	const string MONTH[] = {
 		"  January", "  February", "  March", "  April", "  May", "  June",
 		"  July", "  August", "  September", "  October", "  November", "  December"};
+}
+
+
+
+BookPanel::BookPanel()
+	: isOverlay(false)
+{
+	for(const Announcement &announcement : GameData::Announcements() | views::values)
+	{
+		if(!announcement.CanDisplay())
+			continue;
+		const auto &[sectionName, pageName] = announcement.Section();
+		Section &section = sections[sectionName];
+		Page &page = section.insert({pageName, Page(PageType::SPECIAL)}).first->second;
+		for(const auto &[name, entry] : announcement.Entries())
+			page.entries.emplace_back(name, entry);
+	}
+	textWidth = GameData::Interfaces().Get("book panel")->GetValue("announcements text width");
+
+	Init();
 }
 
 
@@ -68,6 +88,7 @@ BookPanel::BookPanel(const PlayerInfo &player)
 		Page &page = section.insert({MONTH[date.Month() - 1], Page(PageType::DATE)}).first->second;
 		page.entries.emplace_back(date.ToString(), entry);
 	}
+	textWidth = GameData::Interfaces().Get("book panel")->GetValue("logbook text width");
 
 	Init();
 }
@@ -107,8 +128,8 @@ void BookPanel::Draw()
 		sideColor);
 	const Color &backColor = *GameData::Colors().Get("logbook background");
 	FillShader::Fill(
-		Point(Screen::Left() + SIDEBAR_WIDTH + .5 * TEXT_WIDTH, 0.),
-		Point(TEXT_WIDTH, Screen::Height()),
+		Point(Screen::Left() + SIDEBAR_WIDTH + .5 * textWidth, 0.),
+		Point(textWidth, Screen::Height()),
 		backColor);
 	const Color &lineColor = *GameData::Colors().Get("logbook line");
 	FillShader::Fill(
@@ -116,7 +137,7 @@ void BookPanel::Draw()
 		Point(1., Screen::Height()),
 		lineColor);
 
-	Panel::DrawEdgeSprite(SpriteSet::Get("ui/right edge"), Screen::Left() + WIDTH);
+	Panel::DrawEdgeSprite(SpriteSet::Get("ui/right edge"), Screen::Left() + TotalWidth());
 
 	// Colors to be used for drawing the log.
 	const Font &font = FontSet::Get(14);
@@ -180,12 +201,12 @@ void BookPanel::Draw()
 	// Parameters for drawing the main text:
 	WrappedText wrap(mainFont);
 	wrap.SetAlignment(Preferences::GetTextAlignment());
-	wrap.SetWrapWidth(TEXT_WIDTH - 2. * PAD);
+	wrap.SetWrapWidth(textWidth - 2. * PAD);
 
 	// Draw the main text.
 	pos = Screen::TopLeft() + Point(SIDEBAR_WIDTH + PAD, PAD + .5 * (LINE_HEIGHT - mainFont.Height()) - scroll);
 
-	const auto layout = Layout(static_cast<int>(TEXT_WIDTH - 2. * PAD), Alignment::RIGHT);
+	const auto layout = Layout(static_cast<int>(textWidth - 2. * PAD), Alignment::RIGHT);
 	for(const Entry &entry : page.entries)
 	{
 		zoneStart = pos - Point(.5 * PAD, 0);
@@ -199,7 +220,7 @@ void BookPanel::Draw()
 		pos.Y() += LINE_HEIGHT;
 		pos.Y() += entry.body.Draw(pos, wrap, medium);
 
-		zoneSize = Point(TEXT_WIDTH, pos.Y() - zoneStart.Y());
+		zoneSize = Point(textWidth, pos.Y() - zoneStart.Y());
 		if(entryCallback && entry.body.HasSystems())
 		{
 			logZones.emplace_back(Rectangle::FromCorner(zoneStart, zoneSize), &entry.body);
@@ -323,7 +344,7 @@ bool BookPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 
 bool BookPanel::Click(int x, int y, MouseButton button, int clicks)
 {
-	if(x - Screen::Left() > WIDTH)
+	if(x - Screen::Left() > TotalWidth())
 	{
 		if(isOverlay)
 			return false;
@@ -363,7 +384,7 @@ bool BookPanel::Click(int x, int y, MouseButton button, int clicks)
 bool BookPanel::Drag(double dx, double dy)
 {
 	double sx = hoverPoint.X() - Screen::Left();
-	if(sx > WIDTH)
+	if(sx > TotalWidth())
 		return false;
 	if(sx > SIDEBAR_WIDTH)
 		scroll = max(0., min(maxScroll, scroll - dy));
@@ -377,7 +398,7 @@ bool BookPanel::Drag(double dx, double dy)
 
 bool BookPanel::Scroll(double dx, double dy)
 {
-	if(hoverPoint.X() - Screen::Left() > WIDTH)
+	if(hoverPoint.X() - Screen::Left() > TotalWidth())
 		return false;
 	return Drag(0., dy * Preferences::ScrollSpeed());
 }
@@ -396,12 +417,16 @@ void BookPanel::SelectEntry(const BookEntry *entry)
 void BookPanel::Init()
 {
 	SetInterruptible(false);
-	SetTrapAllEvents(false);
+	if(isOverlay)
+		SetTrapAllEvents(false);
 
 	// Start be selecting the final entry in the book, which is
 	// expected to be the newest.
 	if(!sections.empty())
 		selection = AvailableSelections(false).back();
+
+	if(!textWidth)
+		textWidth = 400;
 }
 
 
@@ -435,4 +460,11 @@ vector<pair<string, string>> BookPanel::AvailableSelections(bool visibleOnly) co
 			selections.emplace_back(name, section.back().first);
 	}
 	return selections;
+}
+
+
+
+int BookPanel::TotalWidth() const
+{
+	return SIDEBAR_WIDTH + textWidth;
 }

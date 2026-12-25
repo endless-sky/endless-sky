@@ -2720,3 +2720,8 @@ interface "map: sales key"
 		color bright
 		dimensions 10 10
 		"orientation vector" 1 0
+
+
+interface "book panel"
+	value "logbook text width" 400
+	value "announcements text width" 600

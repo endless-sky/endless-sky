@@ -29,6 +29,13 @@ using namespace std;
 
 
 
+BookEntry::BookEntry(const DataNode &node)
+{
+	Load(node);
+}
+
+
+
 bool BookEntry::IsEmpty() const
 {
 	return ranges::all_of(items, [](const Item &item) { return holds_alternative<std::monostate>(item); });
