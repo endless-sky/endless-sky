@@ -160,16 +160,25 @@ int BookEntry::Draw(const Point &topLeft, WrappedText &wrap, const Color &color)
 	{
 		if(holds_alternative<string>(item))
 		{
-			wrap.Wrap(std::get<string>(item));
-			wrap.Draw(drawPoint, color);
-			drawPoint.Y() += wrap.Height();
+			const string &text = std::get<string>(item);
+			if(text.empty())
+				drawPoint.Y() += wrap.LineHeight();
+			else
+			{
+				wrap.Wrap(text);
+				wrap.Draw(drawPoint, color);
+				drawPoint.Y() += wrap.Height();
+			}
 		}
 		else
 		{
 			const Sprite *scene = std::get<const Sprite *>(item);
-			const Point sceneOffset(scene->Width() / 2, scene->Height() / 2);
-			SpriteShader::Draw(scene, drawPoint + sceneOffset);
-			drawPoint.Y() += scene->Height();
+			int width = scene->Width();
+			int height = scene->Height();
+			float zoom = min(1.f, static_cast<float>(wrap.WrapWidth()) / width);
+			const Point sceneOffset(width / 2, height / 2);
+			SpriteShader::Draw(scene, drawPoint + sceneOffset * zoom, zoom);
+			drawPoint.Y() += height * zoom;
 		}
 	}
 	return drawPoint.Y() - topLeft.Y();
