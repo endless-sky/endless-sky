@@ -204,6 +204,8 @@ target_sources(EndlessSkyLib PRIVATE
 	MapShipyardPanel.h
 	BookEntry.cpp
 	BookEntry.h
+	BookPanel.cpp
+	BookPanel.h
 	MenuAnimationPanel.cpp
 	MenuAnimationPanel.h
 	MenuPanel.cpp

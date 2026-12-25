@@ -17,13 +17,13 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "MapPanel.h"
 
-#include "BookEntry.h"
-#include "ClickZone.h"
-#include "data_structures/OrderedMap.h"
+#include "BookPanel.h"
 #include "PlayerInfo.h"
 
-#include <string>
-#include <vector>
+#include <memory>
+
+class BookPanel;
+class System;
 
 
 
@@ -34,79 +34,27 @@ class LogbookPanel : public MapPanel {
 public:
 	explicit LogbookPanel(PlayerInfo &player);
 
-	virtual void Step() override;
 	virtual void Draw() override;
 
 
 protected:
-	// Event handlers.
+	// Place the BookPanel on top of this panel when the UI is received.
+	virtual void SetUI(UI *ui) override;
+
 	virtual bool KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress) override;
-	virtual bool Click(int x, int y, MouseButton button, int clicks) override;
-	virtual bool Drag(double dx, double dy) override;
-	virtual bool Scroll(double dx, double dy) override;
-	virtual bool Hover(int x, int y) override;
 
 
 private:
-	class Entry {
-	public:
-		Entry(const std::string &heading, const BookEntry &body);
-
-		std::string heading;
-		const BookEntry &body;
-	};
-
-	enum class PageType {
-		DATE = 0,
-		SPECIAL,
-	};
-
-	class Page {
-	public:
-		explicit Page(PageType type) : type(type) {}
-
-		PageType type;
-		std::vector<Entry> entries;
-	};
-
-	// A section is a mapping of subcategory to page.
-	// Subcategories are the expanded selection of entries under a category.
-	using Section = OrderedMap<std::string, Page>;
-	// A selection is a category and subcategory to display the book entries of.
-	using Selection = std::pair<std::string, std::string>;
-
-
-private:
-	void CreateSections();
-	void SelectEntry(const BookEntry &entry);
+	void SelectEntry(const BookEntry *entry);
 
 	void DrawSelectedEntry() const;
-	void DrawLogbook();
-
-	std::vector<Selection> AvailableSelections(bool visibleOnly = true) const;
 
 
 private:
-	// Whether the scenes shown by logbook entries have been preloaded yet.
-	bool hasLoadedScenes = false;
-
-	// A mapping of category to section. These are what are selectable on the left-most side of the panel.
-	// If a section has no subcategories to expand, then the section should only have one subcategory with
-	// the same name as the section.
-	OrderedMap<std::string, Section> sections;
-	// The current page selection.
-	Selection selection;
-	// The currently selected book entry to display the related systems of.
-	const BookEntry *selectedEntry = nullptr;
+	std::shared_ptr<BookPanel> logbook;
+	// The previously selected entry. Used for determining if the player has selected
+	// a new entry.
+	const BookEntry *previousEntry = nullptr;
 	// The system from the selected entry that is currently being centered on.
 	const System *centeredSystem = nullptr;
-
-	std::vector<ClickZone<Selection>> selectionZones;
-	std::vector<ClickZone<const BookEntry *>> logZones;
-
-	// Current scroll:
-	double categoryScroll = 0.;
-	double scroll = 0.;
-	mutable double maxCategoryScroll = 0.;
-	mutable double maxScroll = 0.;
 };
