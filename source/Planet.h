@@ -19,7 +19,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Port.h"
 #include "Sale.h"
 #include "Shop.h"
-#include "WeightedList.h"
+#include "data_structures/WeightedList.h"
 
 #include <list>
 #include <memory>

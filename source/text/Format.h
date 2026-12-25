@@ -65,7 +65,7 @@ public:
 	static std::string AmmoCount(int64_t value);
 	// Convert the given number to a string with thousands separators.
 	// If the number of decimal places is not specified, then the number of places
-	// will adpat to the size of the number. Magnitudes >10k will not display any
+	// will adapt to the size of the number. Magnitudes >10k will not display any
 	// decimals, magnitudes between 10k and 1k will show one decimal place, and
 	// magnitudes less than 1k will show two decimal places.
 	// Otherwise, the exact given number of decimal places will be used.
@@ -115,6 +115,8 @@ public:
 	static int Search(const std::string &str, const std::string &sub);
 
 	// Return a string containing the elements separated with commas and "and" where needed.
+	template<template<class...> class C>
+	static std::string List(const C<std::string> &elements);
 	template<template<class...> class C, class... T>
 	static std::string List(const C<T...> &elements,
 		std::function<std::string(typename C<T...>::const_reference)> toString);
@@ -126,6 +128,14 @@ public:
 		std::function<std::string(typename C<T...>::const_reference)> toString,
 		std::optional<int> maxLines = std::nullopt);
 };
+
+
+
+template<template<class...> class C>
+std::string Format::List(const C<std::string> &elements)
+{
+	return List<C, std::string>(elements, [](const std::string &value) -> std::string { return value; });
+}
 
 
 

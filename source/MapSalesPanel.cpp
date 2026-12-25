@@ -108,7 +108,7 @@ void MapSalesPanel::Draw()
 	scroll = min(0., max(-maxScroll, scroll));
 
 	Information info;
-	DrawKey(info);
+	DrawSalesKey(info);
 	DrawPanel();
 	DrawItems();
 	DrawInfo();
@@ -165,8 +165,7 @@ bool MapSalesPanel::Click(int x, int y, MouseButton button, int clicks)
 	if(x < Screen::Left() + WIDTH)
 	{
 		const Point point(x, y);
-		const auto zone = find_if(zones.begin(), zones.end(),
-			[&](const ClickZone<int> zone){ return zone.Contains(point); });
+		const auto zone = ranges::find_if(zones, [&](const ClickZone<int> &z){ return z.Contains(point); });
 
 		if(zone == zones.end())
 		{
@@ -221,9 +220,27 @@ bool MapSalesPanel::Click(int x, int y, MouseButton button, int clicks)
 // Check to see if the mouse is over the scrolling pane.
 bool MapSalesPanel::Hover(int x, int y)
 {
+	hoverKey = -1;
+	Hovering(-1);
 	isDragging = (x < Screen::Left() + WIDTH);
+	const Rectangle keyContentBox = GameData::Interfaces().Get("map: sales key")->GetBox("content");
+	bool hoveringKey = keyContentBox.Contains(hoverPoint);
+	if(!isDragging && !hoveringKey)
+		return MapPanel::Hover(x, y);
 
-	return isDragging || MapPanel::Hover(x, y);
+	if(hoveringKey)
+	{
+		hoverKey = (y - keyContentBox.Top()) / 20;
+		// Keys 0 and 1 do the same thing when clicked.
+		if(hoverKey == 1)
+			hoverKey = 0;
+	}
+	else
+	{
+		auto zoneIt = ranges::find_if(zones, [&](const ClickZone<int> &zone){ return zone.Contains(hoverPoint); });
+		Hovering(zoneIt == zones.end() ? -1 : zoneIt->Value());
+	}
+	return true;
 }
 
 
@@ -266,7 +283,7 @@ const Swizzle *MapSalesPanel::CompareSpriteSwizzle() const
 
 
 
-void MapSalesPanel::DrawKey(Information &info) const
+void MapSalesPanel::DrawSalesKey(Information &info) const
 {
 	info.SetBar("full", 1.);
 	if(onlyShowSoldHere)
@@ -274,7 +291,20 @@ void MapSalesPanel::DrawKey(Information &info) const
 	else if(onlyShowStorageHere)
 		info.SetCondition("only stored here");
 
-	GameData::Interfaces().Get("map: sales key")->Draw(info);
+	const Interface *keyInterface = GameData::Interfaces().Get("map: sales key");
+	keyInterface->Draw(info);
+	if(hoverKey != -1)
+	{
+		int height = 20;
+		// Keys 0 and 1 both do the same thing when clicked,
+		// so give them a shared highlight.
+		if(hoverKey == 0)
+			height = 40;
+		const Rectangle keyContentBox = keyInterface->GetBox("content");
+		FillShader::Fill(Rectangle::FromCorner(
+			Point(keyContentBox.Left(), keyContentBox.Top() + hoverKey * 20.),
+			Point(keyContentBox.Width() - 7., height)), *GameData::Colors().Get("faint"));
+	}
 }
 
 
@@ -303,11 +333,11 @@ void MapSalesPanel::DrawInfo() const
 		const ItemInfoDisplay &selectedInfo = SelectedInfo();
 		const ItemInfoDisplay &compareInfo = CompareInfo();
 		int height = max<int>(selectedInfo.AttributesHeight(), box->Height());
-		int width = selectedInfo.PanelWidth();
+		int width = ItemInfoDisplay::PanelWidth();
 		if(compare >= 0)
 		{
 			height = max(height, compareInfo.AttributesHeight());
-			width += box->Width() + compareInfo.PanelWidth();
+			width += box->Width() + ItemInfoDisplay::PanelWidth();
 		}
 
 		const Color &back = *GameData::Colors().Get("map side panel background");
@@ -329,7 +359,7 @@ void MapSalesPanel::DrawInfo() const
 		if(compare >= 0)
 		{
 			compareInfo.DrawAttributes(topLeft);
-			topLeft.X() += compareInfo.PanelWidth() + box->Width();
+			topLeft.X() += ItemInfoDisplay::PanelWidth() + box->Width();
 
 			SpriteShader::Draw(box, topLeft + Point(-50., 100.));
 			DrawSprite(topLeft + Point(-95., 5.), SelectedSprite(), true, SelectedSpriteSwizzle());
@@ -394,11 +424,12 @@ void MapSalesPanel::DrawSprite(const Point &corner, const Drawable &drawable, bo
 
 
 void MapSalesPanel::Draw(Point &corner, const Drawable &drawable, const Swizzle *swizzle, bool isForSale,
-		bool isSelected, const string &name, const string &variantName,
+		bool isSelected, bool isHovering, const string &name, const string &variantName,
 		const string &price, const string &info, const string &storage)
 {
 	const Font &font = FontSet::Get(14);
 	const Color &selectionColor = *GameData::Colors().Get("item selected");
+	const Color &highlightColor = *GameData::Colors().Get("faint");
 
 	// Set the padding so the text takes the same height overall,
 	// regardless of whether it's three lines of text or four.
@@ -418,8 +449,8 @@ void MapSalesPanel::Draw(Point &corner, const Drawable &drawable, const Swizzle 
 
 	if(corner.Y() < Screen::Bottom() && corner.Y() + ICON_HEIGHT >= Screen::Top())
 	{
-		if(isSelected)
-			FillShader::Fill(Rectangle::FromCorner(corner, blockSize), selectionColor);
+		if(isSelected || isHovering)
+			FillShader::Fill(Rectangle::FromCorner(corner, blockSize), isSelected ? selectionColor : highlightColor);
 
 		DrawSprite(corner, drawable, isSelected, swizzle);
 
@@ -469,7 +500,7 @@ void MapSalesPanel::ScrollTo(int index)
 
 
 
-void MapSalesPanel::ClickCategory(const string &name)
+void MapSalesPanel::ClickCategory(const string &name) const
 {
 	bool isHidden = collapsed.contains(name);
 	if(SDL_GetModState() & KMOD_SHIFT)

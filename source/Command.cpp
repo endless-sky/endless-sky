@@ -20,26 +20,61 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DataWriter.h"
 #include "text/Format.h"
 
-#include <SDL2/SDL.h>
+#include "SDL.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <map>
 
 using namespace std;
 
 namespace {
+	// There is both a working copy and an active set of controls. The active set is what is used when
+	// initially loading the game and when outside of the preferences panel. The working copy is what
+	// gets used when the player is making modifications to their current controls. Upon exiting the
+	// preferences panel, this working copy is then compared against the active copy to determine if
+	// changes need saved. If the player saves their changes, the working copy becomes the active copy,
+	// or the working copy can be discarded and as the player returns to their most recent active copy.
+	Command::ProfileType inUse = Command::ProfileType::ACTIVE;
 	// These lookup tables make it possible to map a command to its description,
-	// the name of the key it is mapped to, or the SDL keycode it is mapped to.
-	map<Command, string> description;
-	map<Command, string> keyName;
-	map<int, Command> commandForKeycode;
-	map<Command, int> keycodeForCommand;
-	// Keep track of any keycodes that are mapped to multiple commands, in order
+	// the name of the key it is mapped to, or the SDL scancode it is mapped to.
+	map<Command, string> descriptions;
+	map<string, Command> commandForDescription;
+	// These lookup tables exists for both the working and active profiles.
+	map<Command::ProfileType, map<Command, string>> keyName;
+	map<Command::ProfileType, string> profileName;
+	map<Command::ProfileType, map<int, Command>> commandForScancode;
+	map<Command::ProfileType, map<Command, int>> scancodeForCommand;
+	// Keep track of any scancodes that are mapped to multiple commands, in order
 	// to display a warning to the player.
-	map<int, int> keycodeCount;
+	map<Command::ProfileType, map<int, int>> scancodeCount;
 	// Need a uint64_t 1 to generate Commands.
-	const uint64_t ONE = 1;
+	constexpr uint64_t ONE = 1;
+
+	SDL_Keycode KeyFromScancode(SDL_Scancode scancode)
+	{
+#ifdef ES_USE_SDL3
+		return SDL_GetKeyFromScancode(scancode, KMOD_NONE, false);
+#else
+		return SDL_GetKeyFromScancode(scancode);
+#endif
+	}
+
+	string KeyNameFromScancode(SDL_Scancode scancode)
+	{
+		return SDL_GetKeyName(KeyFromScancode(scancode));
+	}
+
+	SDL_Scancode ScancodeFromKeycode(SDL_Keycode keyCode)
+	{
+#ifdef ES_USE_SDL3
+		// Use no modifiers for the scancode.
+		return SDL_GetScancodeFromKey(keyCode, nullptr);
+#else
+		return SDL_GetScancodeFromKey(keyCode);
+#endif
+	}
 }
 
 
@@ -96,13 +131,202 @@ const Command Command::SHIFT(ONE << 41, "");
 
 
 
+void Command::Init()
+{
+	// Create a map of command names to Command objects in the enumeration above.
+	for(const auto &[command, description] : descriptions)
+		if(!description.empty())
+			commandForDescription[description] = command;
+}
+
+
+
+// Load the keyboard preferences into the working copy.
+void Command::LoadSettings(const filesystem::path &path, const string &name, bool useScancodes)
+{
+	assert(!commandForDescription.empty() && "Must call Command::Init first.");
+	DataFile file(path);
+
+	inUse = ProfileType::ACTIVE;
+	profileName[inUse] = name;
+	scancodeForCommand[inUse].clear();
+	keyName[inUse].clear();
+
+	// Each command can only have one scancode, one scancode can be assigned
+	// to multiple commands.
+	for(const DataNode &node : file)
+	{
+		auto it = commandForDescription.find(node.Token(0));
+		if(it != commandForDescription.end() && node.Size() >= 2)
+		{
+			Command command = it->second;
+			// If useScancodes is false, then this is loading a keys.txt file from before
+			// 0.11.5 that stored commands by their keycode instead of their scancode.
+			int value = node.Value(1);
+			SDL_Scancode scancode = useScancodes ? static_cast<SDL_Scancode>(value) : ScancodeFromKeycode(value);
+			scancodeForCommand[inUse][command] = scancode;
+			keyName[inUse][command] = KeyNameFromScancode(scancode);
+		}
+	}
+
+	// Regenerate the lookup tables.
+	commandForScancode[inUse].clear();
+	scancodeCount[inUse].clear();
+	for(const auto &[command, scancode] : scancodeForCommand[inUse])
+	{
+		commandForScancode[inUse][scancode] |= command;
+		++scancodeCount[inUse][scancode];
+	}
+}
+
+
+
+// Save the keyboard preferences. Always saves the ACTIVE profile.
+void Command::SaveSettings(const filesystem::path &path)
+{
+	DataWriter out(path);
+
+	for(const auto &[command, scancode] : scancodeForCommand[ProfileType::ACTIVE])
+	{
+		auto dit = descriptions.find(command);
+		if(dit != descriptions.end())
+			out.Write(dit->second, scancode);
+	}
+}
+
+
+
+// Set the key that is mapped to the given command in the WORKING profile.
+void Command::SetKey(Command command, int keycode)
+{
+	// If we're not already modifying a working copy, make one and switch to it.
+	if(inUse == ProfileType::ACTIVE)
+		MakeWorkingCopy();
+
+	// Always reset *all* the mappings when one is set. That way, if two commands
+	// are mapped to the same key and you change one of them, the other stays mapped.
+	scancodeForCommand[inUse][command] = ScancodeFromKeycode(keycode);
+	keyName[inUse][command] = SDL_GetKeyName(keycode);
+
+	commandForScancode[inUse].clear();
+	scancodeCount[inUse].clear();
+
+	for(const auto &[command, scancode] : scancodeForCommand[inUse])
+	{
+		commandForScancode[inUse][scancode] |= command;
+		++scancodeCount[inUse][scancode];
+	}
+}
+
+
+
+// Load the keyboard preferences into the working copy.
+void Command::MakeWorkingCopy()
+{
+	CopyProfile(ProfileType::ACTIVE, ProfileType::WORKING);
+}
+
+
+
+// Save the working copy into the active profile.
+void Command::ActivateWorkingCopy()
+{
+	CopyProfile(ProfileType::WORKING, ProfileType::ACTIVE);
+}
+
+
+
+void Command::DiscardWorkingCopy()
+{
+	// Discarding the working copy just means setting the
+	// in use profile to active. The next time we swap
+	// to the working copy, the active profile will be
+	// copied into the working profile, overwriting whatever
+	// might have been saved there.
+	inUse = ProfileType::ACTIVE;
+}
+
+
+
+void Command::DiscardActiveCopy()
+{
+	if(inUse == ProfileType::ACTIVE)
+		MakeWorkingCopy();
+	keyName[ProfileType::ACTIVE].clear();
+	scancodeForCommand[ProfileType::ACTIVE].clear();
+	commandForScancode[ProfileType::ACTIVE].clear();
+	scancodeCount[ProfileType::ACTIVE].clear();
+}
+
+
+
+bool Command::HasActiveCopy()
+{
+	return !scancodeForCommand[ProfileType::ACTIVE].empty();
+}
+
+
+
+// Load the keyboard preferences into the working copy.
+void Command::CopyProfile(ProfileType from, ProfileType to)
+{
+	inUse = to;
+
+	profileName[to] = profileName[from];
+
+	// Regenerate the lookup tables.
+	keyName[to].clear();
+	scancodeForCommand[to].clear();
+	commandForScancode[to].clear();
+	scancodeCount[to].clear();
+	for(const auto &[command, scancode] : scancodeForCommand[from])
+	{
+		keyName[to][command] = keyName[from][command];
+		scancodeForCommand[to][command] = scancodeForCommand[from][command];
+		commandForScancode[to][scancode] = commandForScancode[from][scancode];
+		scancodeCount[to][scancode] = scancodeCount[from][scancode];
+	}
+}
+
+
+
+string Command::Name()
+{
+	return profileName[inUse];
+}
+
+
+
+void Command::RenameProfile(const string &name)
+{
+	profileName[inUse] = name;
+}
+
+
+
+bool Command::HasUnsavedChanges()
+{
+	if(inUse == ProfileType::ACTIVE)
+		return false;
+	// Return true if any controls are different between active and working copy.
+	for(const auto &[command, scancode] : scancodeForCommand[ProfileType::WORKING])
+	{
+		auto it = scancodeForCommand[ProfileType::ACTIVE].find(command);
+		if(it == scancodeForCommand[ProfileType::ACTIVE].end() || it->second != scancode)
+			return true;
+	}
+	return false;
+}
+
+
+
 // In the given text, replace any instances of command names (in angle brackets)
 // with key names (in quotes).
 string Command::ReplaceNamesWithKeys(const string &text)
 {
 	map<string, string> subs;
-	for(const auto &it : description)
-		subs['<' + it.second + '>'] = '"' + keyName[it.first] + '"';
+	for(const auto &[command, description] : descriptions)
+		subs['<' + description + '>'] = '"' + keyName[inUse][command] + '"';
 
 	return Format::Replace(text, subs);
 }
@@ -110,10 +334,20 @@ string Command::ReplaceNamesWithKeys(const string &text)
 
 
 // Create a command representing whatever is mapped to the given key code.
-Command::Command(int keycode)
+Command::Command(SDL_Keycode keycode)
 {
-	auto it = commandForKeycode.find(keycode);
-	if(it != commandForKeycode.end())
+	auto it = commandForScancode[inUse].find(ScancodeFromKeycode(keycode));
+	if(it != commandForScancode[inUse].end())
+		*this = it->second;
+}
+
+
+
+Command::Command(const string &name)
+{
+	assert(!commandForDescription.empty() && "Must call Command::Init first.");
+	auto it = commandForDescription.find(name);
+	if(it != commandForDescription.end())
 		*this = it->second;
 }
 
@@ -123,14 +357,17 @@ Command::Command(int keycode)
 void Command::ReadKeyboard()
 {
 	Clear();
+#ifdef ES_USE_SDL3
+	const bool *keyDown = SDL_GetKeyboardState(nullptr);
+#else
 	const Uint8 *keyDown = SDL_GetKeyboardState(nullptr);
+#endif
 
-	// Each command can only have one keycode, but misconfigured settings can
-	// temporarily cause one keycode to be used for two commands. Also, more
-	// than one key can be held down at once.
-	for(const auto &it : keycodeForCommand)
-		if(keyDown[SDL_GetScancodeFromKey(it.second)])
-			*this |= it.first;
+	// Each command can only have one scancode, but one scancode can map to
+	// multiple commands. Also, more than one key can be held down at once.
+	for(const auto &[command, scancode] : scancodeForCommand[ProfileType::ACTIVE])
+		if(keyDown[scancode])
+			*this |= command;
 
 	// Check whether the `Shift` modifier key was pressed for this step.
 	if(SDL_GetModState() & KMOD_SHIFT)
@@ -139,84 +376,13 @@ void Command::ReadKeyboard()
 
 
 
-// Load the keyboard preferences.
-void Command::LoadSettings(const filesystem::path &path)
-{
-	DataFile file(path);
-
-	// Create a map of command names to Command objects in the enumeration above.
-	map<string, Command> commands;
-	for(const auto &it : description)
-		commands[it.second] = it.first;
-
-	// Each command can only have one keycode, one keycode can be assigned
-	// to multiple commands.
-	for(const DataNode &node : file)
-	{
-		auto it = commands.find(node.Token(0));
-		if(it != commands.end() && node.Size() >= 2)
-		{
-			Command command = it->second;
-			int keycode = node.Value(1);
-			keycodeForCommand[command] = keycode;
-			keyName[command] = SDL_GetKeyName(keycode);
-		}
-	}
-
-	// Regenerate the lookup tables.
-	commandForKeycode.clear();
-	keycodeCount.clear();
-	for(const auto &it : keycodeForCommand)
-	{
-		commandForKeycode[it.second] = it.first;
-		++keycodeCount[it.second];
-	}
-}
-
-
-
-// Save the keyboard preferences.
-void Command::SaveSettings(const filesystem::path &path)
-{
-	DataWriter out(path);
-
-	for(const auto &it : keycodeForCommand)
-	{
-		auto dit = description.find(it.first);
-		if(dit != description.end())
-			out.Write(dit->second, it.second);
-	}
-}
-
-
-
-// Set the key that is mapped to the given command.
-void Command::SetKey(Command command, int keycode)
-{
-	// Always reset *all* the mappings when one is set. That way, if two commands
-	// are mapped to the same key and you change one of them, the other stays mapped.
-	keycodeForCommand[command] = keycode;
-	keyName[command] = SDL_GetKeyName(keycode);
-
-	commandForKeycode.clear();
-	keycodeCount.clear();
-
-	for(const auto &it : keycodeForCommand)
-	{
-		commandForKeycode[it.second] = it.first;
-		++keycodeCount[it.second];
-	}
-}
-
-
-
 // Get the description of this command. If this command is a combination of more
 // than one command, an empty string is returned.
 const string &Command::Description() const
 {
-	static const string empty;
-	auto it = description.find(*this);
-	return (it == description.end() ? empty : it->second);
+	static const string EMPTY;
+	auto it = descriptions.find(*this);
+	return (it == descriptions.end() ? EMPTY : it->second);
 }
 
 
@@ -225,10 +391,10 @@ const string &Command::Description() const
 // a combination of more than one command, an empty string is returned.
 const string &Command::KeyName() const
 {
-	static const string empty = "(none)";
-	auto it = keyName.find(*this);
+	static const string EMPTY = "(none)";
+	auto it = keyName[inUse].find(*this);
 
-	return (!HasBinding() ? empty : it->second);
+	return (!HasBinding() ? EMPTY : it->second);
 }
 
 
@@ -236,9 +402,9 @@ const string &Command::KeyName() const
 // Check if the key has no binding.
 bool Command::HasBinding() const
 {
-	auto it = keyName.find(*this);
+	auto it = keyName[inUse].find(*this);
 
-	if(it == keyName.end())
+	if(it == keyName[inUse].end())
 		return false;
 	if(it->second.empty())
 		return false;
@@ -250,12 +416,12 @@ bool Command::HasBinding() const
 // Check whether this is the only command mapped to the key it is mapped to.
 bool Command::HasConflict() const
 {
-	auto it = keycodeForCommand.find(*this);
-	if(it == keycodeForCommand.end())
+	auto it = scancodeForCommand[inUse].find(*this);
+	if(it == scancodeForCommand[inUse].end())
 		return false;
 
-	auto cit = keycodeCount.find(it->second);
-	return (cit != keycodeCount.end() && cit->second > 1);
+	auto cit = scancodeCount[inUse].find(it->second);
+	return (cit != scancodeCount[inUse].end() && cit->second > 1);
 }
 
 
@@ -438,5 +604,5 @@ Command::Command(uint64_t state, const string &text)
 	: state(state)
 {
 	if(!text.empty())
-		description[*this] = text;
+		descriptions[*this] = text;
 }

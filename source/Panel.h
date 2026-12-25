@@ -18,14 +18,14 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "MouseButton.h"
 #include "Rectangle.h"
 
+#include "SDL.h"
+
 #include <functional>
 #include <list>
 #include <memory>
-#include <mutex>
+#include <ranges>
 #include <string>
 #include <vector>
-
-#include <SDL2/SDL.h>
 
 class Command;
 class Point;
@@ -44,8 +44,8 @@ class Panel {
 public:
 	struct Event {
 		Point pos;
-		int id;
-		enum {MOUSE, TOUCH, BUTTON, AXIS} type;
+		int id = 0;
+		enum {MOUSE, TOUCH, BUTTON, AXIS} type = MOUSE;
 	};
 
 
@@ -79,6 +79,7 @@ public:
 	void AddZone(const Rectangle &rect, const std::function<void()> &fun);
 	void AddZone(const Rectangle &rect, const std::function<void(const Event &)> &fun);
 	void AddZone(const Rectangle &rect, SDL_Keycode key);
+	void AddZone(const Rectangle &rect, const Command &command);
 	// Check if a click at the given coordinates triggers a clickable zone. If
 	// so, apply that zone's action and return true.
 	bool ZoneClick(const Point &point);
@@ -101,6 +102,12 @@ public:
 	bool FocusNext();
 	// Move focus to the previous panel that wants it.
 	bool FocusPrev();
+
+
+protected:
+	// A lot of different UI elements allow a modifier to change the number of
+	// something you are buying, so the shared function is defined here:
+	static int Modifier();
 
 
 protected:
@@ -129,7 +136,7 @@ protected:
 	void DrawBackdrop() const;
 
 	UI &GetUI() const noexcept;
-	void SetUI(UI *ui);
+	virtual void SetUI(UI *ui);
 
 	// This is not for overriding, but for calling KeyDown with only one or two
 	// arguments. In this form, the command is never set, so you can call this
@@ -137,9 +144,6 @@ protected:
 	// user-defined command key will override it.
 	bool DoKey(SDL_Keycode key, Uint16 mod = 0);
 
-	// A lot of different UI elements allow a modifier to change the number of
-	// something you are buying, so the shared function is defined here:
-	static int Modifier();
 	// Display the given help message if it has not yet been shown
 	// (or if force is set to true). Return true if the message was displayed.
 	bool DoHelp(const std::string &name, bool force = false) const;
@@ -153,30 +157,27 @@ protected:
 	void AddOrRemove();
 
 
+protected:
+	// Initialize mouse point to something off-screen to not
+	// make the game think the player is hovering on something.
+	Point hoverPoint = Point(-10000., -10000.);
+
+
 private:
 	class Zone : public Rectangle {
 	public:
-		Zone(const Rectangle &rect, const std::function<void()> &fun) : Rectangle(rect), fun(fun) {}
-		Zone(const Rectangle &rect, const std::function<void(const Event &)> &fun)
-			: Rectangle(rect), funDownEvent(fun)
-		{}
+		Zone(const Rectangle &rect, const std::function<void()> &fun);
+		Zone(const Rectangle &rect, const std::function<void(const Event &)> &fun);
 
-		void Click() const
-		{
-			if(funDownEvent)
-			{
-				Event e{{}, 0, Event::MOUSE};
-				funDownEvent(e);
-			}
-			else
-				fun();
-		}
+		void Click() const;
 
 	private:
 		std::function<void()> fun;
 		std::function<void(const Event &)> funDownEvent;
 	};
 
+
+private:
 	// The UI class will not directly call the virtual methods, but will call
 	// these instead. These methods will recursively allow child panels to
 	// handle the event first, before calling the virtual method for the derived
@@ -193,6 +194,8 @@ private:
 
 	void DoResize();
 	void DoUpdateTextDisplay();
+
+	void SetHoverPoint(const Point &hoverPoint);
 
 	// Call a method on all the children in reverse order, and then on this
 	// object. Recursion stops as soon as any child returns true.
@@ -226,8 +229,8 @@ template<typename ...FARGS, typename ...ARGS>
 bool Panel::EventVisit(bool (Panel::*f)(FARGS ...), ARGS ...args)
 {
 	// Check if a child panel will consume this event first.
-	for(auto it = children.rbegin(); it != children.rend(); ++it)
-		if((*it)->EventVisit(f, args...))
+	for(auto &it : children | std::views::reverse)
+		if(it->EventVisit(f, args...))
 			return true;
 
 	// If none of our children handled this event, then it could be for us.

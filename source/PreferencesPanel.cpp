@@ -18,22 +18,20 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/Alignment.h"
 #include "audio/Audio.h"
 #include "Color.h"
-#include "CustomEvents.h"
 #include "DialogPanel.h"
 #include "Files.h"
 #include "text/Font.h"
 #include "text/FontSet.h"
-#include "text/Format.h"
 #include "GameData.h"
 #include "Information.h"
 #include "Interface.h"
+#include "ListDialogPanel.h"
 #include "PlayerInfo.h"
 #include "Plugin.h"
 #include "PluginManager.h"
 #include "shader/PointerShader.h"
 #include "Preferences.h"
 #include "RenderBuffer.h"
-#include "Screen.h"
 #include "image/Sprite.h"
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"
@@ -43,10 +41,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "UI.h"
 #include "text/WrappedText.h"
 
-#ifdef _WIN32
-#include "windows/WinVersion.h"
-#endif
-
 #include "opengl.h"
 
 #include <algorithm>
@@ -54,59 +48,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 using namespace std;
 
 namespace {
-	// Settings that require special handling.
-	const string ZOOM_FACTOR = "Main zoom factor";
-	const int ZOOM_FACTOR_MIN = 100;
-	const int ZOOM_FACTOR_INCREMENT = 10;
-	const string VIEW_ZOOM_FACTOR = "View zoom factor";
-	const string FONT_SIZE = "UI font size";
-	const string AUTO_AIM_SETTING = "Automatic aiming";
-	const string AUTO_FIRE_SETTING = "Automatic firing";
-	const string SCREEN_MODE_SETTING = "Screen mode";
-	const string VSYNC_SETTING = "VSync";
-	const string CAMERA_ACCELERATION = "Camera acceleration";
-	const string LARGE_GRAPHICS_REDUCTION = "Reduce large graphics";
-	const string CLOAK_OUTLINE = "Cloaked ship outlines";
-	const string TEXTURE_FILTERING = "Texture filtering";
-	const string STATUS_OVERLAYS_ALL = "Show status overlays";
-	const string STATUS_OVERLAYS_FLAGSHIP = "   Show flagship overlay";
-	const string STATUS_OVERLAYS_ESCORT = "   Show escort overlays";
-	const string STATUS_OVERLAYS_ENEMY = "   Show enemy overlays";
-	const string STATUS_OVERLAYS_NEUTRAL = "   Show neutral overlays";
-	const string TURRET_OVERLAYS = "Turret overlays";
-	const string HIGHLIGHT_SHIPS = "Highlight ships";
-	const string EXPEND_AMMO = "Escorts expend ammo";
-	const string FLOTSAM_SETTING = "Flotsam collection";
-	const string TURRET_TRACKING = "Turret tracking";
-	const string FOCUS_PREFERENCE = "Turrets focus fire";
-	const string REACTIVATE_HELP = "Reactivate first-time help";
-	const string SCROLL_SPEED = "Scroll speed";
-	const string TOOLTIP_ACTIVATION = "Tooltip activation time";
-	const string FIGHTER_REPAIR = "Repair fighters in";
-	const string FLAGSHIP_SPACE_PRIORITY = "Prioritize flagship use";
-	const string SHIP_OUTLINES = "Ship outlines in shops";
-	const string DATE_FORMAT = "Date format";
-	const string NOTIFY_ON_DEST = "Notify on destination";
-	const string BOARDING_PRIORITY = "Boarding target priority";
-	const string ASTEROID_TARGETING = "Asteroid targeting";
-	const string BACKGROUND_PARALLAX = "Parallax background";
-	const string EXTENDED_JUMP_EFFECTS = "Extended jump effects";
-	const string ALERT_INDICATOR = "Alert indicator";
-	const string MINIMAP_DISPLAY = "Show mini-map";
-	const string HUD_SHIP_OUTLINES = "Ship outlines in HUD";
-	const string BLOCK_SCREEN_SAVER = "Block screen saver";
-	const string TRIBUTE_CONFIRMATION = "Tribute confirmation";
-	const string AMMO_REFILL = "Auto refill ammo";
-	const string FASTFORWARD_CAPSLOCK_SYNC = "Sync FF to CapsLock";
-	const string TEXT_ALIGNMENT = "Text alignment";
-#ifdef _WIN32
-	const string TITLE_BAR_THEME = "Title bar theme";
-	const string WINDOW_ROUNDING = "Window rounding";
-#endif
-
 	// How many pages of controls and settings there are.
-	const int CONTROLS_PAGE_COUNT = 2;
-	const int SETTINGS_PAGE_COUNT = 3;
+	constexpr int CONTROLS_PAGE_COUNT = 2;
+	constexpr int SETTINGS_PAGE_COUNT = 3;
 
 	const map<string, SoundCategory> volumeBars = {
 		{"volume", SoundCategory::MASTER},
@@ -122,6 +66,18 @@ namespace {
 		{"environment volume", SoundCategory::ENVIRONMENT},
 		{"alert volume", SoundCategory::ALERT}
 	};
+
+	bool CanSave(const string &profileName) {
+		// Return false if the profileName isn't a valid file name.
+		// Default profile names contain a : which is an invalid character, so we automatically
+		// prevent players from saving profiles matching a default name with this method.
+		if(profileName.empty() || !Files::IsValid(profileName))
+			return false;
+		// Prevent saving control profile with a conflict or missing binding for the MENU key.
+		if(Command::MENU.HasConflict() || !Command::MENU.HasBinding())
+			return false;
+		return true;
+	}
 }
 
 
@@ -132,10 +88,10 @@ PreferencesPanel::PreferencesPanel(PlayerInfo &player)
 		GameData::Colors().Get("tooltip background"), GameData::Colors().Get("medium"))
 {
 	// Select the first valid plugin.
-	for(const auto &plugin : PluginManager::Get())
-		if(plugin.second.IsValid())
+	for(const auto &[name, plugin] : PluginManager::Get())
+		if(plugin.IsValid())
 		{
-			selectedPlugin = plugin.first;
+			selectedPlugin = name;
 			break;
 		}
 
@@ -146,21 +102,14 @@ PreferencesPanel::PreferencesPanel(PlayerInfo &player)
 	Rectangle pluginListBox = pluginUi->GetBox("plugin list");
 
 	int pluginListHeight = 0;
-	for(const auto &plugin : PluginManager::Get())
-		if(plugin.second.IsValid())
+	for(const auto &plugin : PluginManager::Get() | views::values)
+		if(plugin.IsValid())
 			pluginListHeight += 20;
 
 	pluginListScroll.SetDisplaySize(pluginListBox.Height());
 	pluginListScroll.SetMaxValue(pluginListHeight);
 	Rectangle pluginDescriptionBox = pluginUi->GetBox("plugin description");
 	pluginDescriptionScroll.SetDisplaySize(pluginDescriptionBox.Height());
-}
-
-
-
-// Stub, for unique_ptr destruction to be defined in the right compilation unit.
-PreferencesPanel::~PreferencesPanel()
-{
 }
 
 
@@ -195,6 +144,12 @@ void PreferencesPanel::Draw()
 		info.SetCondition("show previous controls");
 	if(currentControlsPage + 1 < CONTROLS_PAGE_COUNT)
 		info.SetCondition("show next controls");
+	if(page == 'c')
+	{
+		info.SetString("selected controls profile", Command::Name());
+		if(Command::HasUnsavedChanges())
+			info.SetCondition("show controls changed");
+	}
 	if(SETTINGS_PAGE_COUNT > 1)
 		info.SetCondition("multiple settings pages");
 	if(currentSettingsPage > 0)
@@ -245,6 +200,8 @@ void PreferencesPanel::UpdateTextDisplay()
 
 bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
 {
+	postDialogAction = '\0';
+
 	if(static_cast<unsigned>(editing) < zones.size())
 	{
 		Command::SetKey(zones[editing].Value(), key);
@@ -259,10 +216,15 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 	else if(key == SDLK_RETURN)
 		HandleConfirm();
 	else if(key == 'b' || command.Has(Command::MENU) || (key == 'w' && (mod & (KMOD_CTRL | KMOD_GUI))))
-		Exit();
+	{
+		if(page != 'c' || CheckExit('b'))
+			Exit();
+	}
 	else if(key == 'c' || key == 's' || key == 'p' || key == 'a')
 	{
-		page = key;
+		if(page != 'c' || CheckExit(key))
+			page = key;
+
 		hoverItem.clear();
 		selected = 0;
 
@@ -292,11 +254,15 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 		selected = 0;
 		selectedItem.clear();
 	}
-	else if((key == 'x' || key == SDLK_DELETE) && (page == 'c'))
+	else if((key == 'x' || key == SDLK_DELETE) && (page == 'c' || page == 's'))
 	{
-		if(!zones[latest].Value().Has(Command::MENU))
+		if(page == 'c' && !zones[latest].Value().Has(Command::MENU))
 			Command::SetKey(zones[latest].Value(), 0);
+		else if(page == 's' && !hoverItem.empty())
+			Preferences::Reset(hoverItem);
 	}
+	else if(key == 'e' && page == 'c')
+		SelectProfile();
 	else
 		return false;
 
@@ -330,18 +296,22 @@ bool PreferencesPanel::Click(int x, int y, MouseButton button, int clicks)
 			if(zones[index].Value().Has(Command::MENU))
 				GetUI().Push(DialogPanel::CallFunctionIfOk([this, index]()
 					{
-						this->editing = this->selected = index;
+						editing = selected = index;
+						GetUI().SetCaptureAllKeyboardInput(true);
 					},
 					"Rebinding this key will change the keypress you need to access this menu. "
 					"You really shouldn't rebind this unless needed.", true));
 			else
+			{
 				editing = selected = index;
+				GetUI().SetCaptureAllKeyboardInput(true);
+			}
 		}
 
 	for(const auto &zone : prefZones)
 		if(zone.Contains(point))
 		{
-			HandleSettingsString(zone.Value(), point);
+			HandleSettingsString(zone.Value());
 			break;
 		}
 
@@ -393,8 +363,6 @@ bool PreferencesPanel::Click(int x, int y, MouseButton button, int clicks)
 
 bool PreferencesPanel::Hover(int x, int y)
 {
-	hoverPoint = Point(x, y);
-
 	hoverItem.clear();
 	tooltip.Clear();
 
@@ -436,50 +404,7 @@ bool PreferencesPanel::Scroll(double dx, double dy)
 
 	if(page == 's' && !hoverItem.empty())
 	{
-		if(hoverItem == ZOOM_FACTOR)
-		{
-			int zoom = Screen::UserZoom();
-			if(dy < 0. && zoom > ZOOM_FACTOR_MIN)
-				zoom -= ZOOM_FACTOR_INCREMENT;
-			if(dy > 0.)
-				zoom += ZOOM_FACTOR_INCREMENT;
-
-			Screen::SetZoom(zoom);
-			if(Screen::Zoom() != zoom)
-				Screen::SetZoom(Screen::Zoom());
-
-			// Convert to raw window coordinates, at the new zoom level.
-			Point point = hoverPoint * (Screen::Zoom() / 100.);
-			point += .5 * Point(Screen::RawWidth(), Screen::RawHeight());
-			SDL_WarpMouseInWindow(nullptr, point.X(), point.Y());
-		}
-		else if(hoverItem == VIEW_ZOOM_FACTOR)
-		{
-			if(dy < 0.)
-				Preferences::ZoomViewOut();
-			else
-				Preferences::ZoomViewIn();
-		}
-		else if(hoverItem == SCROLL_SPEED)
-		{
-			int speed = Preferences::ScrollSpeed();
-			if(dy < 0.)
-				speed = max(10, speed - 10);
-			else
-				speed = min(60, speed + 10);
-			Preferences::SetScrollSpeed(speed);
-		}
-		else if(hoverItem == TOOLTIP_ACTIVATION)
-		{
-			int steps = Preferences::TooltipActivation();
-			if(dy < 0.)
-				steps = max(0, steps - 20);
-			else
-				steps = min(120, steps + 20);
-			Preferences::SetTooltipActivation(steps);
-			for(auto &panel : GetUI().Stack())
-				panel->UpdateTooltipActivation();
-		}
+		Preferences::Scroll(hoverItem, dy);
 		return true;
 	}
 	else if(page == 'p')
@@ -546,6 +471,7 @@ void PreferencesPanel::Resize()
 void PreferencesPanel::EndEditing()
 {
 	editing = -1;
+	GetUI().SetCaptureAllKeyboardInput(false);
 }
 
 
@@ -758,102 +684,103 @@ void PreferencesPanel::DrawSettings()
 	//   page count (count of '\n' characters plus one).
 	static const string SETTINGS[] = {
 		"Display",
-		ZOOM_FACTOR,
-		VIEW_ZOOM_FACTOR,
-		FONT_SIZE,
-		TEXT_ALIGNMENT,
-		SCREEN_MODE_SETTING,
-		BLOCK_SCREEN_SAVER,
-		VSYNC_SETTING,
+		Preferences::ZOOM_FACTOR_MAIN,
+		Preferences::ZOOM_FACTOR_VIEW,
+		Preferences::FONT_SIZE,
+		Preferences::TEXT_ALIGNMENT,
+		Preferences::FULLSCREEN,
+		Preferences::BLOCK_SCREEN_SAVER,
+		Preferences::VSYNC,
 		"",
 		"Graphics",
-		CAMERA_ACCELERATION,
-		"Render motion blur",
-		"Draw background haze",
-		"Draw starfield",
-		"Fixed starfield zoom",
-		BACKGROUND_PARALLAX,
-		"Animate main menu background",
-		"Show hyperspace flash",
-		EXTENDED_JUMP_EFFECTS,
-		CLOAK_OUTLINE,
-		TEXTURE_FILTERING,
+		Preferences::CAMERA_ACCELERATION,
+		Preferences::MOTION_BLUR,
+		Preferences::DRAW_BACKGROUND_HAZE,
+		Preferences::DRAW_STARFIELD,
+		Preferences::FIXED_STARFIELD_ZOOM,
+		Preferences::PARALLAX,
+		Preferences::ANIMATE_MENU_BACKGROUND,
+		Preferences::SHOW_HYPERSPACE_FLASH,
+		Preferences::EXTENDED_JUMP_EFFECTS,
+		Preferences::SHIP_OUTLINES_CLOAKED,
+		Preferences::TEXTURE_FILTERING,
 		"\t",
 		"Performance",
-		"Show CPU / GPU load",
-		LARGE_GRAPHICS_REDUCTION,
-		"Defer loading images",
-		SHIP_OUTLINES,
-		HUD_SHIP_OUTLINES,
+		Preferences::SHOW_PERFORMANCE_METRICS,
+		Preferences::REDUCE_LARGE_GRAPHICS,
+		Preferences::SHIP_OUTLINES_SHOP,
+		Preferences::SHIP_OUTLINES_HUD,
 		"",
 		"Map",
-		"Deadline blink by distance",
-		"Hide unexplored map regions",
-		"Show escort systems on map",
-		"Show stored outfits on map",
-		"Parenthesize trade profits",
+		Preferences::MAP_DEADLINE_BLINK_BY_DISTANCE,
+		Preferences::MAP_HIDE_UNEXPLORED,
+		Preferences::MAP_SHOW_ESCORTS,
+		Preferences::MAP_SHOW_OUTFITS,
+		Preferences::MAP_PARENTHESIZE_PROFIT,
 		"",
 		"Trading",
-		"Sell outfits without outfitter",
-		"Confirm selling outfits",
-		"Confirm selling minables",
+		Preferences::TRADE_SELL_OUTFITS_WITHOUT_SHOP,
+		Preferences::TRADE_CONFIRM_OUTFITS,
+		Preferences::TRADE_CONFIRM_MINABLES,
 		"",
 		"Gameplay",
-		TRIBUTE_CONFIRMATION,
+		Preferences::TRIBUTE_CONFIRMATION,
 		"\n",
 		"Flagship Behavior",
-		"Control ship with mouse",
-		"Aim turrets with mouse",
-		AUTO_AIM_SETTING,
-		AUTO_FIRE_SETTING,
-		ASTEROID_TARGETING,
-		BOARDING_PRIORITY,
-		"Rehire extra crew when lost",
-		"Automatically unpark flagship",
-		FLAGSHIP_SPACE_PRIORITY,
+		Preferences::MOUSE_CONTROL_FLAGSHIP,
+		Preferences::CONTROL_FLAGSHIP_WITH_ORDERS,
+		Preferences::MOUSE_CONTROL_TURRETS,
+		Preferences::AUTO_AIM,
+		Preferences::AUTO_FIRE,
+		Preferences::ASTEROID_TARGETING,
+		Preferences::BOARDING_TARGET_PRIORITY,
+		Preferences::REHIRE_LOST_CREW,
+		Preferences::AUTO_UNPARK_FLAGSHIP,
+		Preferences::FLAGSHIP_SPACE_PRIORITY,
 		"",
 		"Fleet Behavior",
-		TURRET_TRACKING,
-		EXPEND_AMMO,
-		FLOTSAM_SETTING,
-		FIGHTER_REPAIR,
-		"Damaged fighters retreat",
-		"Fighters transfer cargo",
-		AMMO_REFILL,
+		Preferences::TURRETS_FOCUS_FIRE,
+		Preferences::ESCORT_AMMO_USAGE,
+		Preferences::ESCORT_REGENERATING_AMMO_USAGE,
+		Preferences::FLOTSAM_COLLECTION,
+		Preferences::FIGHTERS_REPAIR_IN,
+		Preferences::DAMAGED_FIGHTERS_RETREAT,
+		Preferences::FIGHTERS_TRANSFER_CARGO,
+		Preferences::AMMO_REFILL,
 		"\t",
 		"HUD",
-		STATUS_OVERLAYS_ALL,
-		STATUS_OVERLAYS_FLAGSHIP,
-		STATUS_OVERLAYS_ESCORT,
-		STATUS_OVERLAYS_ENEMY,
-		STATUS_OVERLAYS_NEUTRAL,
-		"Show missile overlays",
-		TURRET_OVERLAYS,
-		"Show asteroid scanner overlay",
-		HIGHLIGHT_SHIPS,
-		"Rotate flagship in HUD",
-		"Show planet labels",
-		MINIMAP_DISPLAY,
-		"Clickable radar display",
-		ALERT_INDICATOR,
-		"Extra fleet status messages",
+		Preferences::STATUS_OVERLAYS_ALL,
+		Preferences::STATUS_OVERLAYS_FLAGSHIP,
+		Preferences::STATUS_OVERLAYS_ESCORT,
+		Preferences::STATUS_OVERLAYS_ENEMY,
+		Preferences::STATUS_OVERLAYS_NEUTRAL,
+		Preferences::HUD_MISSILE_OVERLAY,
+		Preferences::HUD_TURRET_OVERLAY,
+		Preferences::HUD_ASTEROID_OVERLAY,
+		Preferences::SHIP_HIGHLIGHTS,
+		Preferences::HUD_ROTATE_FLAGSHIP,
+		Preferences::HUD_PLANET_LABELS,
+		Preferences::MINIMAP_DISPLAY,
+		Preferences::HUD_CLICKABLE_RADAR,
+		Preferences::ALERT_INDICATOR,
+		Preferences::HUD_EXTRA_STATUS_MSGS,
 		"\n",
 		"Other",
-		"Always underline shortcuts",
-		REACTIVATE_HELP,
-		"Interrupt fast-forward",
-		FASTFORWARD_CAPSLOCK_SYNC,
-		"Landing zoom",
-		SCROLL_SPEED,
-		TOOLTIP_ACTIVATION,
-		DATE_FORMAT,
-		NOTIFY_ON_DEST,
-		"Save message log",
+		Preferences::UNDERLINE_SHORTCUTS,
+		Preferences::REACTIVATE_HELP,
+		Preferences::INTERRUPT_FAST_FORWARD,
+		Preferences::FF_CAPSLOCK_SYNC,
+		Preferences::LANDING_ZOOM,
+		Preferences::SCROLL_SPEED,
+		Preferences::TOOLTIP_ACTIVATION_TIME,
+		Preferences::DATE_FORMAT,
+		Preferences::DESTINATION_NOTIFICATION,
+		Preferences::SAVE_MSG_LOGS,
 #ifdef _WIN32
 		"\t",
 		"Windows Options",
-		TITLE_BAR_THEME,
-		WINDOW_ROUNDING
+		Preferences::TITLE_BAR_THEME,
+		Preferences::WINDOW_ROUNDING
 #endif
 	};
 
@@ -874,7 +801,7 @@ void PreferencesPanel::DrawSettings()
 		// do not continue as no further settings are to be displayed.
 		if(page < currentSettingsPage)
 			continue;
-		else if(page > currentSettingsPage)
+		if(page > currentSettingsPage)
 			break;
 		// Check if this is a category break or column break.
 		if(setting.empty() || setting == "\t")
@@ -897,256 +824,11 @@ void PreferencesPanel::DrawSettings()
 		}
 
 		// Record where this setting is displayed, so the user can click on it.
-		// Temporarily reset the row's size so the clickzone can cover the entire preference.
+		// Temporarily reset the row's size so the click zone can cover the entire preference.
 		table.SetHighlight(-120, 120);
 		prefZones.emplace_back(table.GetCenterPoint(), table.GetRowSize(), setting);
 
-		// Get the "on / off" text for this setting. Setting "isOn"
-		// draws the setting "bright" (i.e. the setting is active).
-		bool isOn = Preferences::Has(setting);
-		string text;
-		if(setting == ZOOM_FACTOR)
-		{
-			isOn = Screen::UserZoom() == Screen::Zoom();
-			text = to_string(Screen::UserZoom());
-		}
-		else if(setting == VIEW_ZOOM_FACTOR)
-		{
-			isOn = true;
-			text = to_string(static_cast<int>(100. * Preferences::ViewZoom()));
-		}
-		else if(setting == FONT_SIZE)
-		{
-			isOn = true;
-			text = to_string(Preferences::GetFontSize());
-		}
-		else if(setting == SCREEN_MODE_SETTING)
-		{
-			isOn = true;
-			text = Preferences::ScreenModeSetting();
-		}
-		else if(setting == VSYNC_SETTING)
-		{
-			text = Preferences::VSyncSetting();
-			isOn = text != "off";
-		}
-		else if(setting == STATUS_OVERLAYS_ALL)
-		{
-			text = Preferences::StatusOverlaysSetting(Preferences::OverlayType::ALL);
-			isOn = text != "off";
-		}
-		else if(setting == CAMERA_ACCELERATION)
-		{
-			text = Preferences::CameraAccelerationSetting();
-			isOn = text != "off";
-		}
-		else if(setting == LARGE_GRAPHICS_REDUCTION)
-		{
-			text = Preferences::LargeGraphicsReductionSetting();
-			isOn = text != "off";
-		}
-		else if(setting == STATUS_OVERLAYS_FLAGSHIP)
-		{
-			text = Preferences::StatusOverlaysSetting(Preferences::OverlayType::FLAGSHIP);
-			isOn = text != "off" && text != "--";
-		}
-		else if(setting == STATUS_OVERLAYS_ESCORT)
-		{
-			text = Preferences::StatusOverlaysSetting(Preferences::OverlayType::ESCORT);
-			isOn = text != "off" && text != "--";
-		}
-		else if(setting == STATUS_OVERLAYS_ENEMY)
-		{
-			text = Preferences::StatusOverlaysSetting(Preferences::OverlayType::ENEMY);
-			isOn = text != "off" && text != "--";
-		}
-		else if(setting == STATUS_OVERLAYS_NEUTRAL)
-		{
-			text = Preferences::StatusOverlaysSetting(Preferences::OverlayType::NEUTRAL);
-			isOn = text != "off" && text != "--";
-		}
-		else if(setting == TURRET_OVERLAYS)
-		{
-			text = Preferences::TurretOverlaysSetting();
-			isOn = text != "off";
-		}
-		else if(setting == HIGHLIGHT_SHIPS)
-		{
-			text = Preferences::HighlightShipsSetting();
-			isOn = text != "off";
-		}
-		else if(setting == CLOAK_OUTLINE)
-		{
-			text = Preferences::Has(CLOAK_OUTLINE) ? "fancy" : "fast";
-			isOn = true;
-		}
-		else if(setting == TEXTURE_FILTERING)
-		{
-			text = Preferences::Has("Texture filtering") ? "linear" : "nearest";
-			isOn = true;
-		}
-		else if(setting == AUTO_AIM_SETTING)
-		{
-			text = Preferences::AutoAimSetting();
-			isOn = text != "off";
-		}
-		else if(setting == AUTO_FIRE_SETTING)
-		{
-			text = Preferences::AutoFireSetting();
-			isOn = text != "off";
-		}
-		else if(setting == EXPEND_AMMO)
-			text = Preferences::AmmoUsage();
-		else if(setting == DATE_FORMAT)
-		{
-			text = Preferences::DateFormatSetting();
-			isOn = true;
-		}
-		else if(setting == NOTIFY_ON_DEST)
-		{
-			text = Preferences::NotificationSettingString();
-			isOn = text != "off";
-		}
-		else if(setting == FLOTSAM_SETTING)
-		{
-			text = Preferences::FlotsamSetting();
-			isOn = text != "off";
-		}
-		else if(setting == TURRET_TRACKING)
-		{
-			isOn = true;
-			text = Preferences::Has(FOCUS_PREFERENCE) ? "focused" : "opportunistic";
-		}
-		else if(setting == FIGHTER_REPAIR)
-		{
-			isOn = true;
-			text = Preferences::Has(FIGHTER_REPAIR) ? "parallel" : "series";
-		}
-		else if(setting == FLAGSHIP_SPACE_PRIORITY)
-		{
-			isOn = Preferences::GetFlagshipSpacePriority() != Preferences::FlagshipSpacePriority::NONE;
-			text = Preferences::FlagshipSpacePrioritySetting();
-		}
-		else if(setting == SHIP_OUTLINES)
-		{
-			isOn = true;
-			text = Preferences::Has(SHIP_OUTLINES) ? "fancy" : "fast";
-		}
-		else if(setting == HUD_SHIP_OUTLINES)
-		{
-			isOn = true;
-			text = Preferences::Has(HUD_SHIP_OUTLINES) ? "fancy" : "fast";
-		}
-		else if(setting == BOARDING_PRIORITY)
-		{
-			isOn = true;
-			text = Preferences::BoardingSetting();
-		}
-		else if(setting == ASTEROID_TARGETING)
-		{
-			isOn = true;
-			text = Preferences::TargetAsteroidStrategySetting();
-		}
-		else if(setting == BACKGROUND_PARALLAX)
-		{
-			text = Preferences::ParallaxSetting();
-			isOn = text != "off";
-		}
-		else if(setting == EXTENDED_JUMP_EFFECTS)
-		{
-			text = Preferences::ExtendedJumpEffectsSetting();
-			isOn = text != "off";
-		}
-		else if(setting == REACTIVATE_HELP)
-		{
-			// Check how many help messages have been displayed.
-			const map<string, string> &help = GameData::HelpTemplates();
-			int shown = 0;
-			int total = 0;
-			for(const auto &it : help)
-			{
-				// Don't count certain special help messages that are always
-				// active for new players.
-				bool special = false;
-				const string SPECIAL_HELP[] = {"basics", "lost"};
-				for(const string &str : SPECIAL_HELP)
-					if(it.first.find(str) == 0)
-						special = true;
-
-				if(!special)
-				{
-					++total;
-					shown += Preferences::Has("help: " + it.first);
-				}
-			}
-
-			if(shown)
-				text = to_string(shown) + " / " + to_string(total);
-			else
-			{
-				isOn = true;
-				text = "done";
-			}
-		}
-		else if(setting == SCROLL_SPEED)
-		{
-			isOn = true;
-			text = to_string(Preferences::ScrollSpeed());
-		}
-		else if(setting == TOOLTIP_ACTIVATION)
-		{
-			isOn = true;
-			text = Format::StepsToSeconds(Preferences::TooltipActivation());
-		}
-		else if(setting == ALERT_INDICATOR)
-		{
-			isOn = Preferences::GetAlertIndicator() != Preferences::AlertIndicator::NONE;
-			text = Preferences::AlertSetting();
-		}
-		else if(setting == MINIMAP_DISPLAY)
-		{
-			isOn = Preferences::GetMinimapDisplay() != Preferences::MinimapDisplay::OFF;
-			text = Preferences::MinimapSetting();
-		}
-		else if(setting == TRIBUTE_CONFIRMATION)
-		{
-			isOn = Preferences::GetTributeConfirmation() != Preferences::TributeConfirmation::OFF;
-			text = Preferences::TributeConfirmationSetting();
-		}
-		else if(setting == AMMO_REFILL)
-		{
-			isOn = Preferences::GetAmmoRefill() != Preferences::AmmoRefill::NEVER;
-			text = Preferences::AmmoRefillSetting();
-		}
-		else if(setting == FASTFORWARD_CAPSLOCK_SYNC)
-		{
-			const Preferences::FastForwardCapsLockSync fastForwardCapsLockSync
-				= Preferences::GetFastForwardCapsLockSync();
-			isOn = fastForwardCapsLockSync == Preferences::FastForwardCapsLockSync::ALWAYS
-				|| (fastForwardCapsLockSync == Preferences::FastForwardCapsLockSync::DEFAULT
-					&& Command(SDLK_CAPSLOCK).Has(Command::FASTFORWARD));
-			text = Preferences::FastForwardCapsLockSyncSetting();
-		}
-		else if(setting == TEXT_ALIGNMENT)
-		{
-			isOn = true;
-			text = Preferences::TextAlignmentSetting();
-		}
-#ifdef _WIN32
-		else if(setting == TITLE_BAR_THEME)
-		{
-			isOn = WinVersion::SupportsDarkTheme();
-			text = isOn ? Preferences::TitleBarThemeSetting() : "N/A";
-		}
-		else if(setting == WINDOW_ROUNDING)
-		{
-			isOn = WinVersion::SupportsWindowRounding();
-			text = isOn ? Preferences::WindowRoundingSetting() : "N/A";
-		}
-#endif
-		else
-			text = isOn ? "on" : "off";
-
+		const string &displayName = Preferences::DisplayName(setting);
 		if(setting == hoverItem)
 		{
 			table.SetHighlight(-120, 120);
@@ -1154,12 +836,15 @@ void PreferencesPanel::DrawSettings()
 		}
 		else if(setting == selectedItem)
 		{
-			auto width = FontSet::Get(14).Width(setting);
+			auto width = FontSet::Get(14).Width(displayName);
 			table.SetHighlight(-120, width - 110);
 			table.DrawHighlight(back);
 		}
 
-		table.Draw(setting, isOn ? medium : dim);
+		// Get the text for this setting. Setting "isOn"
+		// draws the setting "bright" (i.e. the setting is active).
+		auto [text, isOn] = Preferences::DisplayValue(setting);
+		table.Draw(displayName, isOn ? medium : dim);
 		table.Draw(text, isOn ? bright : medium);
 	}
 
@@ -1198,9 +883,8 @@ void PreferencesPanel::DrawPlugins()
 	int firstY = pluginListClip->Top();
 	table.DrawAt(Point(0, firstY - static_cast<int>(pluginListScroll.AnimatedValue())));
 
-	for(const auto &it : PluginManager::Get())
+	for(const auto &plugin : PluginManager::Get() | views::values)
 	{
-		const auto &plugin = it.second;
 		if(!plugin.IsValid())
 			continue;
 
@@ -1364,22 +1048,16 @@ void PreferencesPanel::DrawTooltips()
 		return;
 
 	if(!tooltip.HasText())
-		tooltip.SetText(GameData::Tooltip(hoverItem));
+		tooltip.SetText(GameData::Tooltip(page == 's' ? Preferences::DisplayName(hoverItem) : hoverItem));
 
 	tooltip.Draw();
 }
 
 
 
-void PreferencesPanel::Exit()
+void PreferencesPanel::Exit() const
 {
-	if(Command::MENU.HasConflict() || !Command::MENU.HasBinding())
-	{
-		GetUI().Push(DialogPanel::Info("Menu keybind is not bound or has conflicts."));
-		return;
-	}
-
-	Command::SaveSettings(Files::Config() / "keys.txt");
+	GetUI().SetCaptureAllKeyboardInput(false);
 
 	if(recacheDeadlines)
 		player.CacheMissionInformation(true);
@@ -1389,145 +1067,48 @@ void PreferencesPanel::Exit()
 
 
 
-void PreferencesPanel::HandleSettingsString(const string &str, Point cursorPosition)
+bool PreferencesPanel::CheckExit(SDL_Keycode nextAction)
 {
-	// For some settings, clicking the option does more than just toggle a
-	// boolean state keyed by the option's name.
-	if(str == ZOOM_FACTOR)
+	if(Command::HasUnsavedChanges())
 	{
-		int newZoom = Screen::UserZoom() + ZOOM_FACTOR_INCREMENT;
-		Screen::SetZoom(newZoom);
-		if(Screen::Zoom() != newZoom)
-		{
-			// Notify the user why setting the zoom any higher isn't permitted.
-			// Only show this if it's not possible to zoom the view at all, as
-			// otherwise the dialog will show every time, which is annoying.
-			if(newZoom == ZOOM_FACTOR_MIN + ZOOM_FACTOR_INCREMENT)
-				GetUI().Push(DialogPanel::Info(
-					"Your screen resolution is too low to support a zoom level above 100%."));
-			Screen::SetZoom(ZOOM_FACTOR_MIN);
-		}
-		// Convert to raw window coordinates, at the new zoom level.
-		cursorPosition *= Screen::Zoom() / 100.;
-		cursorPosition += .5 * Point(Screen::RawWidth(), Screen::RawHeight());
-		SDL_WarpMouseInWindow(nullptr, cursorPosition.X(), cursorPosition.Y());
+		string message;
+		if(Command::MENU.HasConflict() || !Command::MENU.HasBinding())
+			message = "The \"Show main menu\" keybind is not bound or has conflicts. "
+				"A profile cannot be saved without a valid menu keybind.\n";
+		else
+			message = "Select \"Save\" to save your changes. "
+				"A custom profile may not have the same name as a default profile.\n";
+
+		GetUI().Push(DialogPanel::ThreeButtonValidateString(this, message +
+			"Select \"Discard\" to revert all unsaved changes.\n" +
+			"Select \"Cancel\" to close this dialog and make further changes.",
+			Command::Name(),
+			DialogPanel::FunctionButton(this, "Save", 's', &PreferencesPanel::RequestSaveControls),
+			DialogPanel::FunctionButton("Discard", 'd',
+				[this](const string &profileName) -> bool { return DiscardControlChanges(profileName); },
+				// You cannot discard and leave if you don't have an active copy.
+				// This can happen if you delete the profile that was your active copy.
+				[](const string &profileName) -> bool { return Command::HasActiveCopy(); }),
+			[](const string &profileName) { return CanSave(profileName); }));
+
+		// Note: While this dialog is modal, this code is non-blocking, so we need to prime the next action.
+		postDialogAction = nextAction;
+		return false;
 	}
-	else if(str == BOARDING_PRIORITY)
-		Preferences::ToggleBoarding();
-	else if(str == BACKGROUND_PARALLAX)
-		Preferences::ToggleParallax();
-	else if(str == EXTENDED_JUMP_EFFECTS)
-		Preferences::ToggleExtendedJumpEffects();
-	else if(str == VIEW_ZOOM_FACTOR)
-	{
-		// Increase the zoom factor unless it is at the maximum. In that
-		// case, cycle around to the lowest zoom factor.
-		if(!Preferences::ZoomViewIn())
-			while(Preferences::ZoomViewOut()) {}
-	}
-	else if(str == FONT_SIZE)
-	{
-		Preferences::ToggleFontSize();
-		CustomEvents::SendAdjustText();
-	}
-	else if(str == SCREEN_MODE_SETTING)
-		Preferences::ToggleScreenMode();
-	else if(str == VSYNC_SETTING)
-	{
-		if(!Preferences::ToggleVSync())
-			GetUI().Push(DialogPanel::Info(
-				"Unable to change VSync state. (Your system's graphics settings may be controlling it instead.)"));
-	}
-	else if(str == CAMERA_ACCELERATION)
-		Preferences::ToggleCameraAcceleration();
-	else if(str == LARGE_GRAPHICS_REDUCTION)
-		Preferences::ToggleLargeGraphicsReduction();
-	else if(str == STATUS_OVERLAYS_ALL)
-		Preferences::CycleStatusOverlays(Preferences::OverlayType::ALL);
-	else if(str == STATUS_OVERLAYS_FLAGSHIP)
-		Preferences::CycleStatusOverlays(Preferences::OverlayType::FLAGSHIP);
-	else if(str == STATUS_OVERLAYS_ESCORT)
-		Preferences::CycleStatusOverlays(Preferences::OverlayType::ESCORT);
-	else if(str == STATUS_OVERLAYS_ENEMY)
-		Preferences::CycleStatusOverlays(Preferences::OverlayType::ENEMY);
-	else if(str == STATUS_OVERLAYS_NEUTRAL)
-		Preferences::CycleStatusOverlays(Preferences::OverlayType::NEUTRAL);
-	else if(str == TURRET_OVERLAYS)
-		Preferences::ToggleTurretOverlays();
-	else if(str == HIGHLIGHT_SHIPS)
-		Preferences::ToggleHighlightShips();
-	else if(str == AUTO_AIM_SETTING)
-		Preferences::ToggleAutoAim();
-	else if(str == AUTO_FIRE_SETTING)
-		Preferences::ToggleAutoFire();
-	else if(str == EXPEND_AMMO)
-		Preferences::ToggleAmmoUsage();
-	else if(str == FLOTSAM_SETTING)
-		Preferences::ToggleFlotsam();
-	else if(str == TURRET_TRACKING)
-		Preferences::Set(FOCUS_PREFERENCE, !Preferences::Has(FOCUS_PREFERENCE));
-	else if(str == REACTIVATE_HELP)
-	{
-		for(const auto &it : GameData::HelpTemplates())
-			Preferences::Set("help: " + it.first, false);
-	}
-	else if(str == SCROLL_SPEED)
-	{
-		// Toggle between six different speeds.
-		int speed = Preferences::ScrollSpeed() + 10;
-		if(speed > 60)
-			speed = 10;
-		Preferences::SetScrollSpeed(speed);
-	}
-	else if(str == TOOLTIP_ACTIVATION)
-	{
-		int steps = Preferences::TooltipActivation() + 20;
-		if(steps > 120)
-			steps = 0;
-		Preferences::SetTooltipActivation(steps);
-		for(auto &panel : GetUI().Stack())
-			panel->UpdateTooltipActivation();
-	}
-	else if(str == FLAGSHIP_SPACE_PRIORITY)
-		Preferences::ToggleFlagshipSpacePriority();
-	else if(str == DATE_FORMAT)
-		Preferences::ToggleDateFormat();
-	else if(str == NOTIFY_ON_DEST)
-		Preferences::ToggleNotificationSetting();
-	else if(str == ALERT_INDICATOR)
-		Preferences::ToggleAlert();
-	else if(str == MINIMAP_DISPLAY)
-		Preferences::ToggleMinimapDisplay();
-	else if(str == BLOCK_SCREEN_SAVER)
-		Preferences::ToggleBlockScreenSaver();
-	else if(str == TRIBUTE_CONFIRMATION)
-		Preferences::ToggleTributeConfirmation();
-	else if(str == AMMO_REFILL)
-		Preferences::ToggleAmmoRefill();
-	else if(str == FASTFORWARD_CAPSLOCK_SYNC)
-		Preferences::ToggleFastForwardCapsLockSync();
-	else if(str == TEXT_ALIGNMENT)
-	{
-		Preferences::ToggleTextAlignment();
-		CustomEvents::SendAdjustText();
-	}
-	else if(str == ASTEROID_TARGETING)
-		Preferences::ToggleTargetAsteroidStrategy();
-#ifdef _WIN32
-	else if(str == TITLE_BAR_THEME)
-		Preferences::ToggleTitleBarTheme();
-	else if(str == WINDOW_ROUNDING)
-		Preferences::ToggleWindowRounding();
-#endif
-	// All other options are handled by just toggling the boolean state.
-	else
-		Preferences::Set(str, !Preferences::Has(str));
+	return true;
+}
+
+
+
+void PreferencesPanel::HandleSettingsString(const string &str)
+{
+	Preferences::Toggle(str, &GetUI());
 
 	// If the deadline blink preference was toggled and the player is in flight,
 	// then we need to recache the remaining mission deadlines. This doesn't need
 	// to be done when the player is landed since the MapPanel already recalculates
 	// the remaining deadlines when it is opened in that case.
-	if(str == "Deadline blink by distance" && !player.GetPlanet())
+	if(str == Preferences::MAP_DEADLINE_BLINK_BY_DISTANCE && !player.GetPlanet())
 		recacheDeadlines = !recacheDeadlines;
 }
 
@@ -1584,9 +1165,10 @@ void PreferencesPanel::HandleConfirm()
 	{
 	case 'c':
 		editing = selected;
+		GetUI().SetCaptureAllKeyboardInput(true);
 		break;
 	case 's':
-		HandleSettingsString(selectedItem, Screen::Dimensions() / 2.);
+		HandleSettingsString(selectedItem);
 		break;
 	case 'p':
 		PluginManager::TogglePlugin(selectedPlugin);
@@ -1604,4 +1186,165 @@ void PreferencesPanel::ScrollSelectedPlugin()
 		pluginListScroll.Scroll(-Preferences::ScrollSpeed());
 	while(selected * 20 - pluginListScroll > pluginListClip->Height())
 		pluginListScroll.Scroll(Preferences::ScrollSpeed());
+}
+
+
+
+void PreferencesPanel::SaveControls(const string &profileName)
+{
+	Command::RenameProfile(profileName);
+	Command::ActivateWorkingCopy();
+	GameData::SaveCommands();
+	DoKey(postDialogAction);
+	postDialogAction = '\0';
+}
+
+
+
+bool PreferencesPanel::RequestSaveControls(const string &profileName)
+{
+	if(!CanSave(profileName))
+		return false;
+
+	// Double-check if the file already exist before overwriting.
+	if(Files::Exists(Files::Config() / "controls" / (profileName + ".txt")))
+	{
+		GetUI().Push(DialogPanel::CallFunctionOnExit(
+			[this, profileName](bool yes) -> void
+			{
+				if(yes)
+					SaveControls(profileName);
+			},
+			"Are you sure you want to save over top of the selected controls profile file, \""
+			+ profileName + "\"?", Truncate::NONE, true));
+		return false;
+	}
+	else
+	{
+		SaveControls(profileName);
+		// Close dialog.
+		return true;
+	}
+}
+
+
+
+bool PreferencesPanel::DiscardControlChanges(const string &profileName)
+{
+	Command::DiscardWorkingCopy();
+	DoKey(postDialogAction);
+	postDialogAction = '\0';
+
+	// Close dialog.
+	return true;
+}
+
+
+
+void PreferencesPanel::UpdateAvailableProfiles()
+{
+	immutableProfiles.clear();
+	availableProfiles.clear();
+	profilePaths.clear();
+
+	for(const auto &path : Files::List(Files::Resources() / "controls"))
+	{
+		// Skip any files that aren't text files.
+		if(path.extension() != ".txt")
+			continue;
+
+		string profileName = "Default: " + Files::NameNoExtension(path);
+		immutableProfiles.emplace_back(profileName);
+		availableProfiles.emplace_back(profileName);
+		profilePaths.emplace(profileName, path);
+	}
+	for(const auto &path : Files::List(Files::Config() / "controls"))
+	{
+		// Skip any files that aren't text files.
+		if(path.extension() != ".txt")
+			continue;
+
+		string profileName = Files::NameNoExtension(path);
+		availableProfiles.emplace_back(profileName);
+		profilePaths.emplace(profileName, path);
+	}
+}
+
+
+
+void PreferencesPanel::SelectProfile()
+{
+	UpdateAvailableProfiles();
+	modalListDialog.reset(ListDialogPanel::ShowList(
+		"Select a saved controls profile:",
+		availableProfiles,
+		Command::Name(),
+		DialogPanel::FunctionButton(this, "Load", 'l', &PreferencesPanel::LoadProfile),
+		DialogPanel::FunctionButton(this, "Delete", SDLK_DELETE,
+			&PreferencesPanel::DeleteProfile, &PreferencesPanel::IsUserProfile)
+	));
+	GetUI().Push(modalListDialog);
+}
+
+
+
+bool PreferencesPanel::LoadProfile(const string &profileName)
+{
+	auto search = profilePaths.find(profileName);
+	if(search != profilePaths.end())
+	{
+		// Load this profile, then save it as your most recent controls.
+		Command::LoadSettings(search->second, profileName);
+		GameData::SaveCommands();
+	}
+	else
+		// Unable to load, leave dialog open.
+		return false;
+
+	// Close the dialog.
+	return true;
+}
+
+
+
+bool PreferencesPanel::IsUserProfile(const string &profileName)
+{
+	for(const string &name : immutableProfiles)
+		if(name == profileName)
+			return false;
+	return true;
+}
+
+
+
+bool PreferencesPanel::DeleteProfile(const string &profileName)
+{
+	selectedItem = profileName;
+	GetUI().Push(DialogPanel::CallFunctionIfOk([this]() -> void {
+			// Delete user profile:
+			auto search = profilePaths.find(selectedItem);
+			if(search != profilePaths.end())
+			{
+				// If the current active profile is deleted, make it a working copy
+				// so that a prompt to save is issued.
+				if(selectedItem == Command::Name())
+					Command::DiscardActiveCopy();
+
+				bool failed = false;
+				Files::Delete(search->second);
+				failed |= Files::Exists(search->second);
+
+				if(failed)
+					GetUI().Push(DialogPanel::Info("Deleting pilot files failed."));
+
+				UpdateAvailableProfiles();
+				modalListDialog->UpdateList(availableProfiles);
+			}
+		},
+		"Are you sure you want to delete the selected controls profile file, \""
+		+ profileName + "\"?", 1, Truncate::NONE, true));
+
+	// Keep the dialog open.
+	return false;
+
 }

@@ -21,6 +21,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Armament.h"
 #include "CargoHold.h"
 #include "Command.h"
+#include "Confusion.h"
 #include "Drawable.h"
 #include "EsUuid.h"
 #include "FireCommand.h"
@@ -33,8 +34,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ship/ShipAttributeCache.h"
 #include "ShipEvent.h"
 #include "ShipJumpNavigation.h"
+#include "data_structures/WeightedList.h"
 
 #include <array>
+#include <cstdint>
 #include <list>
 #include <map>
 #include <memory>
@@ -47,6 +50,7 @@ class ConditionsStore;
 class DamageDealt;
 class DataNode;
 class DataWriter;
+class DrawList;
 class Effect;
 class Flotsam;
 class FormationPattern;
@@ -87,9 +91,9 @@ public:
 		std::string category;
 
 		uint8_t side = 0;
-		static const uint8_t INSIDE = 0;
-		static const uint8_t OVER = 1;
-		static const uint8_t UNDER = 2;
+		static constexpr uint8_t INSIDE = 0;
+		static constexpr uint8_t OVER = 1;
+		static constexpr uint8_t UNDER = 2;
 
 		// The angle at which the carried ship will depart, relative to the carrying ship.
 		Angle facing;
@@ -103,13 +107,13 @@ public:
 		EnginePoint(Point pos, double zoom) : Point(pos), zoom(zoom) {}
 
 		uint8_t side = 0;
-		static const uint8_t UNDER = 0;
-		static const uint8_t OVER = 1;
+		static constexpr uint8_t UNDER = 0;
+		static constexpr uint8_t OVER = 1;
 
 		uint8_t steering = 0;
-		static const uint8_t NONE = 0;
-		static const uint8_t LEFT = 1;
-		static const uint8_t RIGHT = 2;
+		static constexpr uint8_t NONE = 0;
+		static constexpr uint8_t LEFT = 1;
+		static constexpr uint8_t RIGHT = 2;
 
 		double zoom;
 		Angle facing;
@@ -132,23 +136,53 @@ public:
 		CAN_FIRE,
 	};
 
+	enum class PlacementSide {
+		OVER = 0,
+		UNDER
+	};
+
+	enum PlacementActivity {
+		// The NONE value should be replaced with a default value if it wasn't replaced during loading.
+		NONE = 0u,
+		WHEN_ACTIVE = (1u << 0u),
+		WHEN_DISABLED = (1u << 1u),
+		WHEN_EXPLODING = (1u << 2u),
+		ALWAYS_ON = WHEN_ACTIVE | WHEN_DISABLED | WHEN_EXPLODING,
+	};
+
+	enum class DecorBehavior {
+		STATIC = 0,
+		ROTATING,
+		MOVING,
+		TARGETING
+	};
+
+	// Decor is a sprite that appears somewhere on a ship, similar to a weapon hardpoint,
+	// but without any functionality aside from aesthetics.
+	class Decor {
+	public:
+		explicit Decor(const DataNode &node);
+		void Save(DataWriter &out) const;
+
+		Drawable sprite;
+		Point position;
+		Angle angle;
+		DecorBehavior behavior = DecorBehavior::STATIC;
+		PlacementSide side = PlacementSide::OVER;
+		unsigned activity = PlacementActivity::NONE;
+		double rotationSpeed = 0.;
+		bool synced = false;
+		int tick = 0;
+		int delay = 0;
+	};
+
 
 public:
-	// Functions provided by the Body base class:
-	// bool HasSprite() const;
-	// const Sprite *GetSprite() const;
-	// int Width() const;
-	// int Height() const;
-	// int GetSwizzle() const;
-	// Frame GetFrame(int step = -1) const;
-	// const Mask &GetMask(int step = -1) const;
-	// const Point &Position() const;
-	// const Point &Velocity() const;
-	// const Angle &Facing() const;
-	// Point Unit() const;
-	// double Zoom() const;
-	// const Government *GetGovernment() const;
+	// If a ship's velocity is below this value, the ship is considered stopped.
+	static constexpr double VELOCITY_ZERO = .001;
 
+
+public:
 	Ship() = default;
 	// Construct and Load() at the same time.
 	Ship(const DataNode &node, const ConditionsStore *playerConditions);
@@ -165,7 +199,7 @@ public:
 
 	const EsUuid &UUID() const noexcept;
 	// Explicitly set this ship's ID.
-	void SetUUID(const EsUuid &id);
+	void SetUUID(const EsUuid &id) const;
 
 	// Get the name of this particular ship.
 	const std::string &GivenName() const;
@@ -194,6 +228,16 @@ public:
 	// This is only useful for the player's ships.
 	double Attraction() const;
 	double Deterrence() const;
+	// Get whether this ship should be locked when captured, as well as
+	// any factors altering its ability to be rewired.
+	bool CannotUnlock() const;
+	bool NeverLocked() const;
+	// Set / Get whether this ship was damaged as a result of boarding,
+	// as well as the cost to repair that damage.
+	void SetLock(bool lock);
+	bool IsLocked() const;
+	double RewiringMultiplier() const;
+	int64_t RewiringCost() const;
 
 	// Check if this ship is configured in such a way that it would be difficult
 	// or impossible to fly.
@@ -201,6 +245,7 @@ public:
 
 	void SetPosition(Point position);
 	void SetVelocity(Point velocity);
+	void SetFacing(Angle angle);
 	// When creating a new ship, you must set the following:
 	void Place(Point position = Point(), Point velocity = Point(), Angle angle = Angle(), bool isDeparting = true);
 	void SetSystem(const System *system);
@@ -208,6 +253,10 @@ public:
 	void SetGovernment(const Government *government);
 	void SetIsSpecial(bool special = true);
 	bool IsSpecial() const;
+	void SetIsPlaced(bool placed = true);
+	bool IsPlaced() const;
+	void SetSkipRecharging(bool skipRecharging = true);
+	bool IsSkipRecharging() const;
 
 	// If a ship belongs to the player, the player can give it commands.
 	void SetIsYours(bool yours = true);
@@ -226,6 +275,11 @@ public:
 	// Access the ship's personality, which affects how the AI behaves.
 	const Personality &GetPersonality() const;
 	void SetPersonality(const Personality &other);
+	// Access the ship's confusion.
+	const Confusion &GetConfusion() const;
+	// If this ship changes governments, its confusion also needs to be updated.
+	// Confusion from personality takes precedence over confusion from government.
+	void ResetConfusion();
 	// Get a random hail message, or set the object used to generate them. If no
 	// object is given the government's default will be used.
 	const Phrase *GetHailPhrase() const;
@@ -247,6 +301,14 @@ public:
 	// Move this ship. A ship may create effects as it moves, in particular if
 	// it is in the process of blowing up.
 	void Move(std::vector<Visual> &visuals, std::list<std::shared_ptr<Flotsam>> &flotsam);
+	// Each ship is drawn as an entire stack of sprites, including hardpoint sprites,
+	// engine flares, and any fighters it is carrying externally.
+	// This first function uses the ship's position in space. The second uses the given positioning.
+	// Provide a nullopt visuals optional to the second function for drawing a ship in the UI.
+	void Draw(DrawList &draw, std::vector<Visual> &visuals) const;
+	// TODO: std::reference_wrapper<T> can be replaced with T& in C++26.
+	void Draw(DrawList &draw, std::optional<std::reference_wrapper<std::vector<Visual>>> visuals, const Point &pos,
+		const Angle &facing, float zoom, std::optional<double> parentCloakState = std::nullopt) const;
 
 	// Launch any ships that are ready to launch.
 	void Launch(std::list<std::shared_ptr<Ship>> &ships, std::vector<Visual> &visuals);
@@ -254,6 +316,10 @@ public:
 	// it or, if this is a player ship, returns the ship it is plundering so a
 	// plunder dialog can be displayed.
 	std::shared_ptr<Ship> Board(bool autoPlunder, bool nonDocking);
+	// The odds of this ship self destructing when boarded
+	// or when starting a capture attempt against it.
+	double BoardSelfDestructChance() const;
+	double CaptureSelfDestructChance() const;
 	// Scan the target, if able and commanded to. Return a ShipEvent bitmask
 	// giving the types of scan that succeeded.
 	int Scan(const PlayerInfo &player);
@@ -299,8 +365,8 @@ public:
 	bool CannotAct(ActionType actionType) const;
 	// Get the degree to which this ship is cloaked. 1 means fully cloaked; 0 means fully visible.
 	// Depending on its "cloaking ..." attributes the ship will be unable to shoot, will not be seen on radar...
-	double Cloaking() const;
-	bool IsCloaked() const;
+	double Cloaking() const override;
+	bool IsCloaked() const override;
 	// If this ship is capable of cloaking, make it fully cloaked.
 	void SetCloaked();
 	// The amount of cloaking this ship can do, per frame.
@@ -311,9 +377,11 @@ public:
 	bool IsEnteringHyperspace() const;
 	// Check if this ship is entering or leaving hyperspace.
 	bool IsHyperspacing() const;
-	int GetHyperspacePercentage() const;
+	double GetHyperspaceFraction() const;
 	// Check if this ship is hyperspacing, specifically via a jump drive.
 	bool IsUsingJumpDrive() const;
+	// Fuel already used for ongoing hyperspace movement.
+	double FuelUsedForHyperspacing() const;
 	// Check if this ship is currently able to enter hyperspace to it target.
 	bool IsReadyToJump(bool waitingIsReady = false) const;
 	// Check if this ship is allowed to land on this planet, accounting for its personality.
@@ -322,7 +390,6 @@ public:
 	bool IsRestrictedFrom(const System &system) const;
 	// Get this ship's custom swizzle.
 	const Swizzle *CustomSwizzle() const;
-	const std::string &CustomSwizzleName() const;
 
 	// Check if the ship is thrusting. If so, the engine sound should be played.
 	bool IsThrusting() const;
@@ -336,14 +403,14 @@ public:
 	const std::vector<EnginePoint> &ReverseEnginePoints() const;
 	const std::vector<EnginePoint> &SteeringEnginePoints() const;
 
+	const std::vector<Decor> &Decorations() const;
+
 	// Make a ship disabled or destroyed, or bring back a destroyed ship.
 	void Disable();
 	void Destroy();
 	void SelfDestruct();
 	void Restore();
 	bool IsDamaged() const;
-	// Check if this ship has been destroyed.
-	bool IsDestroyed() const;
 	// Recharge and repair this ship (e.g. because it has landed).
 	void Recharge(int rechargeType = Port::RechargeType::All, bool hireCrew = true);
 	// Check if this ship is able to give the given ship enough fuel to jump.
@@ -406,28 +473,24 @@ public:
 	double Mass() const override;
 	double InertialMass() const;
 	double TurnRate() const;
-	double Acceleration() const;
 	double MaxVelocity(bool withAfterburner = false) const;
-	double ReverseAcceleration() const;
 	double MaxReverseVelocity() const;
-	// These two values are the ship's current maximum acceleration and turn rate, accounting for the effects of slow.
-	double TrueAcceleration() const;
-	double TrueTurnRate() const;
-	// These two values are the ship's effective maximum acceleration and turn rate,
-	// accounting for the effects of insufficient crew.
-	double CrewAcceleration() const;
-	double CrewTurnRate() const;
-	// The ship's current speed right now
-	double CurrentSpeed() const;
+	double Acceleration() const;
+	double ReverseAcceleration() const;
+	double ReverseThrust() const;
+	// The rate at which low crew will cause piloting errors.
+	// Used for estimating movement under the influence of low crew.
+	double CrewErrorRate() const;
+	// The reduction in this ship's acceleration and turn rate caused by accrued slowing.
+	double SlownessModifier() const;
+	// Inertialess flight characteristics:
+	bool InertialessMovement() const;
+	double InertialessThrottle() const;
+	double InertialessThrottleStep(bool isBraking) const;
 
 	double ThrustHeldFraction(ThrustKind kind) const;
 	uint8_t ThrustHeldFrames(ThrustKind kind) const;
 
-	// This ship just got hit by a weapon. Take damage according to the
-	// DamageDealt from that weapon. The return value is a ShipEvent type,
-	// which may be a combination of PROVOKED, DISABLED, and DESTROYED.
-	// Create any target effects as sparks.
-	int TakeDamage(std::vector<Visual> &visuals, const DamageDealt &damage, const Government *sourceGovernment);
 	// Apply a force to this ship, accelerating it. This might be from a weapon
 	// impact, or from firing a weapon, for example.
 	void ApplyForce(const Point &force, bool gravitational = false);
@@ -461,8 +524,8 @@ public:
 	const CargoHold &Cargo() const;
 	// Display box effects from jettisoning cargo or installed outfits.
 	void Jettison(const std::string &commodity, int tons, bool wasAppeasing = false);
-	void Jettison(const Outfit *outfit, int count, bool wasAppeasing = false);
-	void JettisonInstalled(const Outfit *outfit, int count, bool wasAppeasing = false);
+	void Jettison(const Outfit *outfit, int count, bool wasAppeasing = false, PlayerInfo *player = nullptr);
+	void JettisonInstalled(const Outfit *outfit, int count, bool wasAppeasing = false, PlayerInfo *player = nullptr);
 
 	// Get the attributes of this ship chassis before any outfits were added.
 	const Outfit &BaseAttributes() const;
@@ -545,7 +608,9 @@ public:
 	bool Inscrutable() const;
 	bool CanCommunicateWhileCloaked() const;
 
-	double ReverseThrust() const;
+	// Whether this ship has an afterburner installed and it can be used. Does not consider
+	// the resource cost of using the afterburner.
+	bool CanUseAfterburner() const;
 	bool ShouldUseAfterburner() const;
 
 	bool SilentJumps() const;
@@ -557,19 +622,68 @@ public:
 
 	double TurretTurnMultiplier() const;
 
-	const ResourceLevels &DamageProtection() const;
-	double PiercingProtection() const;
-	double PiercingResistance() const;
-	double HighShieldPermeability() const;
-	double LowShieldPermeability() const;
-	double CloakedShieldPermeability() const;
-	double CloakedHullProtection() const;
-	double CloakedShieldProtection() const;
-	double ForceProtection() const;
+	// Whether this ship has decent enough fuel generation to support frequent usage of
+	// weapons that require fuel to fire.
+	bool SupportsFuelWeaponUsage() const;
 
 
 protected:
 	virtual void CacheAttributes() override;
+	virtual int DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool wasDisabled,
+		bool wasDestroyed) override;
+
+
+private:
+	// The hull may spring a "leak" (venting atmosphere, flames, blood, etc.)
+	// when the ship is dying. Some leaks may also be for aesthetic purposes
+	// while flying.
+	class Leak {
+	public:
+		explicit Leak(const Effect *effect = nullptr) : effect(effect) {}
+
+		const Effect *effect = nullptr;
+		Point location;
+		Angle angle;
+		int openPeriod = 60;
+		int closePeriod = 60;
+		unsigned activity = PlacementActivity::NONE;
+	};
+
+	// A live spark is an effect which periodically appears over the surface of a ship.
+	class LiveSpark {
+	public:
+		explicit LiveSpark(const DataNode &node);
+		void Save(DataWriter &out) const;
+
+		const Effect *effect = nullptr;
+		int period = 1;
+		int random = 0;
+		double amount = 1;
+		PlacementSide side = PlacementSide::OVER;
+		unsigned activity = PlacementActivity::NONE;
+
+		int tick = 0;
+		int delay = 0;
+	};
+
+	// A live effect is an effect which periodically appears at a specific point on a ship.
+	class LiveEffect {
+	public:
+		explicit LiveEffect(const DataNode &node);
+		void Save(DataWriter &out) const;
+
+		const Effect *effect = nullptr;
+		Point position;
+		Angle angle;
+		int period = 1;
+		int random = 0;
+		int amount = 1;
+		PlacementSide side = PlacementSide::OVER;
+		unsigned activity = PlacementActivity::NONE;
+
+		int tick = 0;
+		int delay = 0;
+	};
 
 
 private:
@@ -583,6 +697,9 @@ private:
 	// Step ship destruction logic. Returns 1 if the ship has been destroyed, -1 if it is being
 	// destroyed, or 0 otherwise.
 	int StepDestroyed(std::vector<Visual> &visuals, std::list<std::shared_ptr<Flotsam>> &flotsam);
+	void StepLeaks(PlacementActivity state);
+	void StepLiveEffects();
+	void StepDecorations(PlacementActivity state);
 	void DoGeneration();
 	void DoJettison(std::list<std::shared_ptr<Flotsam>> &flotsam);
 	void DoCloakDecision();
@@ -615,8 +732,8 @@ private:
 	void IncrementThrusterHeld(ThrustKind kind);
 
 	// Helper functions for jettisoning flotsam.
-	void JettisonOutfit(const Outfit *outfit, int count, bool wasAppeasing = false);
-	void Jettison(std::shared_ptr<Flotsam> toJettison);
+	void JettisonOutfit(const Outfit *outfit, int count, bool wasAppeasing = false, PlayerInfo *player = nullptr);
+	void Jettison(const std::shared_ptr<Flotsam> &toJettison);
 
 
 private:
@@ -635,11 +752,21 @@ private:
 	EsUuid uuid;
 	std::string givenName;
 	bool canBeCarried = false;
+	bool cannotUnlock = false;
+	bool neverLocked = false;
+	std::optional<double> baseRewiringMultiplier;
+	bool locked = false;
 
 	bool isInSystem = true;
 	// "Special" ships cannot be forgotten, and if they land on a planet, they
 	// continue to exist and refuel instead of being deleted.
 	bool isSpecial = false;
+	// NPC, Fleet, and Engine can all update the placement of a ship when it is spawned.
+	// By setting this to true, Engine won't overwrite the placements made by NPC or Fleet.
+	bool isPlaced = false;
+	// Engine will recharge ships when they are placed, but NPC or another class may have dealt
+	// damage to the ship that should remain there. If this is true, Engine won't recharge the ship.
+	bool isSkipRecharging = false;
 	bool isYours = false;
 	bool isParked = false;
 	bool shouldDeploy = false;
@@ -655,7 +782,6 @@ private:
 	bool isCapturable = true;
 	bool isInvisible = false;
 	const Swizzle *customSwizzle = nullptr;
-	std::string customSwizzleName;
 	double cloak = 0.;
 	double cloakDisruption = 0.;
 	// Cached values for figuring out when anti-missiles or tractor beams are in range.
@@ -676,6 +802,7 @@ private:
 	FireCommand firingCommands;
 
 	Personality personality;
+	Confusion confusion;
 	const Phrase *hail = nullptr;
 
 	ShipAICache aiCache;
@@ -705,10 +832,23 @@ private:
 	int hullDelay = 0;
 	// Timer for a disabled ship to repair itself.
 	int disabledRecoveryCounter = 0;
+	// Timer for a disabled ship to self destruct. When the ship is disabled,
+	// this becomes a positive value and is decremented each frame until reaching
+	// 0 and triggering the self destruct.
+	int selfDestructCounter = 0;
 	// Number of frames the damage overlay should be displayed, if any.
 	int damageOverlayTimer = 0;
 	// Acceleration can be created by engines, firing weapons, or weapon impacts.
 	Point acceleration;
+	// If the ship uses inertialess thrust, this is how much throttle is currently applied.
+	// A value from 0 to 1 measuring how much of the maximum velocity should be applied
+	// to the ship in its facing direction.
+	double inertialessThrottle = 0.;
+	// Each frame that inertialess thrust is provided, the influence of inertialess thrust
+	// from the prior frame is removed before re-adding it with the latest facing angle.
+	// This step is skipped if there was no inertialess thrust added in the previous frame,
+	// such as when taking off from a planet or exiting hyperspace.
+	bool negateThrottle = false;
 	// The amount of time in frames that an engine has been on for.
 	std::array<uint8_t, 4> thrustHeldFrames = {};
 
@@ -727,29 +867,31 @@ private:
 	const System *hyperspaceSystem = nullptr;
 	bool isUsingJumpDrive = false;
 	double hyperspaceFuelCost = 0.;
+	int hyperspaceTravelFrames = 100;
 	Point hyperspaceOffset;
 
-	// The hull may spring a "leak" (venting atmosphere, flames, blood, etc.)
-	// when the ship is dying.
-	class Leak {
-	public:
-		Leak(const Effect *effect = nullptr) : effect(effect) {}
-
-		const Effect *effect = nullptr;
-		Point location;
-		Angle angle;
-		int openPeriod = 60;
-		int closePeriod = 60;
-	};
 	std::vector<Leak> leaks;
 	std::vector<Leak> activeLeaks;
 
-	// Explosions that happen when the ship is dying:
-	std::map<const Effect *, int> explosionEffects;
+	bool syncedEffects = false;
+	std::vector<LiveSpark> liveSparks;
+	std::vector<LiveEffect> liveEffects;
+	std::vector<Decor> decorations;
+
+	// Explosions that happen when the ship is dying. The base effects come from the ship's hull.
+	std::map<const Effect *, int> baseExplosionEffects;
+	std::map<const Effect *, int> baseFinalExplosions;
+	// The currently in-use explosions as the ship is dying. Can be populated by external sources
+	// to overwrite the base effects, or will be populated from the base effects and effects from
+	// installed outfits when the ship is destroyed.
+	std::optional<WeightedList<const Effect *>> explosionEffects;
+	std::optional<std::map<const Effect *, int>> finalExplosions;
+	// The rate at which explosion effects are created. Increases every frame
+	// that a ship is in the process of being destroyed but hasn't finished exploding.
 	unsigned explosionRate = 0;
+	// The explosions that have occurred so far. A ship creates explosions until
+	// this count reaches the total weight of the explosion effects list above.
 	unsigned explosionCount = 0;
-	unsigned explosionTotal = 0;
-	std::map<const Effect *, int> finalExplosions;
 
 	// Target ships, planets, systems, etc.
 	std::weak_ptr<Ship> targetShip;
@@ -767,7 +909,7 @@ private:
 
 	// List of enemy ships targeting this one.
 	std::vector<std::weak_ptr<Ship>> targetingList;
-	double targeterStrength;
+	double targeterStrength = 0.;
 
 	bool removeBays = false;
 

@@ -11,6 +11,35 @@
 # You should have received a copy of the GNU General Public License along with
 # this program. If not, see <https://www.gnu.org/licenses/>.
 
+mission "Discovery: Twilight Space"
+	entering
+	invisible
+	non-blocking
+	source
+		attributes "twilight"
+	on offer
+		set "discovered twilight space"
+		fail
+
+mission "Discovery: Tangled Shroud Space"
+	entering
+	invisible
+	non-blocking
+	source
+		attributes "tangled shroud"
+	on offer
+		set "discovered tangled shroud space"
+		fail
+
+mission "Discovery: Avgi Space"
+	entering
+	invisible
+	non-blocking
+	source
+		attributes "avgi"
+	on offer
+		set "discovered avgi space"
+		fail
 
 mission "Avgi: Lost in Twilight"
 	invisible
@@ -166,7 +195,12 @@ mission "Avgi: First Contact"
 	npc
 		government "Aberrant"
 		personality
-			confusion 90
+			confusion
+				"max confusion" 25.
+				period 300.
+				"focus multiplier" .7
+				"gain focus time" 420
+				"lose focus time" 60
 			coward secretive uninterested vindictive
 		system "Quintessence"
 		fleet
@@ -177,7 +211,12 @@ mission "Avgi: First Contact"
 	npc
 		government "Aberrant"
 		personality
-			confusion 90
+			confusion
+				"max confusion" 25.
+				period 300.
+				"focus multiplier" .7
+				"gain focus time" 420
+				"lose focus time" 60
 			coward secretive uninterested vindictive
 		system "Ballad"
 		fleet
@@ -188,7 +227,12 @@ mission "Avgi: First Contact"
 	npc
 		government "Aberrant"
 		personality
-			confusion 90
+			confusion
+				"max confusion" 25.
+				period 300.
+				"focus multiplier" .7
+				"gain focus time" 420
+				"lose focus time" 60
 			coward secretive uninterested vindictive
 		system "H-1"
 		fleet
@@ -581,7 +625,6 @@ mission "Avgi: Defend Ensemble 2"
 	npc evade
 		government "Aberrant"
 		personality
-			confusion 40
 			coward hunting secretive staying vindictive target
 		system "Ensemble"
 		fleet
@@ -793,7 +836,6 @@ mission "Avgi: Frontline Combat"
 	npc kill
 		government "Aberrant"
 		personality
-			confusion 40
 			coward secretive staying target uninterested vindictive
 		system "Corporeal"
 		fleet
@@ -804,7 +846,6 @@ mission "Avgi: Frontline Combat"
 	npc kill
 		government "Aberrant"
 		personality
-			confusion 40
 			coward secretive staying target uninterested vindictive
 		system "Empyrean"
 		fleet
@@ -815,7 +856,6 @@ mission "Avgi: Frontline Combat"
 	npc kill
 		government "Aberrant"
 		personality
-			confusion 40
 			coward secretive staying target uninterested vindictive
 		system "Firmament"
 		fleet
@@ -825,7 +865,6 @@ mission "Avgi: Frontline Combat"
 	npc kill
 		government "Aberrant"
 		personality
-			confusion 40
 			coward secretive staying target uninterested vindictive
 		system "Lumine"
 		fleet
@@ -902,7 +941,6 @@ mission "Avgi: Twilight Escape 1"
 	source "Outpost Tekis"
 	destination "Vinci"
 	passengers 3
-	blocked "You'll need <capacity> on the <ship> to transport Darius, Sora, and Leon."
 	to offer
 		has "Avgi: Dissonance Outreach: done"
 	on offer

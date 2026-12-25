@@ -15,10 +15,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "Dictionary.h"
+#include "data_structures/Dictionary.h"
 #include "Drawable.h"
 #include "Paragraphs.h"
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -26,9 +27,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <utility>
 #include <vector>
 
-class Body;
 class ConditionsStore;
 class DataNode;
+class Drawable;
 class Effect;
 class Sound;
 class Sprite;
@@ -53,10 +54,13 @@ public:
 
 
 public:
+	// Get the list of boolean attributes.
+	static const std::map<std::string, std::string> &BooleanAttributes();
+
 	// Get the limit to how low an attribute is allowed to go on a ship when installing outfits.
 	// An empty optional means that there is no lower limit.
-	static std::optional<double> LowerLimit(const std::string &attribute);
-	static std::optional<int64_t> LowerLimitPrecise(const std::string &attribute);
+	static std::optional<double> LowerLimit(const std::string &attribute, bool isAutomaton);
+	static std::optional<int64_t> LowerLimitPrecise(const std::string &attribute, bool isAutomaton);
 
 
 public:
@@ -124,6 +128,9 @@ public:
 	// be added to a ship with the attributes represented by this instance. If
 	// not, return the maximum number that can be added.
 	int CanAdd(const Outfit &other, int count = 1) const;
+	// CanAdd, but if the outfit can't be added up to the given amount, returns
+	// the attribute names that caused the failure to add the outfit.
+	std::pair<int, std::vector<std::string>> CanAddWithReasons(const Outfit &other, int count = 1) const;
 	// For tracking a combination of outfits in a ship: add the given number of
 	// instances of the given outfit to this outfit.
 	void Add(const Outfit &other, int count = 1);
@@ -143,9 +150,9 @@ public:
 	const std::set<const Outfit *> &LinkedOutfits() const;
 
 	// Get this outfit's engine flare sprites, if any.
-	const std::vector<std::pair<Body, int>> &FlareSprites() const;
-	const std::vector<std::pair<Body, int>> &ReverseFlareSprites() const;
-	const std::vector<std::pair<Body, int>> &SteeringFlareSprites() const;
+	const std::vector<std::pair<Drawable, int>> &FlareSprites() const;
+	const std::vector<std::pair<Drawable, int>> &ReverseFlareSprites() const;
+	const std::vector<std::pair<Drawable, int>> &SteeringFlareSprites() const;
 	const std::map<const Sound *, int> &FlareSounds() const;
 	const std::map<const Sound *, int> &ReverseFlareSounds() const;
 	const std::map<const Sound *, int> &SteeringFlareSounds() const;
@@ -162,6 +169,8 @@ public:
 	// Get this outfit's scan sounds, if any.
 	const std::map<const Sound *, int> &CargoScanSounds() const;
 	const std::map<const Sound *, int> &OutfitScanSounds() const;
+	const std::map<const Effect *, int> &ShipExplosions() const;
+	const std::map<const Effect *, int> &ShipFinalExplosions() const;
 	// Get the sprite this outfit uses when dumped into space.
 	const Sprite *FlotsamSprite() const;
 
@@ -201,9 +210,9 @@ private:
 
 	// The integers in these pairs/maps indicate the number of
 	// sprites/effects/sounds to be placed/played.
-	std::vector<std::pair<Body, int>> flareSprites;
-	std::vector<std::pair<Body, int>> reverseFlareSprites;
-	std::vector<std::pair<Body, int>> steeringFlareSprites;
+	std::vector<std::pair<Drawable, int>> flareSprites;
+	std::vector<std::pair<Drawable, int>> reverseFlareSprites;
+	std::vector<std::pair<Drawable, int>> steeringFlareSprites;
 	std::map<const Sound *, int> flareSounds;
 	std::map<const Sound *, int> reverseFlareSounds;
 	std::map<const Sound *, int> steeringFlareSounds;
@@ -217,6 +226,8 @@ private:
 	std::map<const Sound *, int> jumpOutSounds;
 	std::map<const Sound *, int> cargoScanSounds;
 	std::map<const Sound *, int> outfitScanSounds;
+	std::map<const Effect *, int> shipExplosions;
+	std::map<const Effect *, int> shipFinalExplosions;
 	const Sprite *flotsamSprite = nullptr;
 };
 

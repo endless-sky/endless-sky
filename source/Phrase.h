@@ -15,9 +15,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "WeightedList.h"
+#include "data_structures/WeightedList.h"
 
-#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -48,7 +47,7 @@ public:
 
 
 private:
-	bool ReferencesPhrase(const Phrase *phrase) const;
+	bool ReferencesPhrase(const Phrase *other) const;
 
 
 private:

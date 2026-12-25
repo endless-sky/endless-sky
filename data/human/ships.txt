@@ -570,12 +570,12 @@ ship "Berserker"
 	attributes
 		category "Interceptor"
 		"cost" 520000
-		"shields" 2200
-		"hull" 500
+		"shields" 2400
+		"hull" 900
 		"required crew" 1
 		"bunks" 2
-		"mass" 130
-		"drag" 2.5
+		"mass" 200
+		"drag" 2.8
 		"heat dissipation" .74
 		"fuel capacity" 400
 		"cargo space" 10
@@ -981,7 +981,7 @@ ship "Carrier"
 	explode "large explosion" 40
 	explode "huge explosion" 10
 	"final explode" "final explosion large"
-	description "The Carrier is more than just a warship: it is practically a mobile space station, with docking bays for an entire squadron of drones and fighters and enough crew to fill a small village. Although designed primarily for engaging enemies from a distance, a Carrier can also do significant damage in close combat."
+	description "The Carrier is more than just a warship: it is practically a mobile space station, with docking bays for an entire squadron of drones and fighters, and enough crew to fill a small village. It is designed to hang back during engagements, relying on its carried drones and fighters to directly engage enemies while providing fire support with its long-ranged weaponry."
 
 
 
@@ -1601,6 +1601,7 @@ ship "Enforcer"
 	sprite "ship/enforcer"
 	thumbnail "thumbnail/enforcer"
 	"administrative cost" 1
+	"rewiring multiplier" .5
 	attributes
 		category "Light Warship"
 		"cost" 490000
@@ -2438,6 +2439,7 @@ ship "Hogshead"
 	sprite "ship/hogshead"
 	thumbnail "thumbnail/hogshead"
 	"administrative cost" 2
+	"rewiring multiplier" .5
 	attributes
 		category "Space Liner"
 		"cost" 3150000
@@ -2496,6 +2498,7 @@ ship "Jackal"
 	sprite "ship/jackal"
 	thumbnail "thumbnail/jackal"
 	"administrative cost" 1
+	"rewiring multiplier" .5
 	attributes
 		category "Interceptor"
 		"cost" 320000
@@ -2886,6 +2889,7 @@ ship "Monitor"
 	sprite "ship/monitor"
 	thumbnail "thumbnail/monitor"
 	"administrative cost" 2
+	"rewiring multiplier" .5
 	attributes
 		category "Medium Warship"
 		"cost" 2900000
@@ -3496,6 +3500,7 @@ ship "Saber"
 	sprite "ship/saber"
 	thumbnail "thumbnail/saber"
 	"administrative cost" 2
+	"rewiring multiplier" .5
 	attributes
 		category "Medium Warship"
 		"cost" 2200000
@@ -3607,6 +3612,7 @@ ship "Scrapper"
 	sprite "ship/pirate scrapper"
 	thumbnail "thumbnail/pirate scrapper"
 	"administrative cost" 1
+	"never locked"
 	attributes
 		category "Interceptor"
 		"cost" 60000
