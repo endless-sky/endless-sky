@@ -3021,7 +3021,7 @@ news "sinter local"
 			"Klutz broke down again and for some reason it left the hub. Anybody want to go out and take a look at it?"
 			"Do you have business over in Sadr? Actually, I don't want to know."
 			"Tarazed funded the industries here so it wouldn't have an uninhabited system neighboring it."
-			"We're far enough from Nunki and close enough to Tarazed that pirates prefer frequenting Albaldah and of course, Nunki. They'll still chase prey to here, though. "
+			"We're far enough from Nunki and close enough to Tarazed that pirates prefer frequenting Albaldah and of course, Nunki. They'll still chase prey to here, though."
 			"If you're looking to buy a home here, I recommend purchasing one connected to a hub. The freedom of an isolated house can be alluring to some types, but it is also lonely and dangerous."
 		word
 			`"`
