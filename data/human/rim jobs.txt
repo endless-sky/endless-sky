@@ -237,7 +237,7 @@ mission "Han Sizer Month [3]"
 
 mission "Delta V Hovercraft Racer Transport"
 	name "Transport racer to <planet>"
-	description "Deliver a pilot and their hovercraft to <destination> to attend a race by <date>."
+	description "Deliver a pilot and their hovercraft to <destination> to attend a race by <date> for <payment>."
 	passengers 1
 	cargo "Delta V hovercraft" 1
 	job
@@ -258,7 +258,7 @@ mission "Delta V Hovercraft Racer Transport"
 
 mission "Delta V Hovercraft Large Racer Transport"
 	name "Transport team to <planet>"
-	description "Deliver this <bunks>-member racing team and their set of <cargo> to <destination> to attend a race by <date>."
+	description "Deliver this <bunks>-member racing team and their set of <cargo> to <destination> to attend a race by <date> for <payment>."
 	passengers 50 100 .9
 	cargo "Delta V hovercraft" 50
 	job
