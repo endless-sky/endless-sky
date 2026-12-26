@@ -1441,6 +1441,10 @@ tip "shipyard: r"
 tip "shipyard: u"
 	`Sell the hulls of the selected ships, but retain the outfits in storage.`
 
+tip "shipyard: k"
+	`Toggle the parked status of the selected ships. Parked ships won't depart the planet with you and you won't need to pay crew salaries for them. You cannot park your flagship.`
+	`The shortcut for this button can also be used in the outfitter.`
+
 
 
 # Flight checks:
