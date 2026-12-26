@@ -5201,7 +5201,7 @@ void Ship::DoGeneration()
 		auto CostPerRepairUnit = [](ResourceLevels &cost, double repair) -> void {
 			cost.energy /= repair;
 			cost.fuel /= repair;
-			cost.hull /= repair;
+			cost.heat /= repair;
 		};
 
 		ResourceLevels repairCost = hullDelay ? cache.hullRepairWithDelayCost : cache.hullRepairCost;
