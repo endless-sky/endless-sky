@@ -43,41 +43,41 @@ namespace {
 
 
 BookPanel::BookPanel(const Announcement *popup)
-	: isOverlay(false)
+	: BookPanel(false)
 {
+	vector<const Announcement *> announcements;
 	ConditionsStore &globalConditions = GameData::GlobalConditions();
 	for(const auto &[name, announcement] : GameData::Announcements())
 	{
 		if(!announcement.CanDisplay())
 			continue;
 		globalConditions.Set("announcement: " + name, 1);
-		const auto &[sectionName, pageName] = announcement.Section();
-		Section &section = sections[sectionName];
-		Page &page = section.insert({pageName, Page(PageType::SPECIAL)}).first->second;
-		for(const auto &[name, entry] : announcement.Entries())
-			page.entries.emplace_back(name, entry);
+		announcements.push_back(&announcement);
 		if(&announcement == popup)
 			selection = announcement.Section();
 	}
-	// Save global conditions. This is done immediately since a player could open the game, get a popup,
+	ranges::sort(announcements, [](const Announcement *a, const Announcement *b) -> bool {
+		return *a < *b;
+	});
+	for(const Announcement *announcement : announcements)
+	{
+		const auto &[sectionName, pageName] = announcement->Section();
+		Section &section = sections[sectionName];
+		Page &page = section.insert({pageName, Page(PageType::SPECIAL)}).first->second;
+		for(const auto &[name, entry] : announcement->Entries())
+			page.entries.emplace_back(name, entry);
+	}
+
+	// Save global conditions. This is done now since a player could open the game, get a popup,
 	// and immediately close it without ever entering a state that would normally save on exit.
 	DataWriter out(Files::Config() / "global conditions.txt");
 	GameData::GlobalConditions().Save(out);
-
-	const Interface *bookUi = GameData::Interfaces().Get("book panel");
-	sidebarWidth = bookUi->GetValue("sidebar width");
-	entryGap = bookUi->GetValue("entry gap");
-	padding = bookUi->GetValue("text padding");
-	lineHeight = bookUi->GetValue("line height");
-	textWidth = bookUi->GetValue("announcements text width");
-
-	Init();
 }
 
 
 
 BookPanel::BookPanel(const PlayerInfo &player)
-	: isOverlay(true)
+	: BookPanel(true)
 {
 	// Special logs aren't expandable, and so they have the same category and subcategory name.
 	for(const auto &[category, entries] : player.SpecialLogs())
@@ -94,19 +94,11 @@ BookPanel::BookPanel(const PlayerInfo &player)
 		Page &page = section.insert({MONTH[date.Month() - 1], Page(PageType::DATE)}).first->second;
 		page.entries.emplace_back(date.ToString(), entry);
 	}
-	const Interface *bookUi = GameData::Interfaces().Get("book panel");
-	sidebarWidth = bookUi->GetValue("sidebar width");
-	entryGap = bookUi->GetValue("entry gap");
-	padding = bookUi->GetValue("text padding");
-	lineHeight = bookUi->GetValue("line height");
-	textWidth = bookUi->GetValue("logbook text width");
 
 	// Start be selecting the final section which is
 	// expected to be the newest dated entry.
 	if(!sections.empty())
 		selection = AvailableSelections(false).back();
-
-	Init();
 }
 
 
@@ -430,14 +422,22 @@ void BookPanel::SelectEntry(const BookEntry *entry)
 
 
 
-void BookPanel::Init()
+BookPanel::BookPanel(bool isOverlay)
+	: isOverlay(isOverlay)
 {
 	SetInterruptible(false);
 	if(isOverlay)
 		SetTrapAllEvents(false);
 
-	if(!textWidth)
-		textWidth = 400;
+	const Interface *bookUi = GameData::Interfaces().Get("book panel");
+	sidebarWidth = bookUi->GetValue("sidebar width");
+	entryGap = bookUi->GetValue("entry gap");
+	padding = bookUi->GetValue("text padding");
+	lineHeight = bookUi->GetValue("line height");
+	if(isOverlay)
+		textWidth = bookUi->GetValue("logbook text width");
+	else
+		textWidth = bookUi->GetValue("announcements text width");
 }
 
 

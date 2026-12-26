@@ -40,10 +40,14 @@ public:
 	const std::pair<std::string, std::string> &Section() const;
 	const std::vector<std::pair<std::string, BookEntry>> &Entries() const;
 
+	// Sort announcements by their display order.
+	bool operator<(const Announcement &other) const;
+
 
 private:
 	std::string trueName;
 	std::optional<int> popupPriority = std::nullopt;
+	std::optional<int> order;
 
 	ConditionSet toDisplay;
 	std::pair<std::string, std::string> section;

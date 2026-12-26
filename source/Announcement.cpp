@@ -19,6 +19,12 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 using namespace std;
 
+namespace {
+	// Unless explicitly given a display order, announcements display in the order they were defined,
+	// instead of alphabetical by trueName.
+	int globalOrder = 0;
+}
+
 
 
 void Announcement::Load(const DataNode &node, const ConditionsStore *conditions)
@@ -42,11 +48,16 @@ void Announcement::Load(const DataNode &node, const ConditionsStore *conditions)
 			popupPriority = hasValue ? child.Value(1) : 0;
 		else if(key == "to" && hasValue && child.Token(1) == "display")
 			toDisplay.Load(node, conditions);
+		else if(key == "display order" && hasValue)
+			order = child.Value(1);
 		else if(key == "entry" && hasValue)
 			entries.emplace_back(child.Token(1), BookEntry(child));
 		else
 			child.PrintTrace("Skipping unrecognized attribute:");
 	}
+
+	if(!order.has_value())
+		order = globalOrder++;
 }
 
 
@@ -82,4 +93,11 @@ const pair<string, string> &Announcement::Section() const
 const vector<pair<string, BookEntry>> &Announcement::Entries() const
 {
 	return entries;
+}
+
+
+
+bool Announcement::operator<(const Announcement &other) const
+{
+	return order < other.order;
 }

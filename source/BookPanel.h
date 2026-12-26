@@ -86,8 +86,8 @@ private:
 
 
 private:
-	// Shared initialization logic between constructors.
-	void Init();
+	// Shared initialization logic between public constructors.
+	explicit BookPanel(bool isOverlay);
 
 	std::vector<Selection> AvailableSelections(bool visibleOnly = true) const;
 
