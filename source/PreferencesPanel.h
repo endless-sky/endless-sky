@@ -74,7 +74,7 @@ private:
 
 	void DrawTooltips();
 
-	void Exit() const;
+	void Exit();
 	bool CheckExit(SDL_Keycode nextAction);
 
 	void HandleSettingsString(const std::string &str);

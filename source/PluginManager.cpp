@@ -20,7 +20,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DataWriter.h"
 #include "Files.h"
 #include "text/Format.h"
-#include "Logger.h"
+#include "Logger.h"		// TODO: remove, not used
 #include "data_structures/OrderedSet.h"
 #include "Plugin.h"
 #include "TaskQueue.h"
@@ -68,6 +68,14 @@ namespace {
 	// Keep track of plugins that are undergoing download/file operations to avoid doubling up on activity.
 	mutex busyPluginsMutex;
 	set<string> busyPlugins;
+
+	bool abortActiveDownloads = false;
+	int downloadProgressCallback(void *cli, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow)
+	{
+		Logger::Log("downloadProgressCallback called, abortActiveDownloads = " + abortActiveDownloads,
+			Logger::Level::INFO);
+		return abortActiveDownloads;
+	}
 
 	void LoadSettingsFromFile(const filesystem::path &path)
 	{
@@ -407,6 +415,13 @@ bool PluginManager::DownloadingInBackground()
 
 
 
+void PluginManager::AbortActiveDownloads() {
+	Logger::Log("Abort Active Downloads!!!!!", Logger::Level::INFO);
+	abortActiveDownloads = true;
+}
+
+
+
 LockedOrderedSet<Plugin> PluginManager::GetOnlinePluginsLocked()
 {
 	return {onlinePluginsMutex, &onlinePlugins};
@@ -637,11 +652,9 @@ bool PluginManager::Download(const string &url, const filesystem::path &location
 	// Set the write function and the output file used in the write function.
 	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, fwrite);
 	curl_easy_setopt(curl, CURLOPT_WRITEDATA, out);
+	curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, downloadProgressCallback);
 	bool keep = true;
 
-	// TODO: PluginManager::Download is called in an async task. Long running requests will block the ability to close
-	//  the Preferences Panel. Test with ttests/helpers/plugin_library_test_server.py by adding a plugin library URL
-	//  such as http://localhost:2639/slow/20.json
 	CURLcode result = curl_easy_perform(curl);
 	if(result != CURLE_OK)
 		Logger::Log(string("curl_easy_perform() failed: ") + curl_easy_strerror(result),

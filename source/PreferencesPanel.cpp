@@ -355,7 +355,13 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 	else if(key == 'b' || command.Has(Command::MENU) || (key == 'w' && (mod & (KMOD_CTRL | KMOD_GUI))))
 	{
 		if(page != CONTROLS || CheckExit('b'))
-			Exit();
+		{
+			if(PluginManager::DownloadingInBackground())
+				GetUI().Push(DialogPanel::CallFunctionIfOk(this, &PreferencesPanel::Exit,
+					"There are active downloads still in progress, exiting to the menu will abort them!"));
+			else
+				Exit();
+		}
 	}
 	else if(key == CONTROLS || key == SETTINGS || key == AUDIO)
 	{
@@ -1488,13 +1494,15 @@ void PreferencesPanel::DrawTooltips()
 }
 
 
-
-void PreferencesPanel::Exit() const
+void PreferencesPanel::Exit()
 {
 	GetUI().SetCaptureAllKeyboardInput(false);
 
 	if(recacheDeadlines)
 		player.CacheMissionInformation(true);
+
+	if(PluginManager::DownloadingInBackground())
+		PluginManager::AbortActiveDownloads();
 
 	GetUI().Pop(this);
 }
