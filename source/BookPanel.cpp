@@ -296,8 +296,9 @@ bool BookPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		if(key == SDLK_DOWN)
 		{
 			++i;
+			// Stay at the final entry instead of wrapping around.
 			if(i >= selections.size())
-				i = 0;
+				--i;
 			// Skip expanded entries.
 			if(selections[i].first.empty())
 				++i;
