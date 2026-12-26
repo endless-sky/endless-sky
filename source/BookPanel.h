@@ -26,6 +26,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <utility>
 #include <vector>
 
+class Announcement;
 class PlayerInfo;
 
 
@@ -35,7 +36,7 @@ class PlayerInfo;
 class BookPanel : public Panel {
 public:
 	// A constructor for displaying announcements.
-	BookPanel();
+	explicit BookPanel(const Announcement *popup);
 	// A constructor for displaying a player's log entries.
 	explicit BookPanel(const PlayerInfo &player);
 

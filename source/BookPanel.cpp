@@ -50,18 +50,22 @@ namespace {
 
 
 
-BookPanel::BookPanel()
+BookPanel::BookPanel(const Announcement *popup)
 	: isOverlay(false)
 {
-	for(const Announcement &announcement : GameData::Announcements() | views::values)
+	ConditionsStore &globalConditions = GameData::GlobalConditions();
+	for(const auto &[name, announcement] : GameData::Announcements())
 	{
 		if(!announcement.CanDisplay())
 			continue;
+		globalConditions.Set("announcement: " + name, 1);
 		const auto &[sectionName, pageName] = announcement.Section();
 		Section &section = sections[sectionName];
 		Page &page = section.insert({pageName, Page(PageType::SPECIAL)}).first->second;
 		for(const auto &[name, entry] : announcement.Entries())
 			page.entries.emplace_back(name, entry);
+		if(&announcement == popup)
+			selection = announcement.Section();
 	}
 	textWidth = GameData::Interfaces().Get("book panel")->GetValue("announcements text width");
 
@@ -89,6 +93,11 @@ BookPanel::BookPanel(const PlayerInfo &player)
 		page.entries.emplace_back(date.ToString(), entry);
 	}
 	textWidth = GameData::Interfaces().Get("book panel")->GetValue("logbook text width");
+
+	// Start be selecting the final section which is
+	// expected to be the newest dated entry.
+	if(!sections.empty())
+		selection = AvailableSelections(false).back();
 
 	Init();
 }
@@ -419,11 +428,6 @@ void BookPanel::Init()
 	SetInterruptible(false);
 	if(isOverlay)
 		SetTrapAllEvents(false);
-
-	// Start be selecting the final entry in the book, which is
-	// expected to be the newest.
-	if(!sections.empty())
-		selection = AvailableSelections(false).back();
 
 	if(!textWidth)
 		textWidth = 400;

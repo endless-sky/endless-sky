@@ -23,24 +23,44 @@ using namespace std;
 
 void Announcement::Load(const DataNode &node, const ConditionsStore *conditions)
 {
-	section.first = node.Token(1);
+	trueName = node.Token(1);
 	if(node.Size() >= 3)
-		section.second = node.Token(2);
+		section.first = node.Token(2);
 	else
-		section.second = section.first;
+		section.first = trueName;
+	if(node.Size() >= 4)
+		section.second = node.Token(3);
+	else
+		section.second = trueName;
 
 	for(const DataNode &child : node)
 	{
 		const string &key = child.Token(0);
 		bool hasValue = child.Size() >= 2;
 
-		if(key == "to" && hasValue && child.Token(1) == "display")
+		if(key == "popup")
+			popupPriority = hasValue ? child.Value(1) : 0;
+		else if(key == "to" && hasValue && child.Token(1) == "display")
 			toDisplay.Load(node, conditions);
 		else if(key == "entry" && hasValue)
 			entries.emplace_back(child.Token(1), BookEntry(child));
 		else
 			child.PrintTrace("Skipping unrecognized attribute:");
 	}
+}
+
+
+
+const string &Announcement::TrueName() const
+{
+	return trueName;
+}
+
+
+
+optional<int> Announcement::PopupPriority() const
+{
+	return popupPriority;
 }
 
 

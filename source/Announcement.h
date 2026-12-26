@@ -18,6 +18,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "BookEntry.h"
 #include "ConditionSet.h"
 
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -33,12 +34,17 @@ public:
 
 	void Load(const DataNode &node, const ConditionsStore *conditions);
 
+	const std::string &TrueName() const;
+	std::optional<int> PopupPriority() const;
 	bool CanDisplay() const;
 	const std::pair<std::string, std::string> &Section() const;
 	const std::vector<std::pair<std::string, BookEntry>> &Entries() const;
 
 
 private:
+	std::string trueName;
+	std::optional<int> popupPriority = std::nullopt;
+
 	ConditionSet toDisplay;
 	std::pair<std::string, std::string> section;
 	std::vector<std::pair<std::string, BookEntry>> entries;

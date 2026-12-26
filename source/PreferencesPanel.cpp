@@ -776,6 +776,7 @@ void PreferencesPanel::DrawSettings()
 		Preferences::DATE_FORMAT,
 		Preferences::DESTINATION_NOTIFICATION,
 		Preferences::SAVE_MSG_LOGS,
+		Preferences::ANNOUNCEMENT_POPUPS,
 #ifdef _WIN32
 		"\t",
 		"Windows Options",
