@@ -356,6 +356,11 @@ interface "main menu"
 	button p "_Preferences..."
 		center -420 155
 		dimensions 120 30
+	sprite "ui/very wide button"
+		center -420 195
+	button a "_Announcements"
+		center -420 195
+		dimensions 120 30
 
 
 
@@ -2715,3 +2720,12 @@ interface "map: sales key"
 		color bright
 		dimensions 10 10
 		"orientation vector" 1 0
+
+
+interface "book panel"
+	value "sidebar width" 100
+	value "entry gap" 30
+	value "text padding" 10
+	value "line height" 25
+	value "logbook text width" 400
+	value "announcements text width" 600

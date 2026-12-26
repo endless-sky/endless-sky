@@ -147,6 +147,7 @@ namespace {
 const string Preferences::ALERT_INDICATOR = "alert indicator";
 const string Preferences::AMMO_REFILL = "Ammo refill";
 const string Preferences::ANIMATE_MENU_BACKGROUND = "Animate main menu background";
+const string Preferences::ANNOUNCEMENT_POPUPS = "Announcement popups";
 const string Preferences::ASTEROID_TARGETING = "Target asteroid based on";
 const string Preferences::AUTO_AIM = "Automatic aiming";
 const string Preferences::AUTO_FIRE = "Automatic firing";
@@ -238,6 +239,7 @@ void Preferences::Init()
 	settings[ALERT_INDICATOR] = Setting::List("Alert indicator", {"off", "audio", "visual", "both"}, 3);
 	settings[AMMO_REFILL] = Setting::List("Auto refill ammo", {"never", "ask", "when free", "always"}, 1);
 	settings[ANIMATE_MENU_BACKGROUND] = Setting::OnOff("Animate main menu background", true);
+	settings[ANNOUNCEMENT_POPUPS] = Setting::OnOff("Announcement popups", true);
 	settings[ASTEROID_TARGETING] = Setting::List("Asteroid targeting", {"proximity", "expected value", "quality"}, 0,
 		true);
 	settings[AUTO_AIM] = Setting::List("Automatic aiming", {"off", "always on", "when firing"}, 2);

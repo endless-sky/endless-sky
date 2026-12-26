@@ -320,6 +320,7 @@ public:
 	static const std::string ALERT_INDICATOR;
 	static const std::string AMMO_REFILL;
 	static const std::string ANIMATE_MENU_BACKGROUND;
+	static const std::string ANNOUNCEMENT_POPUPS;
 	static const std::string ASTEROID_TARGETING;
 	static const std::string AUTO_AIM;
 	static const std::string AUTO_FIRE;
