@@ -197,7 +197,7 @@ void BookPanel::Draw()
 		}
 	}
 
-	maxCategoryScroll = max(0., maxCategoryScroll + pos.Y() - Screen::Bottom());
+	maxCategoryScroll = max(0., categoryScroll + pos.Y() - Screen::Bottom());
 
 	auto it = sections.find(selection.first);
 	if(it == sections.end())
