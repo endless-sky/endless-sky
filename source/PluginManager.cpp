@@ -644,8 +644,7 @@ bool PluginManager::Download(const string &url, const filesystem::path &location
 	CURLcode result = curl_easy_perform(curl);
 	if(result != CURLE_OK)
 	{
-		Logger::Log(string("curl_easy_perform() failed: ") + curl_easy_strerror(result),
-		            Logger::Level::ERROR);
+		Logger::Log(string("curl_easy_perform() failed: ") + curl_easy_strerror(result), Logger::Level::ERROR);
 		keep = false;
 	}
 	else
