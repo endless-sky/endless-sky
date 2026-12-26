@@ -223,12 +223,12 @@ void ShipyardPanel::DrawButtons()
 		Rectangle(Point(buttonCenterX + buttonOffsetX * 0, rowBaseY + rowOffsetY * 0), buttonSize),
 		playerShips.size() > 1 || (playerShip && playerShip != flagship), hoverButton == 'k', 'k');
 	// Row 2:
-	DrawButton("Sell H_ull",
-		Rectangle(Point(buttonCenterX + buttonOffsetX * -1, rowBaseY + rowOffsetY * 1), buttonSize),
-		!playerShips.empty(), hoverButton == 'u', 'u');
 	DrawButton("_Sell",
-		Rectangle(Point(buttonCenterX + buttonOffsetX * 0, rowBaseY + rowOffsetY * 1), buttonSize),
+		Rectangle(Point(buttonCenterX + buttonOffsetX * -1, rowBaseY + rowOffsetY * 1), buttonSize),
 		!playerShips.empty(), hoverButton == 's', 's');
+	DrawButton("Sell H_ull",
+		Rectangle(Point(buttonCenterX + buttonOffsetX * 0, rowBaseY + rowOffsetY * 1), buttonSize),
+		!playerShips.empty(), hoverButton == 'u', 'u');
 	DrawButton("_Rewire",
 		Rectangle(Point(buttonCenterX + buttonOffsetX * 1, rowBaseY + rowOffsetY * 1), buttonSize),
 		static_cast<bool>(CanRewire()), hoverButton == 'r', 'r');
