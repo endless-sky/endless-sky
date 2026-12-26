@@ -1501,8 +1501,7 @@ void PreferencesPanel::Exit()
 	if(recacheDeadlines)
 		player.CacheMissionInformation(true);
 
-	if(PluginManager::DownloadingInBackground())
-		PluginManager::AbortActiveDownloads();
+	PluginManager::AbortActiveDownloads();
 
 	GetUI().Pop(this);
 }

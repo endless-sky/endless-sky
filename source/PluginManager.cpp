@@ -72,8 +72,6 @@ namespace {
 	bool abortActiveDownloads = false;
 	int downloadProgressCallback(void *cli, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow)
 	{
-		Logger::Log("downloadProgressCallback called, abortActiveDownloads = " + abortActiveDownloads,
-			Logger::Level::INFO);
 		return abortActiveDownloads;
 	}
 
@@ -407,21 +405,6 @@ bool PluginManager::HasChanged()
 
 
 
-bool PluginManager::DownloadingInBackground()
-{
-	lock_guard<mutex> guard(busyPluginsMutex);
-	return !busyPlugins.empty();
-}
-
-
-
-void PluginManager::AbortActiveDownloads() {
-	Logger::Log("Abort Active Downloads!!!!!", Logger::Level::INFO);
-	abortActiveDownloads = true;
-}
-
-
-
 LockedOrderedSet<Plugin> PluginManager::GetOnlinePluginsLocked()
 {
 	return {onlinePluginsMutex, &onlinePlugins};
@@ -652,21 +635,30 @@ bool PluginManager::Download(const string &url, const filesystem::path &location
 	// Set the write function and the output file used in the write function.
 	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, fwrite);
 	curl_easy_setopt(curl, CURLOPT_WRITEDATA, out);
+	// Turn ON the progress function and assign it to our downloadProgressCallback
+	curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0);  // 0 = don't turn off (i.e. turn on progress callback)
 	curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, downloadProgressCallback);
+	abortActiveDownloads = false;
 	bool keep = true;
 
 	CURLcode result = curl_easy_perform(curl);
 	if(result != CURLE_OK)
+	{
 		Logger::Log(string("curl_easy_perform() failed: ") + curl_easy_strerror(result),
-			Logger::Level::ERROR);
+		            Logger::Level::ERROR);
+		keep = false;
+	}
 	else
 	{
 		// Get the HTTP Response Code, if not 200 we will need to delete the file that we just wrote.
 		long code = 0;
 		result = curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
 		if(result != CURLE_OK)
+		{
 			Logger::Log(string("curl_easy_getinfo() failed: ") + curl_easy_strerror(result),
 				Logger::Level::ERROR);
+			keep = false;
+		}
 		else if(code != 200)
 		{
 			Logger::Log("The url " + url + " returned HTTP Response Code " + to_string(code), Logger::Level::WARNING);
@@ -690,4 +682,19 @@ bool PluginManager::IsDownloading(const std::string &pluginName) {
 		lock_guard<mutex> guard(busyPluginsMutex);
 		return busyPlugins.contains(pluginName);
 	}
+}
+
+
+
+bool PluginManager::DownloadingInBackground()
+{
+	lock_guard<mutex> guard(busyPluginsMutex);
+	return !busyPlugins.empty();
+}
+
+
+
+void PluginManager::AbortActiveDownloads()
+{
+	abortActiveDownloads = true;
 }

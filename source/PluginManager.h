@@ -64,10 +64,6 @@ public:
 	// launched via user preferences.
 	static bool HasChanged();
 
-	// Returns true if there is active install/update activity.
-	static bool DownloadingInBackground();
-	static void AbortActiveDownloads();
-
 	// For consistent handling of mutex locks on the sets of plugins (installed/available)
 	// between contexts. Additionally, when BOTH are needed, they must be locked in the same
 	// order or risk deadlocks: installed before available (online).
@@ -93,4 +89,8 @@ public:
 
 	static bool Download(const std::string &url, const std::filesystem::path &location);
 	static bool IsDownloading(const std::string &pluginName);
+
+	// Returns true if there is active install/update activity.
+	static bool DownloadingInBackground();
+	static void AbortActiveDownloads();
 };
