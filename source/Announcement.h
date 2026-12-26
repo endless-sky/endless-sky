@@ -21,8 +21,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <string>
 #include <utility>
 
-class DataNode;
 class ConditionsStore;
+class DataNode;
 
 
 
