@@ -20,7 +20,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DataWriter.h"
 #include "Files.h"
 #include "text/Format.h"
-#include "Logger.h"		// TODO: remove, not used
+#include "Logger.h"
 #include "data_structures/OrderedSet.h"
 #include "Plugin.h"
 #include "TaskQueue.h"
