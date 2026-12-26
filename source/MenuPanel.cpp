@@ -101,14 +101,17 @@ MenuPanel::MenuPanel(PlayerInfo &player, UI &gamePanels)
 	GameData::SetBackgroundPosition(Point());
 
 	// Look for any popup announcements.
-	ConditionsStore &globalConditions = GameData::GlobalConditions();
-	for(const auto &[name, announcement] : GameData::Announcements())
+	if(Preferences::Has(Preferences::ANNOUNCEMENT_POPUPS))
 	{
-		optional<int> popupPriority = announcement.PopupPriority();
-		if(!popupPriority.has_value() || !announcement.CanDisplay() || globalConditions["announcement: " + name])
-			continue;
-		if(!popup || popup->PopupPriority() < popupPriority)
-			popup = &announcement;
+		ConditionsStore &globalConditions = GameData::GlobalConditions();
+		for(const auto &[name, announcement] : GameData::Announcements())
+		{
+			optional<int> popupPriority = announcement.PopupPriority();
+			if(!popupPriority.has_value() || !announcement.CanDisplay() || globalConditions["announcement: " + name])
+				continue;
+			if(!popup || popup->PopupPriority() < popupPriority)
+				popup = &announcement;
+		}
 	}
 
 	// When the player is in the menu, pause the game sounds.
@@ -134,20 +137,18 @@ void MenuPanel::Step()
 	}
 	else
 		GameData::StepBackground(Point());
-	if(!GetUI().IsTop(this))
-		return;
-	if(!scrollingPaused)
+	if(popup)
+	{
+		GetUI().Push(new BookPanel(popup));
+		popup = nullptr;
+	}
+	if(GetUI().IsTop(this) && !scrollingPaused)
 	{
 		scroll += scrollSpeed;
 		if(scroll < 0)
 			scroll = (20 * static_cast<int>(credits.size()) + 299) * SCROLL_MOD;
 		if(scroll >= (20 * static_cast<int>(credits.size()) + 300) * SCROLL_MOD)
 			scroll = 0;
-	}
-	if(popup && Preferences::Has(Preferences::ANNOUNCEMENT_POPUPS))
-	{
-		GetUI().Push(new BookPanel(popup));
-		popup = nullptr;
 	}
 }
 
@@ -242,10 +243,7 @@ bool MenuPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		return true;
 	}
 	else if(key == 'a')
-	{
-		GetUI().Push(new BookPanel(popup));
-		popup = nullptr;
-	}
+		GetUI().Push(new BookPanel());
 	else if(key == ' ')
 		scrollingPaused = !scrollingPaused;
 	else if(key == SDLK_DOWN)

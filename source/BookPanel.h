@@ -36,7 +36,7 @@ class PlayerInfo;
 class BookPanel : public Panel {
 public:
 	// A constructor for displaying announcements.
-	explicit BookPanel(const Announcement *popup);
+	explicit BookPanel(const Announcement *popup = nullptr);
 	// A constructor for displaying a player's log entries.
 	explicit BookPanel(const PlayerInfo &player);
 

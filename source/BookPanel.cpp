@@ -16,6 +16,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "BookPanel.h"
 
 #include "Announcement.h"
+#include "Files.h"
 #include "text/DisplayText.h"
 #include "shader/FillShader.h"
 #include "text/Font.h"
@@ -58,6 +59,11 @@ BookPanel::BookPanel(const Announcement *popup)
 		if(&announcement == popup)
 			selection = announcement.Section();
 	}
+	// Save global conditions. This is done immediately since a player could open the game, get a popup,
+	// and immediately close it without ever entering a state that would normally save on exit.
+	DataWriter out(Files::Config() / "global conditions.txt");
+	GameData::GlobalConditions().Save(out);
+
 	const Interface *bookUi = GameData::Interfaces().Get("book panel");
 	sidebarWidth = bookUi->GetValue("sidebar width");
 	entryGap = bookUi->GetValue("entry gap");
