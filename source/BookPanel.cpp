@@ -58,12 +58,12 @@ BookPanel::BookPanel(const Announcement *popup)
 		if(&announcement == popup)
 			selection = announcement.Section();
 	}
-	const Interface *interface = GameData::Interfaces().Get("book panel");
-	sidebarWidth = interface->GetValue("sidebar width");
-	entryGap = interface->GetValue("entry gap");
-	padding = interface->GetValue("text padding");
-	lineHeight = interface->GetValue("line height");
-	textWidth = interface->GetValue("announcements text width");
+	const Interface *bookUi = GameData::Interfaces().Get("book panel");
+	sidebarWidth = bookUi->GetValue("sidebar width");
+	entryGap = bookUi->GetValue("entry gap");
+	padding = bookUi->GetValue("text padding");
+	lineHeight = bookUi->GetValue("line height");
+	textWidth = bookUi->GetValue("announcements text width");
 
 	Init();
 }
@@ -88,12 +88,12 @@ BookPanel::BookPanel(const PlayerInfo &player)
 		Page &page = section.insert({MONTH[date.Month() - 1], Page(PageType::DATE)}).first->second;
 		page.entries.emplace_back(date.ToString(), entry);
 	}
-	const Interface *interface = GameData::Interfaces().Get("book panel");
-	sidebarWidth = interface->GetValue("sidebar width");
-	entryGap = interface->GetValue("entry gap");
-	padding = interface->GetValue("text padding");
-	lineHeight = interface->GetValue("line height");
-	textWidth = interface->GetValue("logbook text width");
+	const Interface *bookUi = GameData::Interfaces().Get("book panel");
+	sidebarWidth = bookUi->GetValue("sidebar width");
+	entryGap = bookUi->GetValue("entry gap");
+	padding = bookUi->GetValue("text padding");
+	lineHeight = bookUi->GetValue("line height");
+	textWidth = bookUi->GetValue("logbook text width");
 
 	// Start be selecting the final section which is
 	// expected to be the newest dated entry.
