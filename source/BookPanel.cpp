@@ -177,7 +177,9 @@ void BookPanel::Draw()
 		}
 		font.Draw(name, pos + textOffset, bright);
 		pos.Y() += lineHeight;
-		selectionZones.emplace_back(Rectangle::FromCorner(zoneStart, zoneSize), make_pair(name, section.back().first));
+		// The logbook opens to the last page in a section, while announcements open to the first page.
+		selectionZones.emplace_back(Rectangle::FromCorner(zoneStart, zoneSize),
+			make_pair(name, isOverlay ? section.back().first : section.front().first));
 		if(selection.first != name || !isExpandable)
 			continue;
 
@@ -468,7 +470,7 @@ vector<pair<string, string>> BookPanel::AvailableSelections(bool visibleOnly) co
 				selections.emplace_back(name, pageName);
 		}
 		else
-			selections.emplace_back(name, section.back().first);
+			selections.emplace_back(name, isOverlay ? section.back().first : section.front().first);
 	}
 	return selections;
 }
