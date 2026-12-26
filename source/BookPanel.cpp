@@ -300,7 +300,7 @@ bool BookPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 			if(i >= selections.size())
 				--i;
 			// Skip expanded entries.
-			if(selections[i].first.empty())
+			else if(selections[i].first.empty())
 				++i;
 		}
 		else if(i)
