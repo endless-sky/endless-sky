@@ -295,12 +295,16 @@ ShopPanel::TransactionResult ShipyardPanel::HandleShortcuts(SDL_Keycode key)
 		// Sell selected ships and outfits.
 		if(playerShip)
 			Sell(false);
+		else
+			result = "No ship selected.";
 	}
 	else if(key == 'u')
 	{
 		// Sell selected ships and move outfits to Storage.
 		if(playerShip)
 			Sell(true);
+		else
+			result = "No ship selected.";
 	}
 	else if(key == 'r')
 	{
