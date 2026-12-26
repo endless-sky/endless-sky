@@ -418,7 +418,9 @@ target_sources(EndlessSkyLib PRIVATE
 	data_structures/Dictionary.cpp
 	data_structures/Dictionary.h
 	data_structures/ExclusiveItem.h
+	data_structures/LockedOrderedSet.h
 	data_structures/OrderedMap.h
+	data_structures/OrderedSet.h
 	data_structures/Set.h
 	data_structures/StringInterner.cpp
 	data_structures/StringInterner.h

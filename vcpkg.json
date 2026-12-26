@@ -43,7 +43,9 @@
 						"pipewire"
 					],
 					"platform": "linux"
-				}
+				},
+				"curl",
+				"nlohmann-json"
 			]
 		},
 		"sdl2": {
@@ -65,7 +67,8 @@
 				"libmad",
 				"catch2",
 				"libflac",
-				"minizip"
+				"minizip",
+				"nlohmann-json"
 			]
 		},
 		"test-libs": {

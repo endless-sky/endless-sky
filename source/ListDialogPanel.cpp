@@ -82,7 +82,7 @@ void ListDialogPanel::UpdateList(const vector<string> &newOptions)
 		}
 		++index;
 	}
-	if(!found)
+	if(!found && !options.empty())
 	{
 		input = options.front();
 		inputIndex = 0;
@@ -91,6 +91,7 @@ void ListDialogPanel::UpdateList(const vector<string> &newOptions)
 	// Set the new list scroll range.
 	listScroll.SetMaxValue(20 * options.size());
 
+	Resize();
 	ScrollToSelection();
 }
 
@@ -204,72 +205,33 @@ bool ListDialogPanel::AcceptsInput() const
 
 bool ListDialogPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
 {
-	UI::UISound sound = UI::UISound::NORMAL;
-
-	if(key == buttonOne.buttonKey)
+	bool handled = DialogPanel::KeyDown(key, mod, command, isNewPress);
+	if(!handled)
 	{
-		activeButton = 1;
-		key = SDLK_RETURN;
-	}
-	else if(key == buttonThree.buttonKey)
-	{
-		activeButton = 3;
-		key = SDLK_RETURN;
-	}
-
-	if(key == SDLK_TAB)
-		// Round-robin to the right, 3->2->1->3
-		activeButton = activeButton == 1 ? numButtons : activeButton - 1;
-	else if(key == SDLK_LEFT)
-	{
-		// To the left, 1->2->3->3
-		if(activeButton < numButtons)
-			activeButton++;
-	}
-	else if(key == SDLK_RIGHT)
-	{
-		// To the right, 3->2->1->1
-		if(activeButton > 1)
-			activeButton--;
-	}
-	else if(key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE)
-	{
-		// Now that we know what button was inputIndex, process the button press.
-		if(DoCallback())
-			GetUI().Pop(this);
-	}
-	else if(key == SDLK_ESCAPE || (key == 'w' && (mod & (KMOD_CTRL | KMOD_GUI))))
-		GetUI().Pop(this);
-	else if((key == SDLK_DOWN || key == SDLK_UP) && !options.empty())
-	{
-		if(key == SDLK_DOWN)
+		// Navigate Up/Down in the list, if there's a list to navigate
+		if((key == SDLK_DOWN || key == SDLK_UP) && !options.empty())
 		{
-			++inputIndex;
-			if(static_cast<unsigned>(inputIndex) >= options.size())
-				inputIndex = 0;
+			if(key == SDLK_DOWN)
+			{
+				++inputIndex;
+				if(static_cast<unsigned>(inputIndex) >= options.size())
+					inputIndex = 0;
+			}
+			else
+			{
+				--inputIndex;
+				if(inputIndex < 0)
+					inputIndex = options.size() - 1;
+			}
+			input = options[inputIndex];
+			ScrollToSelection();
 		}
 		else
-		{
-			--inputIndex;
-			if(inputIndex < 0)
-				inputIndex = options.size() - 1;
-		}
-
-		auto it = options.begin();
-		int index = 0;
-		for( ; it != options.end(); ++it, ++index)
-			if(index == inputIndex)
-			{
-				input = *it;
-				break;
-			}
-
-		ScrollToSelection();
+			return false;
 	}
-	else
-		return false;
 
-	UI::PlaySound(sound);
+	// Handled
+	UI::PlaySound(UI::UISound::NORMAL);
 	return true;
 }
 
@@ -286,7 +248,10 @@ bool ListDialogPanel::Click(int x, int y, MouseButton button, int clicks)
 
 void ListDialogPanel::Resize()
 {
-	DialogPanel::Resize(height);
+	int maxHeight = Screen::Height() * 3 / 4;
+	minHeight = options.size() * 20 + 30 + 50;
+	minHeight = minHeight < maxHeight ? minHeight : maxHeight;
+	DialogPanel::Resize();
 	selectionListBox = Rectangle::FromCorner(textRect.TopLeft() + Point(0, 30), textRect.Dimensions() - Point(0, 32));
 	listScroll.SetDisplaySize(selectionListBox.Height());
 	listClip = make_unique<RenderBuffer>(selectionListBox.Dimensions());
@@ -303,7 +268,7 @@ bool ListDialogPanel::Hover(int x, int y)
 	tooltip.Clear();
 
 	for(const auto &zone : optionZones)
-		if(zone.Contains(hoverPoint))
+		if(zone.Contains({static_cast<double>(x), static_cast<double>(y)}))
 		{
 			hoverItem = zone.Value();
 			tooltip.SetZone(zone);
@@ -333,27 +298,12 @@ bool ListDialogPanel::Scroll(double dx, double dy)
 
 void ListDialogPanel::ScrollToSelection()
 {
-	while(inputIndex * 20 - listScroll < 0)
+	while(inputIndex * 20 - listScroll.Value() < 0)
 		listScroll.Scroll(-Preferences::ScrollSpeed());
-	while((inputIndex + 1) * 20 - listScroll > listClip->Height())
+	while((inputIndex + 1) * 20 - listScroll.Value() > listClip->Height())
 		listScroll.Scroll(Preferences::ScrollSpeed());
-	DialogPanel::OnInputChange();
-}
-
-
-
-bool ListDialogPanel::DoCallback() const
-{
-	bool closeDialog = false;
-	if(activeButton == 1 && !isOkDisabled)
-		closeDialog = buttonOne.buttonAction(input);
-	else if(activeButton == 2)
-		closeDialog = true;
-	else if(activeButton == 3 && !isButtonThreeDisabled && buttonThree.buttonAction)
-		closeDialog = buttonThree.buttonAction(input);
-	else
-		UI::PlaySound(UI::UISound::FAILURE);
-	return closeDialog;
+	input = options.empty() ? "" : options[inputIndex];
+	OnInputChange();
 }
 
 
@@ -362,6 +312,7 @@ void ListDialogPanel::DrawTooltips()
 {
 	if(!hoverFun)
 		return;
+
 	if(hoverItem.empty())
 	{
 		tooltip.DecrementCount();

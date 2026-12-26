@@ -102,11 +102,11 @@ namespace {
 		if(!plugin)
 			return;
 
-		if(plugin->enabled)
+		if(plugin->InUse())
 			sources.push_back(path);
 
 		// Load the icon for the plugin, if any.
-		auto icon = make_shared<ImageSet>(plugin->name);
+		auto icon = make_shared<ImageSet>(plugin->GetIconName());
 
 		// Try adding all the possible icon variants.
 		for(const string &extension : ImageBuffer::ImageExtensions())
@@ -114,7 +114,7 @@ namespace {
 			filesystem::path iconPath = path / ("icon" + extension);
 			if(Files::Exists(iconPath))
 			{
-				icon->Add(iconPath);
+				icon->Add(ImageFileData(iconPath));
 				break;
 			}
 		}
@@ -123,7 +123,7 @@ namespace {
 			filesystem::path iconPath = path / ("icon@2x" + extension);
 			if(Files::Exists(iconPath))
 			{
-				icon->Add(iconPath);
+				icon->Add(ImageFileData(iconPath));
 				break;
 			}
 		}
@@ -928,24 +928,49 @@ void GameData::LoadSources(TaskQueue &queue)
 	sources.clear();
 	sources.push_back(Files::Resources());
 
+	// Make a list of all known plugin paths to allow for the plugins to be loaded according to the specified order.
+	// For consistency between the plugin library and the installed plugins,
+	// we will strip the zip extension off any zip files, or else use the folder name.
+	Set<filesystem::path> foundPlugins;
+
 	vector<filesystem::path> globalPlugins = Files::ListDirectories(Files::GlobalPlugins());
 	for(const auto &path : globalPlugins)
 		if(PluginManager::IsPlugin(path))
-			LoadPlugin(queue, path);
+			foundPlugins.Get(path.stem().string())->assign(path);
+		// TODO" else if not matching the plugin logic from IsPlugin then remove it and give an error
 	// Load unzipped plugins first to give them precedence, then load the zipped plugins.
 	globalPlugins = Files::List(Files::GlobalPlugins());
 	for(const auto &path : globalPlugins)
 		if(path.extension() == ".zip" && PluginManager::IsPlugin(path))
-			LoadPlugin(queue, path);
+			foundPlugins.Get(path.stem().string())->assign(path);
 
 	vector<filesystem::path> localPlugins = Files::ListDirectories(Files::UserPlugins());
 	for(const auto &path : localPlugins)
 		if(PluginManager::IsPlugin(path))
-			LoadPlugin(queue, path);
+			foundPlugins.Get(path.stem().string())->assign(path);
 	localPlugins = Files::List(Files::UserPlugins());
 	for(const auto &path : localPlugins)
 		if(path.extension() == ".zip" && PluginManager::IsPlugin(path))
-			LoadPlugin(queue, path);
+			foundPlugins.Get(path.stem().string())->assign(path);
+
+	// Sort out the paths according to user-prescribed plugin order.
+	// TODO: better behavior in the situation where the plugin gets installed but doesn't pass the IsPlugin test...
+	vector<filesystem::path> loadOrder;
+	{
+		auto plugins = PluginManager::GetInstalledPluginsLocked();
+		for(const auto &it : *plugins)
+		{
+			loadOrder.emplace_back(*foundPlugins.Get(it.first));
+			foundPlugins.erase(it.first);
+		}
+		// Any other plugins are loaded last.
+		for(const auto &it : foundPlugins)
+			loadOrder.emplace_back(it.second);
+	}
+
+	// Load plugins in prescribed order:
+	for(const auto &path : loadOrder)
+		LoadPlugin(queue, path);
 }
 
 

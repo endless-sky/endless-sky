@@ -15,11 +15,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "Plugin.h"
 
+#include "text/Format.h"
 #include "Logger.h"
 
 using namespace std;
-
-
 
 // Checks if there are any dependencies of any kind.
 bool Plugin::PluginDependencies::IsEmpty() const
@@ -107,6 +106,8 @@ string Plugin::CreateDescription() const
 	string text;
 	if(!version.empty())
 		text += "Version: " + version + '\n';
+	if(!installedVersion.empty() && installedVersion != version)
+		text += "Installed Version: " + installedVersion + '\n';
 	if(!authors.empty())
 	{
 		text += "Authors: ";
@@ -116,6 +117,12 @@ string Plugin::CreateDescription() const
 		text.pop_back();
 		text += '\n';
 	}
+	if(!license.empty())
+		text += "License: " + license + '\n';
+	if(!description.empty())
+		text += description + '\n';
+	if(!homepage.empty())
+		text += "Homepage: " + homepage + '\n';
 	if(!tags.empty())
 	{
 		text += "Tags: ";
@@ -150,10 +157,29 @@ string Plugin::CreateDescription() const
 		}
 		text += '\n';
 	}
-	if(!aboutText.empty())
-		text += aboutText;
 
 	return text;
+}
+
+
+
+string Plugin::GetIconName() const
+{
+	return name + "-libicon";
+}
+
+
+
+bool Plugin::InUse() const
+{
+	return inUse;
+}
+
+
+
+const string &Plugin::Name() const
+{
+	return name;
 }
 
 
@@ -162,4 +188,68 @@ string Plugin::CreateDescription() const
 bool Plugin::IsValid() const
 {
 	return !name.empty();
+}
+
+
+
+bool Plugin::HasChanged() const
+{
+	return inUse != desiredState || (inUse && (removed || updated));
+}
+
+
+
+bool Plugin::Search(const string &search) const
+{
+	for(auto &it : tags)
+		if(Format::Search(it, search) > 0)
+			return true;
+	for(auto &it : authors)
+		if(Format::Search(it, search) > 0)
+			return true;
+	if(Format::Search(description, search) > 0)
+		return true;
+	if(Format::Search(name, search) > 0)
+		return true;
+	if(Format::Search(version, search) > 0)
+		return true;
+	if(Format::Search(homepage, search) > 0)
+		return true;
+	if(Format::Search(license, search) > 0)
+		return true;
+
+	if(Format::Search(dependencies.gameVersion, search) > 0)
+		return true;
+	for(auto &it : dependencies.conflicted)
+		if(Format::Search(it, search) > 0)
+			return true;
+	for(auto &it : dependencies.optional)
+		if(Format::Search(it, search) > 0)
+			return true;
+	for(auto &it : dependencies.required)
+		if(Format::Search(it, search) > 0)
+			return true;
+
+	return false;
+}
+
+
+
+void Plugin::SetInUse(const bool useState)
+{
+	inUse = useState;
+}
+
+
+
+void Plugin::SetDesiredState(const bool newDesiredState)
+{
+	desiredState = newDesiredState;
+}
+
+
+
+void Plugin::SetVersion(const string &newVersion)
+{
+	version = newVersion;
 }

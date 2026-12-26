@@ -38,7 +38,8 @@ OptionalInputDialogPanel *OptionalInputDialogPanel::RequestDoubleWithValidation(
 	string message, optional<double> initialValue, Truncate truncate, bool allowsFastForward)
 {
 	DialogInit init;
-	init.validateDoubleFun = std::move(validate);
+	init.hasInputType = DOUBLE;
+	init.buttonOne.validateDoubleFun = std::move(validate);
 	init.message = std::move(message);
 	if(initialValue.has_value())
 		init.initialValue = Format::StripCommas(Format::Number(initialValue.value(), 5));
@@ -55,17 +56,17 @@ OptionalInputDialogPanel::OptionalInputDialogPanel(DialogInit &init,
 {
 	if(optionalIntFun)
 	{
-		this->intFun = [this](int value) -> void {
+		buttonList[0].intFun = [this](int value) -> void {
 			optionalIntFun(value);
 		};
 	}
 	if(optionalDoubleFun)
 	{
-		this->doubleFun = [this](double value) -> void {
+		buttonList[0].doubleFun = [this](double value) -> void {
 			optionalDoubleFun(value);
 		};
 	}
-	buttonThree = FunctionButton(this, "Unset", 'u', &OptionalInputDialogPanel::Unset);
+	buttonList[2] = FunctionButton(this, "Unset", 'u', &OptionalInputDialogPanel::Unset);
 	numButtons = 3;
 	DialogPanel::Resize();
 }

@@ -117,7 +117,9 @@ OptionalInputDialogPanel *OptionalInputDialogPanel::RequestIntegerWithValidation
 	std::string message, std::optional<int> initialValue, Truncate truncate, bool allowsFastForward)
 {
 	DialogInit init;
-	init.validateIntFun = std::move(validate);
+	init.hasInputType = INTEGER;
+	init.buttonOne.intFun = std::bind(fun, t, std::placeholders::_1);
+	init.buttonOne.validateIntFun = std::move(validate);
 	init.message = std::move(message);
 	if(initialValue.has_value())
 		init.initialValue = std::to_string(initialValue.value());
@@ -134,7 +136,9 @@ OptionalInputDialogPanel *OptionalInputDialogPanel::RequestDoubleWithValidation(
 	std::string message, std::optional<double> initialValue, Truncate truncate, bool allowsFastForward)
 {
 	DialogInit init;
-	init.validateDoubleFun = std::move(validate);
+	init.hasInputType = DOUBLE;
+	init.buttonOne.doubleFun = std::bind(fun, t, std::placeholders::_1);
+	init.buttonOne.validateDoubleFun = std::move(validate);
 	init.message = std::move(message);
 	if(initialValue.has_value())
 		init.initialValue = Format::StripCommas(Format::Number(initialValue.value(), 5));

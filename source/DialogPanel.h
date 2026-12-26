@@ -21,6 +21,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Point.h"
 #include "text/Truncate.h"
 
+#include <array>
 #include <functional>
 #include <optional>
 #include <string>
@@ -49,28 +50,58 @@ class TextArea;
 // [Button 3] [Button 2] [Button 1]
 class DialogPanel : public Panel {
 public:
+	// The functions are all used in DialogPanel::DoCallback
 	class FunctionButton {
 	public:
 		FunctionButton() = default;
 		~FunctionButton() = default;
 
-		template <class T>
-		FunctionButton(T *panel, const std::string &buttonLabel, SDL_Keycode buttonKey,
-			bool (T::*buttonAction)(const std::string&));
-		template<class T>
-		FunctionButton(T *panel, const std::string &buttonLabel, SDL_Keycode buttonKey,
-			bool (T::*buttonAction)(const std::string&), bool (T::*validateFun)(const std::string&));
+		// FunctionButtons' buttonAction returns a boolean representing if the dialog should be closed if true.
 		FunctionButton(const std::string &buttonLabel, SDL_Keycode buttonKey,
 			std::function<bool(const std::string &)> buttonAction,
 			std::function<bool(const std::string &)> validateFun);
+		FunctionButton(const std::string &buttonLabel, SDL_Keycode buttonKey,
+			std::function<bool(const std::string &)> buttonAction);
+		FunctionButton(const std::string &buttonLabel, SDL_Keycode buttonKey,
+			std::function<bool(std::string *input, int *activeButton)> buttonActionPtr);
+
+		template<class T>
+		FunctionButton(T *panel, const std::string &buttonLabel, SDL_Keycode buttonKey,
+			bool (T::*buttonAction)(const std::string &),
+			bool (T::*validateFun)(const std::string &));
+		template <class T>
+		FunctionButton(T *panel, const std::string &buttonLabel, SDL_Keycode buttonKey,
+			bool (T::*buttonAction)(const std::string &));
+
 
 	public:
 		std::string buttonLabel;
 		SDL_Keycode buttonKey{};
-		std::function<bool(const std::string &)> buttonAction = nullptr;
-		std::function<bool(const std::string &)> validateFun = nullptr;
+
+		std::function<void()> voidFun;
+		std::function<void(bool)> boolFun;
+		std::function<void(int)> intFun;
+		std::function<void(double)> doubleFun;
+		std::function<void(const std::string &)> stringFun;
+		std::function<bool(const std::string &)> buttonAction;
+		std::function<bool(std::string *input, int *activeButton)> buttonActionPtr;
+
+		std::function<bool(int)> validateIntFun;
+		std::function<bool(double)> validateDoubleFun;
+		std::function<bool(const std::string &)> validateStringFun;
 	};
 
+	enum InputType {
+		NO_INPUT,
+		STRING,
+		INTEGER,
+		DOUBLE
+	};
+
+
+public:
+	// Cancel Button: Get Out.
+	static inline FunctionButton CANCEL_BUTTON = {"Cancel", SDLK_ESCAPE, [](const std::string &) -> bool{return true;}};
 
 public:
 	virtual ~DialogPanel() override;
@@ -95,7 +126,8 @@ public:
 	static DialogPanel *CallFunctionIfOk(T *t, void (T::*fun)(),
 		std::string message,
 		Truncate truncate = Truncate::NONE,
-		bool allowsFastForward = false);
+		bool allowsFastForward = false,
+		int minHeight = -1, bool forceWide = false);
 	static DialogPanel *CallFunctionIfOk(std::function<void()> okFunction,
 		std::string message,
 		int activeButton,
@@ -140,7 +172,8 @@ public:
 		std::string message,
 		std::string initialValue = "",
 		Truncate truncate = Truncate::NONE,
-		bool allowsFastForward = false);
+		bool allowsFastForward = false,
+		int minHeight = -1, bool forceWide = false);
 	template<class T>
 	static DialogPanel *RequestStringWithCharFilter(T *t, void (T::*fun)(const std::string &),
 		std::function<bool(const std::string &, char)> filter,
@@ -183,16 +216,16 @@ public:
 		Truncate truncate = Truncate::NONE,
 		bool allowsFastForward = false);
 
-	// An OK / Cancel / Third dialog that requests the user input a string, OK button provided as FunctionButton
+	// An OK / Cancel / Third / ... dialog that requests the user input a string, OK button provided as FunctionButton
 	template<class T>
-	static DialogPanel *ThreeButtonValidateString(T *t,
-		std::string message,
-		std::string initialValue,
-		const DialogPanel::FunctionButton &buttonOne,
-		const DialogPanel::FunctionButton &buttonThree,
-		std::function<bool(const std::string &)> validate);
+	static DialogPanel *MultiButtonDialog(T *t, std::string message, std::string initialValue,
+		const FunctionButton &buttonOne,
+		const std::optional<FunctionButton> &buttonTwo = std::nullopt,
+		const std::optional<FunctionButton> &buttonThree = std::nullopt,
+		const std::optional<FunctionButton> &buttonFour = std::nullopt,
+		int minHeight = -1, bool forceWide = false, InputType hasInputType = STRING,
+		int closeButton = 2);
 
-	// Draw this panel.
 	virtual void Draw() override;
 
 	// Some dialogs allow fast-forward to stay active.
@@ -204,28 +237,33 @@ public:
 protected:
 	class DialogInit {
 	public:
+		void Ready();
+
+
+	public:
 		std::string message;
 		std::string initialValue;
 		Truncate truncate = Truncate::NONE;
 
-		std::function<void()> voidFun;
-		std::function<void(bool)> boolFun;
-		std::function<void(int)> intFun;
-		std::function<void(double)> doubleFun;
-		std::function<void(const std::string &)> stringFun;
+		InputType hasInputType = STRING;
 
-		std::function<bool(int)> validateIntFun;
-		std::function<bool(double)> validateDoubleFun;
-		std::function<bool(const std::string &)> validateStringFun;
 		std::function<bool(const std::string &, char)> filterCharFun;
 
 		bool canCancel = true;
+		int numButtons = 2;
+		// Default is 0, "not defined", and may be dynamically determined in Ready
+		int closeButton = 0;
 		int activeButton = 1;
-		bool isMission = false;
 		bool allowsFastForward = false;
 
+		bool isInterruptable = false;
+		bool forceWide = false;
+		int minHeight = -1;
+
 		DialogPanel::FunctionButton buttonOne;
+		DialogPanel::FunctionButton buttonTwo;
 		DialogPanel::FunctionButton buttonThree;
+		DialogPanel::FunctionButton buttonFour;
 
 		const System *system = nullptr;
 		PlayerInfo *player = nullptr;
@@ -240,16 +278,17 @@ protected:
 	virtual bool KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress) override;
 	virtual bool Click(int x, int y, MouseButton button, int clicks) override;
 
+	bool HasAction(int buttonNum) const;
+	bool DoCallback(int buttonNum);
+
 	virtual void Resize() override;
-	void Resize(int height);
 	// The width of the dialog, excluding margins.
 	int Width() const;
-	void DoCallback(bool isOk = true) const;
 	// Whether this dialog accepts typed input from the player.
 	virtual bool AcceptsInput() const;
 	// Return true if the validation function passes when given the current input,
 	// or if there is no validation function.
-	bool ValidateInput() const;
+	bool ValidateInput(int buttonNum) const;
 	void OnInputChange();
 
 
@@ -291,43 +330,26 @@ protected:
 
 protected:
 	std::shared_ptr<TextArea> text;
+	int minHeight;
 	// The number of extra segments in this dialog.
 	int extensionCount;
 
-	std::function<void()> voidFun;
-	std::function<void(bool)> boolFun;
-	std::function<void(int)> intFun;
-	std::function<void(double)> doubleFun;
-	std::function<void(const std::string &)> stringFun;
-
-	std::function<bool(int)> validateIntFun;
-	std::function<bool(double)> validateDoubleFun;
-	std::function<bool(const std::string &)> validateStringFun;
-
 	std::function<bool(const std::string &, char)> filterCharFun;
 
-	bool canCancel;
-	int activeButton;
-	bool isMission;
-	bool isOkDisabled;
-	bool isButtonThreeDisabled;
 	bool allowsFastForward;
+	bool forceWide;
 	bool isWide;
 	int flickerTime = 0;
+
 	Rectangle textRect;
-
 	std::string input;
+	InputType hasTextEntry;
 
-	std::string okText;
-	std::string cancelText;
-
-	Point okPos;
-	Point cancelPos;
-	Point thirdPos;
-
-	DialogPanel::FunctionButton buttonOne;
-	DialogPanel::FunctionButton buttonThree;
-
+	std::array<bool, 4> isButtonDisabled{};
+	std::array<FunctionButton, 4> buttonList;
+	std::array<Point, 4> buttonPos;
+	int activeButton;
+	int closeButton;
 	int numButtons;
 
 	const System *system = nullptr;
@@ -336,24 +358,34 @@ protected:
 
 
 
-template<class T>
+template <class T>
 DialogPanel::FunctionButton::FunctionButton(T *panel, const std::string &buttonLabel, SDL_Keycode buttonKey,
-	bool(T::*buttonAction)(const std::string &))
+	bool(T:: *buttonAction)(const std::string &), bool(T:: *validateFun)(const std::string &))
+	: buttonLabel(buttonLabel), buttonKey(buttonKey),
+	buttonAction(std::bind(buttonAction, panel, std::placeholders::_1)),
+	validateStringFun(std::bind(validateFun, panel, std::placeholders::_1))
+{
+}
+
+
+
+template <class T>
+DialogPanel::FunctionButton::FunctionButton(T *panel, const std::string &buttonLabel, SDL_Keycode buttonKey,
+	bool(T:: *buttonAction)(const std::string &))
 	: buttonLabel(buttonLabel), buttonKey(buttonKey),
 	buttonAction(std::bind(buttonAction, panel, std::placeholders::_1))
 {
 }
 
-
-
-template<class T>
-DialogPanel::FunctionButton::FunctionButton(T *panel, const std::string &buttonLabel, SDL_Keycode buttonKey,
-	bool(T::*buttonAction)(const std::string &), bool(T::*validateFun)(const std::string &))
-	: buttonLabel(buttonLabel), buttonKey(buttonKey),
-	buttonAction(std::bind(buttonAction, panel, std::placeholders::_1)),
-	validateFun(std::bind(validateFun, panel, std::placeholders::_1))
-{
-}
+//
+//
+// template <class T>
+// DialogPanel::FunctionButton::FunctionButton(T *panel, const std::string &buttonLabel, SDL_Keycode buttonKey,
+// 	bool(T:: *buttonActionPtr)(std::string *))
+// 	: buttonLabel(buttonLabel), buttonKey(buttonKey),
+// 	buttonActionPtr(std::bind(buttonActionPtr, panel, std::placeholders::_1))
+// {
+// }
 
 
 
@@ -363,7 +395,7 @@ DialogPanel *DialogPanel::CallFunctionOnExit(T *t, void (T::*fun)(bool), std::st
 {
 	DialogInit init;
 	init.message = std::move(message);
-	init.boolFun = std::bind(fun, t, std::placeholders::_1);
+	init.buttonOne.boolFun = std::bind(fun, t, std::placeholders::_1);
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
 	return new DialogPanel(init);
@@ -373,13 +405,16 @@ DialogPanel *DialogPanel::CallFunctionOnExit(T *t, void (T::*fun)(bool), std::st
 
 template<class T>
 DialogPanel *DialogPanel::CallFunctionIfOk(T *t, void (T::*fun)(), std::string message,
-	Truncate truncate, bool allowsFastForward)
+	Truncate truncate, bool allowsFastForward, int minHeight, bool forceWide)
 {
 	DialogInit init;
 	init.message = std::move(message);
-	init.voidFun = std::bind(fun, t);
+	init.buttonOne.voidFun = std::bind(fun, t);
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
+	init.hasInputType = NO_INPUT;
+	init.minHeight = minHeight;
+	init.forceWide = forceWide;
 	return new DialogPanel(init);
 }
 
@@ -392,7 +427,7 @@ DialogPanel *DialogPanel::RequestString(T *t, void (T::*fun)(const std::string &
 	DialogInit init;
 	init.message = std::move(message);
 	init.initialValue = std::move(initialValue);
-	init.stringFun = std::bind(fun, t, std::placeholders::_1);
+	init.buttonOne.stringFun = std::bind(fun, t, std::placeholders::_1);
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
 	return new DialogPanel(init);
@@ -408,7 +443,7 @@ DialogPanel *DialogPanel::RequestInteger(T *t, void (T::*fun)(int), std::string 
 	init.message = std::move(message);
 	if(initialValue.has_value())
 		init.initialValue = std::to_string(initialValue.value());
-	init.intFun = std::bind(fun, t, std::placeholders::_1);
+	init.buttonOne.intFun = std::bind(fun, t, std::placeholders::_1);
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
 	return new DialogPanel(init);
@@ -425,7 +460,7 @@ DialogPanel *DialogPanel::RequestDouble(T *t, void (T::*fun)(double), std::strin
 	init.message = std::move(message);
 	if(initialValue.has_value())
 		init.initialValue = Format::StripCommas(Format::Number(initialValue.value(), 5));
-	init.doubleFun = std::bind(fun, t, std::placeholders::_1);
+	init.buttonOne.doubleFun = std::bind(fun, t, std::placeholders::_1);
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
 	return new DialogPanel(init);
@@ -436,15 +471,18 @@ DialogPanel *DialogPanel::RequestDouble(T *t, void (T::*fun)(double), std::strin
 template<class T>
 DialogPanel *DialogPanel::RequestStringWithValidation(T *t, void (T::*fun)(const std::string &),
 	std::function<bool(const std::string &)> validate, std::string message, std::string initialValue,
-	Truncate truncate, bool allowsFastForward)
+	Truncate truncate, bool allowsFastForward, int minHeight, bool forceWide)
 {
 	DialogInit init;
 	init.message = std::move(message);
 	init.initialValue = std::move(initialValue);
-	init.stringFun = std::bind(fun, t, std::placeholders::_1);
-	init.validateStringFun = std::move(validate);
+	init.hasInputType = STRING;
+	init.buttonOne.stringFun = std::bind(fun, t, std::placeholders::_1);
+	init.buttonOne.validateStringFun = std::move(validate);
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
+	init.minHeight = minHeight;
+	init.forceWide = forceWide;
 	return new DialogPanel(init);
 }
 
@@ -458,7 +496,8 @@ DialogPanel *DialogPanel::RequestStringWithCharFilter(T *t, void (T::*fun)(const
 	DialogInit init;
 	init.message = std::move(message);
 	init.initialValue = std::move(initialValue);
-	init.stringFun = std::bind(fun, t, std::placeholders::_1);
+	init.hasInputType = STRING;
+	init.buttonOne.stringFun = std::bind(fun, t, std::placeholders::_1);
 	init.filterCharFun = std::move(filter);
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
@@ -476,8 +515,9 @@ DialogPanel *DialogPanel::RequestIntegerWithValidation(T *t, void (T::*fun)(int)
 	init.message = std::move(message);
 	if(initialValue.has_value())
 		init.initialValue = std::to_string(initialValue.value());
-	init.intFun = std::bind(fun, t, std::placeholders::_1);
-	init.validateIntFun = std::move(validate);
+	init.hasInputType = INTEGER;
+	init.buttonOne.intFun = std::bind(fun, t, std::placeholders::_1);
+	init.buttonOne.validateIntFun = std::move(validate);
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
 	return new DialogPanel(init);
@@ -494,8 +534,9 @@ DialogPanel *DialogPanel::RequestDoubleWithValidation(T *t, void (T::*fun)(doubl
 	init.message = std::move(message);
 	if(initialValue.has_value())
 		init.initialValue = Format::StripCommas(Format::Number(initialValue.value(), 5));
-	init.doubleFun = std::bind(fun, t, std::placeholders::_1);
-	init.validateDoubleFun = std::move(validate);
+	init.hasInputType = DOUBLE;
+	init.buttonOne.doubleFun = std::bind(fun, t, std::placeholders::_1);
+	init.buttonOne.validateDoubleFun = std::move(validate);
 	init.truncate = truncate;
 	init.allowsFastForward = allowsFastForward;
 	return new DialogPanel(init);
@@ -511,18 +552,26 @@ DialogPanel *DialogPanel::RequestPositiveInteger(T *t, void (T::*fun)(int), std:
 		message, initialValue, truncate, allowsFastForward);
 }
 
-
-
-template<class T>
-DialogPanel *DialogPanel::ThreeButtonValidateString(T *t, std::string message, std::string initialValue,
-	const DialogPanel::FunctionButton &buttonOne, const DialogPanel::FunctionButton &buttonThree,
-	std::function<bool(const std::string &)> validate)
+template <class T>
+DialogPanel *DialogPanel::MultiButtonDialog(T *t, std::string message, std::string initialValue,
+	const FunctionButton &buttonOne, const std::optional<FunctionButton> &buttonTwo,
+	const std::optional<FunctionButton> &buttonThree, const std::optional<FunctionButton> &buttonFour,
+	int minHeight, bool forceWide, InputType inputType, int closeButton)
 {
 	DialogInit init;
 	init.message = std::move(message);
 	init.initialValue = std::move(initialValue);
+	init.hasInputType = inputType;
 	init.buttonOne = buttonOne;
-	init.buttonThree = buttonThree;
-	init.validateStringFun = std::move(validate);
+	if(buttonTwo.has_value())
+		init.buttonTwo = buttonTwo.value();
+	if(buttonThree.has_value())
+		init.buttonThree = buttonThree.value();
+	if(buttonFour.has_value())
+		init.buttonFour = buttonFour.value();
+	init.minHeight = minHeight;
+	init.forceWide = forceWide;
+	init.closeButton = closeButton;
 	return new DialogPanel(init);
 }
+
