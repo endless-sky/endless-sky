@@ -166,8 +166,8 @@ double ShipyardPanel::DrawDetails(const Point &center)
 void ShipyardPanel::DrawButtons()
 {
 	// There will be three rows of buttons:
-	//  [    Buy    ] [    Sell    ] [   Rewire  ]
-	//                [  Sell Hull ]
+	//  [    Buy    ] [  (Un)Park  ]
+	//  [    Sell   ] [  Sell Hull ] [   Rewire  ]
 	//    Quantity [Dropdown]        [   Leave   ]
 	constexpr double rowOffsetY = BUTTON_HEIGHT + BUTTON_ROW_PAD;
 	const double rowBaseY = Screen::BottomRight().Y() - 2 * rowOffsetY - .5 * BUTTON_HEIGHT - BUTTON_ROW_START_PAD;
@@ -215,16 +215,23 @@ void ShipyardPanel::DrawButtons()
 	DrawButton("_Buy",
 		Rectangle(Point(buttonCenterX + buttonOffsetX * -1, rowBaseY + rowOffsetY * 0), buttonSize),
 		static_cast<bool>(CanDoBuyButton()), hoverButton == 'b', 'b');
-	DrawButton("_Sell",
+	// ShopPanel handles the k/P shortcut.
+	const Ship *flagship = player.Flagship();
+	bool anyEscortParked = ranges::any_of(playerShips,
+		[&](const Ship *ship){ return ship != flagship && ship->IsParked(); });
+	DrawButton(anyEscortParked ? "Un__par_k" : "__Par_k",
 		Rectangle(Point(buttonCenterX + buttonOffsetX * 0, rowBaseY + rowOffsetY * 0), buttonSize),
-		!playerShips.empty(), hoverButton == 's', 's');
-	DrawButton("_Rewire",
-		Rectangle(Point(buttonCenterX + buttonOffsetX * 1, rowBaseY + rowOffsetY * 0), buttonSize),
-		static_cast<bool>(CanRewire()), hoverButton == 'r', 'r');
+		playerShips.size() > 1 || (playerShip && playerShip != flagship), hoverButton == 'k', 'k');
 	// Row 2:
+	DrawButton("_Sell",
+		Rectangle(Point(buttonCenterX + buttonOffsetX * -1, rowBaseY + rowOffsetY * 1), buttonSize),
+		!playerShips.empty(), hoverButton == 's', 's');
 	DrawButton("Sell H_ull",
 		Rectangle(Point(buttonCenterX + buttonOffsetX * 0, rowBaseY + rowOffsetY * 1), buttonSize),
 		!playerShips.empty(), hoverButton == 'u', 'u');
+	DrawButton("_Rewire",
+		Rectangle(Point(buttonCenterX + buttonOffsetX * 1, rowBaseY + rowOffsetY * 1), buttonSize),
+		static_cast<bool>(CanRewire()), hoverButton == 'r', 'r');
 	// Row 3:
 	DrawButton("_Leave",
 		Rectangle(Point(buttonCenterX + buttonOffsetX * 1, rowBaseY + rowOffsetY * 2), buttonSize),
@@ -288,12 +295,16 @@ ShopPanel::TransactionResult ShipyardPanel::HandleShortcuts(SDL_Keycode key)
 		// Sell selected ships and outfits.
 		if(playerShip)
 			Sell(false);
+		else
+			result = "No ship selected.";
 	}
 	else if(key == 'u')
 	{
 		// Sell selected ships and move outfits to Storage.
 		if(playerShip)
 			Sell(true);
+		else
+			result = "No ship selected.";
 	}
 	else if(key == 'r')
 	{
