@@ -2723,5 +2723,9 @@ interface "map: sales key"
 
 
 interface "book panel"
+	value "sidebar width" 100
+	value "entry gap" 30
+	value "text padding" 10
+	value "line height" 25
 	value "logbook text width" 400
 	value "announcements text width" 600

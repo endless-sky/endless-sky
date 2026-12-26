@@ -34,15 +34,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 using namespace std;
 
 namespace {
-	constexpr double SIDEBAR_WIDTH = 100.;
-	constexpr double PAD = 10.;
-	constexpr double LINE_HEIGHT = 25.;
-
-	// The minimum distance in pixels between the selected month
-	// and the edge of the screen before the month gets centered.
-	constexpr double MINIMUM_SELECTION_DISTANCE = LINE_HEIGHT * 3;
-
-	constexpr double GAP = 30.;
 	const string MONTH[] = {
 		"  January", "  February", "  March", "  April", "  May", "  June",
 		"  July", "  August", "  September", "  October", "  November", "  December"};
@@ -67,7 +58,12 @@ BookPanel::BookPanel(const Announcement *popup)
 		if(&announcement == popup)
 			selection = announcement.Section();
 	}
-	textWidth = GameData::Interfaces().Get("book panel")->GetValue("announcements text width");
+	const Interface *interface = GameData::Interfaces().Get("book panel");
+	sidebarWidth = interface->GetValue("sidebar width");
+	entryGap = interface->GetValue("entry gap");
+	padding = interface->GetValue("text padding");
+	lineHeight = interface->GetValue("line height");
+	textWidth = interface->GetValue("announcements text width");
 
 	Init();
 }
@@ -92,7 +88,12 @@ BookPanel::BookPanel(const PlayerInfo &player)
 		Page &page = section.insert({MONTH[date.Month() - 1], Page(PageType::DATE)}).first->second;
 		page.entries.emplace_back(date.ToString(), entry);
 	}
-	textWidth = GameData::Interfaces().Get("book panel")->GetValue("logbook text width");
+	const Interface *interface = GameData::Interfaces().Get("book panel");
+	sidebarWidth = interface->GetValue("sidebar width");
+	entryGap = interface->GetValue("entry gap");
+	padding = interface->GetValue("text padding");
+	lineHeight = interface->GetValue("line height");
+	textWidth = interface->GetValue("logbook text width");
 
 	// Start be selecting the final section which is
 	// expected to be the newest dated entry.
@@ -132,17 +133,17 @@ void BookPanel::Draw()
 	// Draw the panel. The sidebar should be slightly darker than the rest.
 	const Color &sideColor = *GameData::Colors().Get("logbook sidebar");
 	FillShader::Fill(
-		Point(Screen::Left() + .5 * SIDEBAR_WIDTH, 0.),
-		Point(SIDEBAR_WIDTH, Screen::Height()),
+		Point(Screen::Left() + .5 * sidebarWidth, 0.),
+		Point(sidebarWidth, Screen::Height()),
 		sideColor);
 	const Color &backColor = *GameData::Colors().Get("logbook background");
 	FillShader::Fill(
-		Point(Screen::Left() + SIDEBAR_WIDTH + .5 * textWidth, 0.),
+		Point(Screen::Left() + sidebarWidth + .5 * textWidth, 0.),
 		Point(textWidth, Screen::Height()),
 		backColor);
 	const Color &lineColor = *GameData::Colors().Get("logbook line");
 	FillShader::Fill(
-		Point(Screen::Left() + SIDEBAR_WIDTH - .5, 0.),
+		Point(Screen::Left() + sidebarWidth - .5, 0.),
 		Point(1., Screen::Height()),
 		lineColor);
 
@@ -160,13 +161,13 @@ void BookPanel::Draw()
 	// Draw the sidebar.
 	// The currently selected sidebar item should be highlighted. This is how
 	// big the highlight rectangle is.
-	Point highlightSize(SIDEBAR_WIDTH - 4., LINE_HEIGHT);
-	Point highlightOffset = Point(4. - PAD, 0.) + .5 * highlightSize;
-	Point textOffset(0., .5 * (LINE_HEIGHT - font.Height()));
+	Point highlightSize(sidebarWidth - 4., lineHeight);
+	Point highlightOffset = Point(4. - padding, 0.) + .5 * highlightSize;
+	Point textOffset(0., .5 * (lineHeight - font.Height()));
 	// Start at this point on the screen:
-	Point pos = Screen::TopLeft() + Point(PAD, PAD - categoryScroll);
+	Point pos = Screen::TopLeft() + Point(padding, padding - categoryScroll);
 	Point zoneStart;
-	Point zoneSize = Point(SIDEBAR_WIDTH, LINE_HEIGHT);
+	Point zoneSize = Point(sidebarWidth, lineHeight);
 	for(const auto &[name, section] : sections)
 	{
 		zoneStart = pos;
@@ -177,7 +178,7 @@ void BookPanel::Draw()
 			FillShader::Fill(pos + highlightOffset, highlightSize, backColor);
 		}
 		font.Draw(name, pos + textOffset, bright);
-		pos.Y() += LINE_HEIGHT;
+		pos.Y() += lineHeight;
 		selectionZones.emplace_back(Rectangle::FromCorner(zoneStart, zoneSize), make_pair(name, section.back().first));
 		if(selection.first != name || !isExpandable)
 			continue;
@@ -191,7 +192,7 @@ void BookPanel::Draw()
 				FillShader::Fill(pos + highlightOffset, highlightSize, backColor);
 			}
 			font.Draw(pageName, pos + textOffset, medium);
-			pos.Y() += LINE_HEIGHT;
+			pos.Y() += lineHeight;
 			selectionZones.emplace_back(Rectangle::FromCorner(zoneStart, zoneSize), make_pair(name, pageName));
 		}
 	}
@@ -210,15 +211,15 @@ void BookPanel::Draw()
 	// Parameters for drawing the main text:
 	WrappedText wrap(mainFont);
 	wrap.SetAlignment(Preferences::GetTextAlignment());
-	wrap.SetWrapWidth(textWidth - 2. * PAD);
+	wrap.SetWrapWidth(textWidth - 2. * padding);
 
 	// Draw the main text.
-	pos = Screen::TopLeft() + Point(SIDEBAR_WIDTH + PAD, PAD + .5 * (LINE_HEIGHT - mainFont.Height()) - scroll);
+	pos = Screen::TopLeft() + Point(sidebarWidth + padding, padding + .5 * (lineHeight - mainFont.Height()) - scroll);
 
-	const auto layout = Layout(static_cast<int>(textWidth - 2. * PAD), Alignment::RIGHT);
+	const auto layout = Layout(static_cast<int>(textWidth - 2. * padding), Alignment::RIGHT);
 	for(const Entry &entry : page.entries)
 	{
-		zoneStart = pos - Point(.5 * PAD, 0);
+		zoneStart = pos - Point(.5 * padding, 0);
 
 		// Dates and special pages only have a heading.
 		// The date page headings are shifted to the right and dimmed.
@@ -226,7 +227,7 @@ void BookPanel::Draw()
 			mainFont.Draw({entry.heading, layout}, pos + Point(0., textOffset.Y()), dim);
 		else
 			mainFont.Draw(entry.heading, pos + textOffset, bright);
-		pos.Y() += LINE_HEIGHT;
+		pos.Y() += lineHeight;
 		pos.Y() += entry.body.Draw(pos, wrap, medium);
 
 		zoneSize = Point(textWidth, pos.Y() - zoneStart.Y());
@@ -240,7 +241,7 @@ void BookPanel::Draw()
 				FillShader::Fill(zone, entrySelected);
 		}
 
-		pos.Y() += GAP;
+		pos.Y() += entryGap;
 	}
 
 	maxScroll = max(0., scroll + pos.Y() - Screen::Bottom());
@@ -333,10 +334,10 @@ bool BookPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 				return true;
 
 			// Check if it's too far down or up
-			int position = i * LINE_HEIGHT - categoryScroll;
+			int position = i * lineHeight - categoryScroll;
 
 			// If it's out of bounds, recenter it
-			if(position < MINIMUM_SELECTION_DISTANCE || position > (Screen::Height() - MINIMUM_SELECTION_DISTANCE))
+			if(position < lineHeight * 3 || position > (Screen::Height() - lineHeight * 3))
 				categoryScroll = position - (Screen::Height() / 2);
 
 			categoryScroll = max(categoryScroll, 0.);
@@ -395,7 +396,7 @@ bool BookPanel::Drag(double dx, double dy)
 	double sx = hoverPoint.X() - Screen::Left();
 	if(sx > TotalWidth())
 		return false;
-	if(sx > SIDEBAR_WIDTH)
+	if(sx > sidebarWidth)
 		scroll = max(0., min(maxScroll, scroll - dy));
 	else
 		categoryScroll = max(0., min(maxCategoryScroll, categoryScroll - dy));
@@ -470,5 +471,5 @@ vector<pair<string, string>> BookPanel::AvailableSelections(bool visibleOnly) co
 
 int BookPanel::TotalWidth() const
 {
-	return SIDEBAR_WIDTH + textWidth;
+	return sidebarWidth + textWidth;
 }

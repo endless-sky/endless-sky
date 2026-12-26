@@ -100,7 +100,13 @@ private:
 	// below this one will be darkened, and clicking the darkened region will
 	// close the BookPanel.
 	bool isOverlay;
+
+	// Interface data:
+	int sidebarWidth;
 	int textWidth;
+	int entryGap;
+	int padding;
+	int lineHeight;
 
 	// Whether the scenes shown by logbook entries have been preloaded yet.
 	bool hasLoadedScenes = false;
