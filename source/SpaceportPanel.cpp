@@ -18,12 +18,14 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/FontSet.h"
 #include "text/Format.h"
 #include "GameData.h"
+#include "Government.h"
 #include "Interface.h"
 #include "News.h"
 #include "Planet.h"
 #include "PlayerInfo.h"
 #include "Preferences.h"
 #include "Random.h"
+#include "text/Substitutor.h"
 #include "image/SpriteLoadManager.h"
 #include "TextArea.h"
 #include "UI.h"
@@ -33,7 +35,7 @@ using namespace std;
 
 
 SpaceportPanel::SpaceportPanel(PlayerInfo &player)
-	: player(player), port(player.GetPlanet()->GetPort())
+	: player(player), planet(*player.GetPlanet()), port(player.GetPlanet()->GetPort())
 {
 	SetTrapAllEvents(false);
 
@@ -63,10 +65,11 @@ void SpaceportPanel::UpdateNews()
 	SpriteLoadManager::LoadDeferred(portrait);
 	newsInfo.SetSprite("portrait", portrait);
 	newsInfo.SetString("name", news->SpeakerName() + ':');
-	map<string, string> subs;
-	GameData::GetTextReplacements().Substitutions(subs);
-	player.AddPlayerSubstitutions(subs);
-	newsMessage->SetText(Format::Replace(news->Message(), subs));
+	Substitutor substitutor(&player);
+	substitutor.Add("<planet>", planet.DisplayName());
+	if(planet.GetGovernment())
+		substitutor.Add("<government>", planet.GetGovernment()->DisplayName());
+	newsMessage->SetText(substitutor.Expand(news->Message()));
 }
 
 
@@ -100,7 +103,11 @@ void SpaceportPanel::Draw()
 
 	// The description text needs to be updated, because player conditions can be changed
 	// in the meantime, for example if the player accepts a mission on the Job Board.
-	description->SetText(port.Description().ToString());
+	Substitutor substitutor(&player);
+	substitutor.Add("<planet>", planet.DisplayName());
+	if(planet.GetGovernment())
+		substitutor.Add("<government>", planet.GetGovernment()->DisplayName());
+	description->SetText(substitutor.Expand(port.Description().ToString()));
 
 	if(port.Landscape())
 	{

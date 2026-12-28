@@ -46,6 +46,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"
 #include "Statistics.h"
+#include "text/Substitutor.h"
 #include "TaskQueue.h"
 #include "test/Test.h"
 #include "test/TestContext.h"
@@ -732,7 +733,7 @@ Conversation LoadConversation(const PlayerInfo &player)
 			break;
 		}
 
-	map<string, string> subs = {
+	Substitutor substitutor({
 		{"<bunks>", "[N]"},
 		{"<cargo>", "[N tons of Commodity]"},
 		{"<commodity>", "[Commodity]"},
@@ -753,8 +754,8 @@ Conversation LoadConversation(const PlayerInfo &player)
 		{"<flagship model>", "[Flagship Model]"},
 		{"<system>", "[Star]"},
 		{"<tons>", "[N tons]"}
-	};
-	return conversation.Instantiate(subs);
+	});
+	return conversation.Instantiate(substitutor);
 }
 
 

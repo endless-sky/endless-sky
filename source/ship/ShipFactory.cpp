@@ -91,16 +91,16 @@ vector<const Ship *> ShipFactory::GetShips() const
 
 void ShipFactory::Instantiate(list<shared_ptr<Ship>> &container,
 	const function<string(const shared_ptr<Ship> &)> &nameFunc,
-	const map<string, string> *subs) const
+	const Substitutor *substitutor) const
 {
-	InstantiateContainer(container, nameFunc, subs);
+	InstantiateContainer(container, nameFunc, substitutor);
 }
 
 
 
 void ShipFactory::Instantiate(vector<shared_ptr<Ship>> &container,
 	const function<string(const shared_ptr<Ship> &)> &nameFunc,
-	const map<string, string> *subs) const
+	const Substitutor *substitutor) const
 {
-	InstantiateContainer(container, nameFunc, subs);
+	InstantiateContainer(container, nameFunc, substitutor);
 }

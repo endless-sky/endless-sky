@@ -2176,15 +2176,9 @@ void Ship::SetHailPhrase(const Phrase &phrase)
 
 
 
-string Ship::GetHail(map<string, string> &&subs) const
+string Ship::GetHail() const
 {
-	string hailStr = hail ? hail->Get() : government ? government->GetHail(isDisabled) : "";
-
-	if(hailStr.empty())
-		return hailStr;
-
-	subs["<npc>"] = GivenName();
-	return Format::Replace(hailStr, subs);
+	return hail ? hail->Get() : government ? government->GetHail(isDisabled) : "";
 }
 
 
@@ -5283,7 +5277,7 @@ void Ship::DoGeneration()
 		auto CostPerRepairUnit = [](ResourceLevels &cost, double repair) -> void {
 			cost.energy /= repair;
 			cost.fuel /= repair;
-			cost.hull /= repair;
+			cost.heat /= repair;
 		};
 
 		ResourceLevels repairCost = hullDelay ? cache.hullRepairWithDelayCost : cache.hullRepairCost;
