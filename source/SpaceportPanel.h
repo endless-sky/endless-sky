@@ -21,6 +21,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 class Interface;
 class News;
+class Planet;
 class PlayerInfo;
 class Port;
 class TextArea;
@@ -55,6 +56,7 @@ private:
 private:
 	PlayerInfo &player;
 	std::shared_ptr<TextArea> description;
+	const Planet &planet;
 	const Port &port;
 
 	// Current news item (if any):

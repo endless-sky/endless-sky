@@ -15,7 +15,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -24,6 +23,7 @@ class DataNode;
 class DataWriter;
 class PlayerInfo;
 class Ship;
+class Substitutor;
 
 
 
@@ -38,7 +38,7 @@ public:
 	// Give or take the ships.
 	void Do(PlayerInfo &player) const;
 	// Expands phrases and substitutions in the ship name, into a new copy of this ShipManager
-	ShipManager Instantiate(const std::map<std::string, std::string> &subs) const;
+	ShipManager Instantiate(const Substitutor &substitutor) const;
 	// The model of the concerned ship.
 	const Ship *ShipModel() const;
 	// The identifier that the given/taken ship will have.

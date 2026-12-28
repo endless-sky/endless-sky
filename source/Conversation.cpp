@@ -19,9 +19,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DataWriter.h"
 #include "Endpoint.h"
 #include "text/Format.h"
-#include "Phrase.h"
 #include "image/Sprite.h"
 #include "image/SpriteSet.h"
+#include "text/Substitutor.h"
 
 #include <ranges>
 
@@ -322,15 +322,15 @@ string Conversation::Validate() const
 
 // Do text replacement throughout this conversation, and instantiate any
 // potential actions.
-Conversation Conversation::Instantiate(map<string, string> &subs, int jumps, int payload) const
+Conversation Conversation::Instantiate(Substitutor &substitutor, int jumps, int payload) const
 {
 	Conversation result = *this;
 	for(Node &node : result.nodes)
 	{
 		for(Element &element : node.elements)
-			element.text = Format::Replace(Phrase::ExpandPhrases(element.text), subs);
+			element.text = substitutor.Expand(element.text);
 		if(!node.actions.IsEmpty())
-			node.actions = node.actions.Instantiate(subs, jumps, payload);
+			node.actions = node.actions.Instantiate(substitutor, jumps, payload);
 	}
 	result.scenes = scenes;
 

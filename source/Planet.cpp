@@ -17,7 +17,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "DataNode.h"
 #include "Fleet.h"
-#include "text/Format.h"
 #include "GameData.h"
 #include "Government.h"
 #include "Logger.h"
@@ -835,8 +834,7 @@ string Planet::DemandTribute(PlayerInfo &player) const
 	const Government *government = GetGovernment();
 	if(!government)
 		return "Somehow, this planet does not have a government.";
-	const auto &playerTribute = player.GetTribute();
-	if(playerTribute.contains(this))
+	if(player.GetTribute().contains(this))
 	{
 		if(tributeAlreadyPaying)
 			return tributeAlreadyPaying->Get();
@@ -910,7 +908,7 @@ string Planet::DemandTribute(PlayerInfo &player) const
 		surrenderMessage = government->TributeSurrendered()->Get();
 	else
 		surrenderMessage = "We surrender. We will pay you <credits> per day to leave us alone.";
-	return Format::Replace(surrenderMessage, {{"<credits>", Format::CreditString(tribute)}});
+	return surrenderMessage;
 }
 
 
@@ -957,6 +955,13 @@ void Planet::ResetDefense() const
 bool Planet::IsDefending() const
 {
 	return isDefending;
+}
+
+
+
+int Planet::TributePayment() const
+{
+	return tribute;
 }
 
 

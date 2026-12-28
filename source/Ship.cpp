@@ -2094,15 +2094,9 @@ void Ship::SetHailPhrase(const Phrase &phrase)
 
 
 
-string Ship::GetHail(map<string, string> &&subs) const
+string Ship::GetHail() const
 {
-	string hailStr = hail ? hail->Get() : government ? government->GetHail(isDisabled) : "";
-
-	if(hailStr.empty())
-		return hailStr;
-
-	subs["<npc>"] = GivenName();
-	return Format::Replace(hailStr, subs);
+	return hail ? hail->Get() : government ? government->GetHail(isDisabled) : "";
 }
 
 

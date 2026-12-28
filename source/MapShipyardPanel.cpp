@@ -215,7 +215,7 @@ void MapShipyardPanel::DrawSalesKey(Information &info) const
 void MapShipyardPanel::DrawItems()
 {
 	if(GetUI().IsTop(this) && player.GetPlanet() && player.GetDate() >= player.StartData().GetDate() + 12)
-		DoHelp("map advanced shops");
+		DoHelp("map advanced shops", player);
 	list.clear();
 	Point corner = Screen::TopLeft() + Point(0, scroll);
 	for(const auto &cat : categories)

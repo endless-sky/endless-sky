@@ -21,7 +21,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Government.h"
 #include "PlayerInfo.h"
 #include "System.h"
-#include "UI.h"
 
 using namespace std;
 
@@ -127,7 +126,7 @@ void NPCAction::Do(PlayerInfo &player, NPC &npc, UI &ui, const Mission *caller, 
 
 
 // Convert this validated template into a populated action.
-NPCAction NPCAction::Instantiate(map<string, string> &subs, const System *origin,
+NPCAction NPCAction::Instantiate(Substitutor &substitutor, const System *origin,
 	int jumps, int64_t payload) const
 {
 	NPCAction result;
@@ -137,6 +136,6 @@ NPCAction NPCAction::Instantiate(map<string, string> &subs, const System *origin
 	result.personality = personality;
 	result.government = government;
 	result.selfDestruct = selfDestruct;
-	result.action = action.Instantiate(subs, origin, jumps, payload);
+	result.action = action.Instantiate(substitutor, origin, jumps, payload);
 	return result;
 }

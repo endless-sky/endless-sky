@@ -214,6 +214,9 @@ public:
 
 
 private:
+	std::map<std::string, std::string> GenerateSubstitutions(const PlayerInfo &player,
+		const std::shared_ptr<Ship> &boardingShip) const;
+
 	bool Enter(const System *system, PlayerInfo &player, UI &ui);
 	bool Land(const Planet *planet, PlayerInfo &player, UI &ui);
 	// For legacy code, contraband definitions can be placed in two different

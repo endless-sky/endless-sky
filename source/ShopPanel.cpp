@@ -133,11 +133,11 @@ void ShopPanel::Step()
 			for(const auto &it : player.Ships())
 				if(CanShowInSidebar(*it, player.GetPlanet()) && it.get()->IsLocked())
 				{
-					DoHelp("locked ships");
+					DoHelp("locked ships", player);
 					break;
 				}
 		}
-		if(DoHelp("multiple ships"))
+		if(DoHelp("multiple ships", player))
 		{
 			// Nothing to do here, just don't want to execute the other branch.
 		}
@@ -150,7 +150,7 @@ void ShopPanel::Step()
 					continue;
 				if(modelNames.contains(it->DisplayModelName()))
 				{
-					DoHelp("shop with multiple ships");
+					DoHelp("shop with multiple ships", player);
 					break;
 				}
 				modelNames.insert(it->DisplayModelName());
@@ -441,7 +441,7 @@ bool ShopPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		if(player.Ships().size() > 1)
 		{
 			if(isOutfitter)
-				DoHelp("outfitter with multiple ships", true);
+				DoHelp("outfitter with multiple ships", player, true);
 
 			set<string> modelNames;
 			bool displayLocked = false;
@@ -452,12 +452,12 @@ bool ShopPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 					continue;
 				if(!displayLocked && it.get()->IsLocked())
 				{
-					DoHelp("locked ships", true);
+					DoHelp("locked ships", player, true);
 					displayLocked = true;
 				}
 				if(!displayMultipleShips && modelNames.contains(it->DisplayModelName()))
 				{
-					DoHelp("shop with multiple ships", true);
+					DoHelp("shop with multiple ships", player, true);
 					displayMultipleShips = true;
 				}
 				if(displayLocked && displayMultipleShips)
@@ -465,13 +465,13 @@ bool ShopPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 				modelNames.insert(it->DisplayModelName());
 			}
 
-			DoHelp("multiple ships", true);
+			DoHelp("multiple ships", player, true);
 		}
 		if(isOutfitter)
 		{
-			DoHelp("uninstalling and storage", true);
-			DoHelp("cargo management", true);
-			DoHelp("outfitter", true);
+			DoHelp("uninstalling and storage", player, true);
+			DoHelp("cargo management", player, true);
+			DoHelp("outfitter", player, true);
 		}
 	}
 	else if(command.Has(Command::MAP))
