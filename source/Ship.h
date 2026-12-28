@@ -61,7 +61,6 @@ class Planet;
 class PlayerInfo;
 class Projectile;
 class StellarObject;
-class Substitutor;
 class Swizzle;
 class System;
 class Visual;

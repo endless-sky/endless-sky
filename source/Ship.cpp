@@ -45,7 +45,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "audio/Sound.h"
 #include "image/Sprite.h"
 #include "StellarObject.h"
-#include "text/Substitutor.h"
 #include "Swizzle.h"
 #include "System.h"
 #include "Visual.h"

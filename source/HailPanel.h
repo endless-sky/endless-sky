@@ -29,7 +29,6 @@ class PlayerInfo;
 class Ship;
 class Sprite;
 class StellarObject;
-class Substitutor;
 class TextArea;
 
 

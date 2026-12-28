@@ -248,10 +248,7 @@ bool Message::IsPhrase() const
 
 string Message::Text() const
 {
-	if(isPhrase)
-		return Substitutor().Expand(GameData::Phrases().Get(text)->Get());
-
-	return Substitutor().Expand(text);
+	return Substitutor().Expand(isPhrase ? GameData::Phrases().Get(text)->Get() : text);
 }
 
 
