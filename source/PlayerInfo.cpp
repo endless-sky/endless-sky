@@ -3022,7 +3022,7 @@ void PlayerInfo::AddPlayerSubstitutions(map<string, string> &subs) const
 	const Account &account = startData.GetAccounts();
 	subs["<start credits>"] = to_string(account.Credits());
 	subs["<start credit score>"] = to_string(account.CreditScore());
-	subs["<start debt>"] = to_string(account.TotalDebt(""));
+	subs["<start debt>"] = to_string(account.TotalDebt());
 }
 
 
@@ -4108,28 +4108,34 @@ void PlayerInfo::RegisterDerivedConditions()
 
 	// Read-only account conditions.
 	// Bound financial conditions to +/- 4.6 x 10^18 credits, within the range of a 64-bit int.
-	static constexpr int64_t limit = static_cast<int64_t>(1) << 62;
+	static constexpr int64_t LIMIT = static_cast<int64_t>(1) << 62;
 
 	conditions["net worth"].ProvideNamed([this](const ConditionEntry &ce) {
-		return min(limit, max(-limit, accounts.NetWorth())); });
+		return min(LIMIT, max(-LIMIT, accounts.NetWorth())); });
 	conditions["unpaid mortgages"].ProvideNamed([this](const ConditionEntry &ce) {
-		return min(limit, accounts.TotalDebt("Mortgage")); });
+		return min(LIMIT, accounts.TotalDebt(Mortgage::Type::MORTGAGE)); });
 	conditions["unpaid fines"].ProvideNamed([this](const ConditionEntry &ce) {
-		return min(limit, accounts.TotalDebt("Fine")); });
+		return min(LIMIT, accounts.TotalDebt(Mortgage::Type::FINE)); });
 	conditions["unpaid debts"].ProvideNamed([this](const ConditionEntry &ce) {
-		return min(limit, accounts.TotalDebt("Debt")); });
+		return min(LIMIT, accounts.TotalDebt(Mortgage::Type::DEBT)); });
+	conditions["unpaid death benefits"].ProvideNamed([this](const ConditionEntry &ce) {
+		return min(LIMIT, accounts.TotalDebt(Mortgage::Type::DEATH_BENEFITS)); });
+	conditions["unpaid crew bonuses"].ProvideNamed([this](const ConditionEntry &ce) {
+		return min(LIMIT, accounts.TotalDebt(Mortgage::Type::CREW_BONUSES)); });
 	conditions["unpaid salaries"].ProvideNamed([this](const ConditionEntry &ce) {
-		return min(limit, accounts.CrewSalariesOwed()); });
+		return min(LIMIT, accounts.CrewSalariesOwed()); });
 	conditions["unpaid maintenance"].ProvideNamed([this](const ConditionEntry &ce) {
-		return min(limit, accounts.MaintenanceDue()); });
+		return min(LIMIT, accounts.MaintenanceDue()); });
+	conditions["total debt"].ProvideNamed([this](const ConditionEntry &ce) {
+		return min(LIMIT, accounts.TotalDebt() + accounts.CrewSalariesOwed() + accounts.MaintenanceDue()); });
 	conditions["credit score"].ProvideNamed([this](const ConditionEntry &ce) {
 		return accounts.CreditScore(); });
 
 	// Read/write assets and debts.
 	conditions["credits"].ProvideNamed([this](const ConditionEntry &ce) -> int64_t {
-		return min(limit, accounts.Credits());
+		return min(LIMIT, accounts.Credits());
 	}, [this](ConditionEntry &ce, int64_t value) -> void {
-		accounts.SetCredits(clamp<int64_t>(value, 0, limit));
+		accounts.SetCredits(clamp<int64_t>(value, 0, LIMIT));
 	});
 	conditions["salary: "].ProvidePrefixed([this](const ConditionEntry &ce) -> int64_t {
 		const map<string, int64_t> &si = accounts.SalariesIncome();

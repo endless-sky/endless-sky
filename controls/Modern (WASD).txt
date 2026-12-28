@@ -1,0 +1,36 @@
+"Show main menu" 41
+"Forward thrust" 26
+"Turn left" 4
+"Turn right" 7
+Reverse 22
+"Mouse turning (hold)" 226
+"Fire primary weapon" 44
+"Fire secondary weapon" 8
+"Select secondary weapon" 20
+"Land on planet / station" 15
+"Board selected ship" 5
+"Talk to selected ship" 23
+"Scan selected ship" 25
+"Initiate hyperspace jump" 13
+"Select next ship" 17
+"Select nearest hostile ship" 21
+"Select nearest asteroid" 14
+"Deploy / recall fighters" 27
+"Fire afterburner" 43
+"Toggle cloaking device" 6
+"View star map" 16
+"View player info" 12
+"View message log" 56
+"Toggle fullscreen" 68
+"Toggle fast-forward" 57
+"Show help" 58
+Pause 19
+"Toggle performance info" 60
+"Fleet: Fight my target" 9
+"Fleet: Toggle hold fire" 28
+"Fleet: Gather around me" 10
+"Fleet: Hold position" 11
+"Fleet: Harvest flotsam" 29
+"Fleet: Scan my target" 0
+"Fleet: Toggle ammo usage" 24
+"Auto steer" 0

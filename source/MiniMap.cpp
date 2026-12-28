@@ -29,7 +29,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PlayerInfo.h"
 #include "Preferences.h"
 #include "shader/RingShader.h"
-#include "Set.h"
+#include "data_structures/Set.h"
 #include "Ship.h"
 #include "System.h"
 

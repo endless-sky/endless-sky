@@ -1582,6 +1582,7 @@ Files:
  images/ship/builder?satellite*
  images/ship/ember?waste?node/*
  images/ship/void?sprite/*
+ images/ship/void?sprite?colorful/*
  images/ship/ararebo*
  images/ship/chigiriki*
  images/ship/kaiken*
@@ -2045,6 +2046,18 @@ Files:
  images/effect/uv?excimer?laser?glare*
  images/effect/flotsam?integral?wood*
  images/effect/flotsam?voidfish*
+ images/effect/lights/amber*
+ images/effect/lights/blue*
+ images/effect/lights/cyan*
+ images/effect/lights/green*
+ images/effect/lights/indigo*
+ images/effect/lights/magenta*
+ images/effect/lights/orange*
+ images/effect/lights/pink*
+ images/effect/lights/purple*
+ images/effect/lights/red*
+ images/effect/lights/white*
+ images/effect/lights/yellow*
  images/hardpoint/ureb?turret*
  images/icon/nettle*
  images/icon/orchid*
@@ -2215,6 +2228,8 @@ Comment: Derived from works by NASA and Michael Zahniser.
 
 Files:
  images/star/smoke?ring*
+ images/map/small-neutron-star*
+ images/map/magnetar-star*
 Copyright: Azure
 License: CC-BY-SA-4.0
 Comment: Derived from works by RisingLeaf.
@@ -2232,13 +2247,6 @@ Files:
 Copyright: Azure
 License: CC-BY-SA-4.0
 Comment: Derived from works by the National Nuclear Security Administration.
-
-Files:
- images/map/small-neutron-star*
- images/map/magnetar-star*
-Copyright: Azure
-License: CC-BY-SA-4.0
-Comment: Derived from works by RisingLeaf.
 
 Files:
  images/map/coal-black-hole-star*

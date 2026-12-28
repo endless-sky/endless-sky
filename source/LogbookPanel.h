@@ -19,7 +19,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "BookEntry.h"
 #include "ClickZone.h"
-#include "OrderedMap.h"
+#include "data_structures/OrderedMap.h"
 #include "PlayerInfo.h"
 
 #include <string>

@@ -524,11 +524,18 @@ bool ShopPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 	else if(key == 'k' || (key == 'p' && (mod & KMOD_SHIFT)))
 	{
 		const Ship *flagship = player.Flagship();
-		bool anyEscortUnparked = ranges::any_of(playerShips,
-			[&](const Ship *ship){ return ship != flagship && !ship->IsParked() && !ship->IsDisabled(); });
-		for(const Ship *ship : playerShips)
-			if(ship != flagship)
-				player.ParkShip(ship, anyEscortUnparked);
+		if(playerShips.empty())
+			GetUI().Push(DialogPanel::Info("No ship selected."));
+		else if(playerShips.size() == 1 && playerShip == flagship)
+			GetUI().Push(DialogPanel::Info("You cannot park your flagship."));
+		else
+		{
+			bool anyEscortUnparked = ranges::any_of(playerShips,
+				[&](const Ship *ship){ return ship != flagship && !ship->IsParked() && !ship->IsDisabled(); });
+			for(const Ship *ship : playerShips)
+				if(ship != flagship)
+					player.ParkShip(ship, anyEscortUnparked);
+		}
 	}
 	else if(key >= '0' && key <= '9')
 	{

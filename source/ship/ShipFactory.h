@@ -15,7 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "../ExclusiveItem.h"
+#include "../data_structures/ExclusiveItem.h"
 #include "../text/Format.h"
 #include "../Phrase.h"
 #include "../Ship.h"

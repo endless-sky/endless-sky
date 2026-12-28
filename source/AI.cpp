@@ -3114,7 +3114,8 @@ void AI::MoveToAttack(const Ship &ship, Command &command, const Body &target, Fi
 	// can make while at its current speed.
 	double stepsInFullTurn = 360. / ship.TurnRate();
 	double circumference = stepsInFullTurn * ship.Velocity().Length();
-	double diameter = max(200., circumference / PI);
+	double minimumDistance = min(200., ship.GetAICache().ShortestRange());
+	double diameter = max(minimumDistance, circumference / PI);
 
 	const auto facing = ship.Facing().Unit().Dot(direction.Unit());
 	// If the ship has reverse thrusters and the target is behind it, we can

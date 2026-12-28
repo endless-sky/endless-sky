@@ -101,15 +101,13 @@ void SpaceportPanel::Draw()
 	{
 		Information info;
 		info.SetSprite("port", port.Landscape());
-		const Interface *ui = GameData::Interfaces().Get(Screen::Width() < 1280 ?
-			"spaceport (small screen)" : "spaceport");
+		const Interface *ui = GameData::Interfaces().Get("spaceport");
 		ui->Draw(info);
 	}
 
 	if(hasNews)
 	{
-		const Interface *newsUi = GameData::Interfaces().Get(Screen::Width() < 1280 ?
-			"news (small screen)" : "news");
+		const Interface *newsUi = GameData::Interfaces().Get("news");
 		newsUi->Draw(newsInfo);
 	}
 }
@@ -131,8 +129,7 @@ void SpaceportPanel::UpdateTextDisplay()
 
 void SpaceportPanel::Resize()
 {
-	const Interface *ui = GameData::Interfaces().Get(Screen::Width() < 1280 ?
-		"spaceport (small screen)" : "spaceport");
+	const Interface *ui = GameData::Interfaces().Get("spaceport");
 	description->SetRect(ui->GetBox("content"));
 
 	ResizeNewsTextArea();
@@ -158,7 +155,7 @@ void SpaceportPanel::ResizeNewsTextArea() const
 	if(!newsMessage)
 		return;
 	// TODO: Allow Interface to handle wrapped text directly.
-	const Interface *newsUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "news (small screen)" : "news");
+	const Interface *newsUi = GameData::Interfaces().Get("news");
 	Rectangle portraitWidth = newsUi->GetBox("message portrait");
 	Rectangle normalWidth = newsUi->GetBox("message");
 	newsMessage->SetRect(hasPortrait ? portraitWidth : normalWidth);

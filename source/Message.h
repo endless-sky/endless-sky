@@ -16,7 +16,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #pragma once
 
 #include "Color.h"
-#include "ExclusiveItem.h"
+#include "data_structures/ExclusiveItem.h"
 
 #include <map>
 #include <string>

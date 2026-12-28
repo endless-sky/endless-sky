@@ -1601,6 +1601,7 @@ ship "Enforcer"
 	sprite "ship/enforcer"
 	thumbnail "thumbnail/enforcer"
 	"administrative cost" 1
+	"rewiring multiplier" .5
 	attributes
 		category "Light Warship"
 		"cost" 490000
@@ -2438,6 +2439,7 @@ ship "Hogshead"
 	sprite "ship/hogshead"
 	thumbnail "thumbnail/hogshead"
 	"administrative cost" 2
+	"rewiring multiplier" .5
 	attributes
 		category "Space Liner"
 		"cost" 3150000
@@ -2496,6 +2498,7 @@ ship "Jackal"
 	sprite "ship/jackal"
 	thumbnail "thumbnail/jackal"
 	"administrative cost" 1
+	"rewiring multiplier" .5
 	attributes
 		category "Interceptor"
 		"cost" 320000
@@ -2886,6 +2889,7 @@ ship "Monitor"
 	sprite "ship/monitor"
 	thumbnail "thumbnail/monitor"
 	"administrative cost" 2
+	"rewiring multiplier" .5
 	attributes
 		category "Medium Warship"
 		"cost" 2900000
@@ -3496,6 +3500,7 @@ ship "Saber"
 	sprite "ship/saber"
 	thumbnail "thumbnail/saber"
 	"administrative cost" 2
+	"rewiring multiplier" .5
 	attributes
 		category "Medium Warship"
 		"cost" 2200000
@@ -3607,6 +3612,7 @@ ship "Scrapper"
 	sprite "ship/pirate scrapper"
 	thumbnail "thumbnail/pirate scrapper"
 	"administrative cost" 1
+	"never locked"
 	attributes
 		category "Interceptor"
 		"cost" 60000

@@ -15,7 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "Dictionary.h"
+#include "data_structures/Dictionary.h"
 #include "Drawable.h"
 #include "Paragraphs.h"
 
