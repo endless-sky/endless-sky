@@ -140,17 +140,18 @@ void PlanetPanel::Step()
 	if(!hasLoadedThumbnails || SpriteLoadManager::RecheckThumbnails())
 	{
 		hasLoadedThumbnails = true;
+		set<const Sprite *> assets;
 		// If this is a recheck, the landscape image may have changed.
-		SpriteLoadManager::LoadDeferred(planet.Landscape());
-		SpriteLoadManager::LoadDeferred(planet.GetPort().Landscape());
+		assets.insert(planet.Landscape());
+		assets.insert(planet.GetPort().Landscape());
 		// Load the thumbnails for any ships and outfits sold in the shop.
 		for(const Ship *ship : shipyardStock)
 		{
-			SpriteLoadManager::LoadDeferred(ship->GetSprite());
-			SpriteLoadManager::LoadDeferred(ship->Thumbnail());
+			assets.insert(ship->GetSprite());
+			assets.insert(ship->Thumbnail().GetSprite());
 		}
 		for(const Outfit *outfit : outfitterStock)
-			SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
+			assets.insert(outfit->Thumbnail().GetSprite());
 		// Also load the thumbnails of anything in storage on this planet or from the player's fleet.
 		for(const shared_ptr<Ship> &ship : player.Ships())
 		{
@@ -161,34 +162,36 @@ void PlanetPanel::Step()
 			// Top-down sprites can be visible from the player info panel, even without any shops present.
 			// This is primarily here to catch newly gifted ships, since ships the player owned prior to
 			// landing will already have been loaded by Engine::EnterSystem.
-			SpriteLoadManager::LoadDeferred(ship->GetSprite());
+			assets.insert(ship->GetSprite());
 			// Ship thumbnails are visible in both the outfitter and the shipyard, but outfit
 			// thumbnails are only visible in the outfitter.
 			if(hasShipyard || hasOutfitter)
-				SpriteLoadManager::LoadDeferred(ship->Thumbnail());
+				assets.insert(ship->Thumbnail().GetSprite());
 			if(hasOutfitter)
 				for(const auto &[outfit, count] : ship->Outfits())
 					if(count > 0)
-						SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
+						assets.insert(outfit->Thumbnail().GetSprite());
 		}
 		if(hasOutfitter)
 		{
 			for(const auto &[outfit, count] : player.Storage().Outfits())
 				if(count > 0)
-					SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
+					assets.insert(outfit->Thumbnail().GetSprite());
 			for(const auto &[outfit, count] : player.Cargo().Outfits())
 				if(count > 0)
-					SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
+					assets.insert(outfit->Thumbnail().GetSprite());
 			for(const auto &[outfit, count] : player.GetStock())
 				if(count > 0)
-					SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
+					assets.insert(outfit->Thumbnail().GetSprite());
 			for(const string &license : player.Licenses())
 			{
 				const Outfit *outfit = GameData::Outfits().Find(license + " License");
 				if(outfit)
-					SpriteLoadManager::LoadDeferred(outfit->Thumbnail());
+					assets.insert(outfit->Thumbnail().GetSprite());
 			}
 		}
+		for(const Sprite *sprite : assets)
+			SpriteLoadManager::LoadDeferred(sprite);
 	}
 
 	// Handle missions for locations that aren't handled separately,

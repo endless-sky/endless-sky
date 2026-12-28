@@ -222,13 +222,13 @@ bool Person::Do(const ShipEvent &event)
 
 
 
-set<const Sprite *> Person::WorldAssets() const
+const set<const Sprite *> &Person::WorldAssets() const
 {
-	set<const Sprite *> assets;
-	for(const shared_ptr<Ship> &ship : ships)
-	{
-		set<const Sprite *> shipAssets = ship->WorldAssets();
-		assets.insert(shipAssets.begin(), shipAssets.end());
-	}
+	if(assets.empty())
+		for(const shared_ptr<Ship> &ship : ships)
+		{
+			set<const Sprite *> shipAssets = ship->WorldAssets();
+			assets.insert(shipAssets.begin(), shipAssets.end());
+		}
 	return assets;
 }

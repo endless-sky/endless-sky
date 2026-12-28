@@ -1224,7 +1224,7 @@ set<const Sprite *> System::WorldAssets(bool onlyObjects) const
 			if(!onlyObjects)
 				for(const Fleet *fleet : planet->DefenseFleets())
 				{
-					const set<const Sprite *> &fleetAssets = fleet->WorldAssets(this);
+					set<const Sprite *> fleetAssets = fleet->WorldAssets(this);
 					assets.insert(fleetAssets.begin(), fleetAssets.end());
 				}
 		}
@@ -1244,12 +1244,12 @@ set<const Sprite *> System::WorldAssets(bool onlyObjects) const
 
 	for(const RandomEvent<Fleet> &fleet : fleets)
 	{
-		const set<const Sprite *> &fleetAssets = fleet.Get()->WorldAssets(this);
+		set<const Sprite *> fleetAssets = fleet.Get()->WorldAssets(this);
 		assets.insert(fleetAssets.begin(), fleetAssets.end());
 	}
 	for(const RaidFleet &fleet : RaidFleets())
 	{
-		const set<const Sprite *> &fleetAssets = fleet.GetFleet()->WorldAssets(this);
+		set<const Sprite *> fleetAssets = fleet.GetFleet()->WorldAssets(this);
 		assets.insert(fleetAssets.begin(), fleetAssets.end());
 	}
 	for(const RandomEvent<Hazard> &hazard : hazards)

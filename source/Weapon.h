@@ -389,9 +389,11 @@ private:
 	static constexpr int RELATIVE_ENERGY_DAMAGE = 22;
 	mutable double damage[DAMAGE_TYPES] = {};
 
-	// All possible world assets that could be created by this weapon.
+	// Weapons can't be changed after the game is loaded, so they can
+	// cache the set of sprites that they use.
 	mutable std::set<const Sprite *> assets;
-	// Just the projectile assets for this weapon.
+	// Assets tied to this weapon's projectile, and the projectiles of any
+	// submunitions.
 	mutable std::set<const Sprite *> projectileAssets;
 
 	double piercing = 0.;

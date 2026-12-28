@@ -18,6 +18,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Shop.h"
 
 #include <set>
+#include <string>
 #include <vector>
 
 class DataNode;

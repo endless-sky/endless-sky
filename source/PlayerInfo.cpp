@@ -2306,7 +2306,7 @@ set<const Sprite *> PlayerInfo::WorldAssets() const
 	}
 	for(const Mission &mission : missions)
 	{
-		set<const Sprite *> missionAssets = mission.WorldAssets();
+		const set<const Sprite *> &missionAssets = mission.WorldAssets();
 		assets.insert(missionAssets.begin(), missionAssets.end());
 	}
 	for(const Outfit *outfit : cargo.Outfits() | views::keys)

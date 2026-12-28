@@ -157,5 +157,7 @@ private:
 	int64_t highestQuality = 0.;
 	bool useRandomFrameRate = true;
 
+	// Minables can't be changed after the game is loaded, so they can
+	// cache the set of sprites that they use.
 	mutable std::set<const Sprite *> assets;
 };

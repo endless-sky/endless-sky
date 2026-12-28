@@ -25,8 +25,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PlayerInfo.h"
 #include "Preferences.h"
 #include "Random.h"
-#include "text/Substitutor.h"
 #include "image/SpriteLoadManager.h"
+#include "text/Substitutor.h"
 #include "TextArea.h"
 #include "UI.h"
 

@@ -102,7 +102,6 @@ shared_future<void> TaskQueue::Run(function<void()> asyncTask, function<void()> 
 
 
 
-// Waits for all of this queue's task to finish. Ignores any sync tasks to be processed.
 void TaskQueue::WaitForAsyncTasks() const
 {
 	while(!IsDone())
@@ -111,7 +110,6 @@ void TaskQueue::WaitForAsyncTasks() const
 
 
 
-// Process any tasks to be scheduled to be executed on the main thread.
 void TaskQueue::ProcessSyncTasks(bool all)
 {
 	unique_lock<mutex> lock(syncMutex);
