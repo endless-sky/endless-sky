@@ -15,7 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "es-test.hpp"
 
-#include "../../../source/OrderedMap.h"
+#include "../../../../source/data_structures/OrderedMap.h"
 
 #include <string>
 #include <utility>

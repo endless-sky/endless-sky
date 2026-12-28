@@ -19,7 +19,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Date.h"
 #include "DistanceCalculationSettings.h"
 #include "EsUuid.h"
-#include "ExclusiveItem.h"
+#include "data_structures/ExclusiveItem.h"
 #include "LocationFilter.h"
 #include "MissionAction.h"
 #include "MissionTimer.h"

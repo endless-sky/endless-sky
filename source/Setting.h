@@ -52,6 +52,7 @@ public:
 	void SetScrollFunc(std::function<void(double)> scrollFunc);
 	void SetConditionFunc(std::function<int()> conditionFunc);
 	void SetResetRuleFunc(std::function<std::optional<int>(const Gamerules &)> resetRuleFunc);
+	void SetResetPrefFunc(std::function<void()> resetPrefFunc);
 
 	const std::string &DisplayName() const;
 	// The value to display for this setting, and whether it is "on"/"off" (i.e. should be drawn bright/dim).
@@ -64,6 +65,7 @@ public:
 	void Scroll(double dy) const;
 	int GetCondition() const;
 	void ResetRule(const Gamerules &preset);
+	void ResetPref();
 
 	// Update the index to the next option without running the toggle functions.
 	int CycleIndex();
@@ -78,6 +80,7 @@ private:
 	// Some settings have a list of options that they can cycle through.
 	std::vector<std::string> options;
 	int index = 0;
+	int defaultIndex = 0;
 	// Whether this setting should always display as on regardless of the index/value.
 	bool alwaysOn = false;
 	// Whether this setting's index should be directly saved to the preferences file.
@@ -96,4 +99,5 @@ private:
 	std::function<int()> conditionFunc;
 	// Reset this rule's value to its default.
 	std::function<std::optional<int>(const Gamerules &)> resetRuleFunc;
+	std::function<void()> resetPrefFunc;
 };

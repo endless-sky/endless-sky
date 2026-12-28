@@ -17,7 +17,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "CategoryType.h"
 #include "Message.h"
-#include "Set.h"
+#include "data_structures/Set.h"
 #include "Shop.h"
 #include "Swizzle.h"
 #include "Trade.h"
@@ -92,7 +92,8 @@ public:
 	static void FinishLoading();
 	// Check for objects that are referred to but never defined.
 	static void CheckReferences();
-	static void LoadSettings();
+	static void SaveCommands();
+	static void LoadCommands();
 	static void LoadShaders();
 	static double GetProgress();
 	// Whether initial game loading is complete (data, sprites and audio are loaded).

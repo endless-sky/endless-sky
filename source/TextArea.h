@@ -27,8 +27,7 @@ class Rectangle;
 
 
 // A ScrollArea that renders text using the WrappedText class.
-class TextArea : public ScrollArea
-{
+class TextArea : public ScrollArea {
 public:
 	TextArea();
 	explicit TextArea(const Rectangle &r);

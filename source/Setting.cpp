@@ -57,7 +57,8 @@ Setting Setting::Unique(const string &name)
 
 Setting::Setting(const string &displayName, const vector<string> &options, int defaultIndex, bool save,
 		bool alwaysOn)
-	: displayName(displayName), options(options), index(defaultIndex), alwaysOn(alwaysOn), save(save)
+	: displayName(displayName), options(options), index(defaultIndex), defaultIndex(defaultIndex), alwaysOn(alwaysOn),
+	save(save)
 {
 }
 
@@ -101,6 +102,13 @@ void Setting::SetConditionFunc(function<int()> conditionFunc)
 void Setting::SetResetRuleFunc(function<optional<int>(const Gamerules &)> resetRuleFunc)
 {
 	this->resetRuleFunc = std::move(resetRuleFunc);
+}
+
+
+
+void Setting::SetResetPrefFunc(function<void()> resetPrefFunc)
+{
+	this->resetPrefFunc = std::move(resetPrefFunc);
 }
 
 
@@ -186,6 +194,21 @@ void Setting::ResetRule(const Gamerules &preset)
 		optional<int> newIndex = resetRuleFunc(preset);
 		if(newIndex.has_value())
 			index = *newIndex;
+	}
+}
+
+
+
+void Setting::ResetPref()
+{
+	if(resetPrefFunc)
+		resetPrefFunc();
+	else
+	{
+		// Toggle until cycling back around to the default index
+		// so that any functions that run on toggle can have effect.
+		while(index != defaultIndex)
+			Toggle(nullptr);
 	}
 }
 
