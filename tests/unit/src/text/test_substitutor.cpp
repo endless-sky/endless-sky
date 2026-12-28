@@ -19,8 +19,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "../../../../source/text/Substitutor.h"
 
 // ... utility classes
-#include "../../../../source/ConditionsStore.h"
-#include "../../../../source/PlayerInfo.h"
 
 // ... and any system includes needed for the test file.
 #include <map>
@@ -47,83 +45,82 @@ namespace { // test namespace
 		{ "balanced at [[@]]", 33104 }, // "33,104"
 		{ "@", 38 } // "38"
 	};
+
+	Substitutor::ConditionGetter getter = [](const std::string &name)
+	{
+		auto found = conditions.find(name);
+		return found == conditions.end() ? 0 : found->second;
+	};
 // #endregion mock data
 
 
 
 // #region unit tests
-TEST_CASE( "Substitutor::Expand", "[Substitutor][ExpandConditions]") {
-	// Create a dummy player with populated conditions.
-	PlayerInfo player;
-	ConditionsStore &store = player.Conditions();
-	for(const auto &[condition, value] : conditions)
-		store[condition] = value;
-
-	Substitutor substitutor(&player);
+TEST_CASE( "Substitutor::ExpandConditions", "[Substitutor][ExpandConditions]") {
 	SECTION( "no format@ specified" ) {
-		CHECK( substitutor.Expand("__&[zero]__&[negative]__") == "__0__-5__" );
-		CHECK( substitutor.Expand("__&[zero]__&[negative]") == "__0__-5" );
-		CHECK( substitutor.Expand("__&[zero]&[negative]__") == "__0-5__" );
-		CHECK( substitutor.Expand("&[zero]__&[negative]__") == "0__-5__" );
+		CHECK( Substitutor::ExpandConditions("__&[zero]__&[negative]__", getter) == "__0__-5__" );
+		CHECK( Substitutor::ExpandConditions("__&[zero]__&[negative]", getter) == "__0__-5" );
+		CHECK( Substitutor::ExpandConditions("__&[zero]&[negative]__", getter) == "__0-5__" );
+		CHECK( Substitutor::ExpandConditions("&[zero]__&[negative]__", getter) == "0__-5__" );
 	}
 	SECTION( "unbalanced []" ) {
-		CHECK( substitutor.Expand("&[positive]__&[") == "61__&[" );
-		CHECK( substitutor.Expand("&[positive]__&[@") == "61__&[@" );
-		CHECK( substitutor.Expand("&[positive]__&[-@") == "61__&[-@" );
-		CHECK( substitutor.Expand("&[positive]__&[[[-][]]@") == "61__&[[[-][]]@" );
-		CHECK( substitutor.Expand("&[positive]__&[[]@[") == "61__&[[]@[" );
+		CHECK( Substitutor::ExpandConditions("&[positive]__&[", getter) == "61__&[" );
+		CHECK( Substitutor::ExpandConditions("&[positive]__&[@", getter) == "61__&[@" );
+		CHECK( Substitutor::ExpandConditions("&[positive]__&[-@", getter) == "61__&[-@" );
+		CHECK( Substitutor::ExpandConditions("&[positive]__&[[[-][]]@", getter) == "61__&[[[-][]]@" );
+		CHECK( Substitutor::ExpandConditions("&[positive]__&[[]@[", getter) == "61__&[[]@[" );
 	}
 	SECTION( "specify the format@" ) {
-		CHECK( substitutor.Expand("__&[number@negative]__") == "__-5__" );
-		CHECK( substitutor.Expand("__&[number@big test]__") == "__30,103,010,301__" );
-		CHECK( substitutor.Expand("__&[raw@raw test]__") == "__1810244__" );
-		CHECK( substitutor.Expand("__&[tons@mass test]__") == "__4,361,000 tons__" );
-		CHECK( substitutor.Expand("__&[scaled@scaled test]__") == "__3.361B__" );
-		CHECK( substitutor.Expand("__&[credits@credits test]__") == "__-2.361M credits__" );
-		CHECK( substitutor.Expand("__&[playtime@playtime test]__") == "__57d 20h 53m 20s__" );
+		CHECK( Substitutor::ExpandConditions("__&[number@negative]__", getter) == "__-5__" );
+		CHECK( Substitutor::ExpandConditions("__&[number@big test]__", getter) == "__30,103,010,301__" );
+		CHECK( Substitutor::ExpandConditions("__&[raw@raw test]__", getter) == "__1810244__" );
+		CHECK( Substitutor::ExpandConditions("__&[tons@mass test]__", getter) == "__4,361,000 tons__" );
+		CHECK( Substitutor::ExpandConditions("__&[scaled@scaled test]__", getter) == "__3.361B__" );
+		CHECK( Substitutor::ExpandConditions("__&[credits@credits test]__", getter) == "__-2.361M credits__" );
+		CHECK( Substitutor::ExpandConditions("__&[playtime@playtime test]__", getter) == "__57d 20h 53m 20s__" );
 	}
 	SECTION( "balanced []" ) {
-		CHECK( substitutor.Expand("__&[balanced[][[]][]]__") == "__4,361,000__" );
-		CHECK( substitutor.Expand("__&[raw@balanced[][[]][]]__") == "__4361000__" );
-		CHECK( substitutor.Expand("__&[number@balanced[][[]][]]__") == "__4,361,000__" );
-		CHECK( substitutor.Expand("__&[scaled@balanced[][[]][]]__") == "__4.361M__" );
-		CHECK( substitutor.Expand("__&[credits@balanced[][[]][]]__") == "__4.361M credits__" );
-		CHECK( substitutor.Expand("__&[tons@balanced[][[]][]]__") == "__4,361,000 tons__" );
-		CHECK( substitutor.Expand("__&[playtime@balanced[][[]][]]__") == "__50d 11h 23m 20s__" );
+		CHECK( Substitutor::ExpandConditions("__&[balanced[][[]][]]__", getter) == "__4,361,000__" );
+		CHECK( Substitutor::ExpandConditions("__&[raw@balanced[][[]][]]__", getter) == "__4361000__" );
+		CHECK( Substitutor::ExpandConditions("__&[number@balanced[][[]][]]__", getter) == "__4,361,000__" );
+		CHECK( Substitutor::ExpandConditions("__&[scaled@balanced[][[]][]]__", getter) == "__4.361M__" );
+		CHECK( Substitutor::ExpandConditions("__&[credits@balanced[][[]][]]__", getter) == "__4.361M credits__" );
+		CHECK( Substitutor::ExpandConditions("__&[tons@balanced[][[]][]]__", getter) == "__4,361,000 tons__" );
+		CHECK( Substitutor::ExpandConditions("__&[playtime@balanced[][[]][]]__", getter) == "__50d 11h 23m 20s__" );
 	}
 	SECTION( "corner cases" ) {
-		CHECK( substitutor.Expand("&[]") == "0" );
-		CHECK( substitutor.Expand("[tons@positive]") == "[tons@positive]" );
-		CHECK( substitutor.Expand("&tons@positive") == "&tons@positive" );
-		CHECK( substitutor.Expand("&]tons@positive[") == "&]tons@positive[" );
-		CHECK( substitutor.Expand("&[@]") == "0" );
-		CHECK( substitutor.Expand("&[@@]") == "38" );
-		CHECK( substitutor.Expand("&[[@invalid@]@positive]") == "61" );
-		CHECK( substitutor.Expand("__&[balanced at [[@]]]__") == "__33,104__" );
-		CHECK( substitutor.Expand("") == "" );
-		CHECK( substitutor.Expand("I AM A PRETTY CHICKEN") == "I AM A PRETTY CHICKEN");
+		CHECK( Substitutor::ExpandConditions("&[]", getter) == "0" );
+		CHECK( Substitutor::ExpandConditions("[tons@positive]", getter) == "[tons@positive]" );
+		CHECK( Substitutor::ExpandConditions("&tons@positive", getter) == "&tons@positive" );
+		CHECK( Substitutor::ExpandConditions("&]tons@positive[", getter) == "&]tons@positive[" );
+		CHECK( Substitutor::ExpandConditions("&[@]", getter) == "0" );
+		CHECK( Substitutor::ExpandConditions("&[@@]", getter) == "38" );
+		CHECK( Substitutor::ExpandConditions("&[[@invalid@]@positive]", getter) == "61" );
+		CHECK( Substitutor::ExpandConditions("__&[balanced at [[@]]]__", getter) == "__33,104__" );
+		CHECK( Substitutor::ExpandConditions("", getter) == "" );
+		CHECK( Substitutor::ExpandConditions("I AM A PRETTY CHICKEN", getter) == "I AM A PRETTY CHICKEN");
 	}
 	SECTION( "word form" ) {
-		CHECK( substitutor.Expand("&[words@zero]") == "zero" );
-		CHECK( substitutor.Expand("&[chicago@zero]") == "zero" );
-		CHECK( substitutor.Expand("&[mla@zero]") == "zero" );
-		CHECK( substitutor.Expand("&[words@negative]") == "negative five" );
-		CHECK( substitutor.Expand("&[chicago@negative]") == "negative five" );
-		CHECK( substitutor.Expand("&[mla@negative]") == "negative five" );
-		CHECK( substitutor.Expand("&[words@big test]") ==
+		CHECK( Substitutor::ExpandConditions("&[words@zero]", getter) == "zero" );
+		CHECK( Substitutor::ExpandConditions("&[chicago@zero]", getter) == "zero" );
+		CHECK( Substitutor::ExpandConditions("&[mla@zero]", getter) == "zero" );
+		CHECK( Substitutor::ExpandConditions("&[words@negative]", getter) == "negative five" );
+		CHECK( Substitutor::ExpandConditions("&[chicago@negative]", getter) == "negative five" );
+		CHECK( Substitutor::ExpandConditions("&[mla@negative]", getter) == "negative five" );
+		CHECK( Substitutor::ExpandConditions("&[words@big test]", getter) ==
 			"thirty billion one hundred three million ten thousand three hundred one");
-		CHECK( substitutor.Expand("&[chicago@big test]") == "30,103,010,301" );
-		CHECK( substitutor.Expand("&[mla@big test]") == "30,103,010,301" );
-		CHECK( substitutor.Expand("&[Words@big test]") ==
+		CHECK( Substitutor::ExpandConditions("&[chicago@big test]", getter) == "30,103,010,301" );
+		CHECK( Substitutor::ExpandConditions("&[mla@big test]", getter) == "30,103,010,301" );
+		CHECK( Substitutor::ExpandConditions("&[Words@big test]", getter) ==
 			"Thirty billion one hundred three million ten thousand three hundred one");
-		CHECK( substitutor.Expand("&[Chicago@big test]") ==
+		CHECK( Substitutor::ExpandConditions("&[Chicago@big test]", getter) ==
 			"Thirty billion one hundred three million ten thousand three hundred one");
-		CHECK( substitutor.Expand("&[Mla@big test]") ==
+		CHECK( Substitutor::ExpandConditions("&[Mla@big test]", getter) ==
 			"Thirty billion one hundred three million ten thousand three hundred one");
-		CHECK( substitutor.Expand("&[words@twelve thousand]") == "twelve thousand" );
-		CHECK( substitutor.Expand("&[chicago@twelve thousand]") == "twelve thousand" );
-		CHECK( substitutor.Expand("&[mla@twelve thousand]") == "12,000" );
-		CHECK( substitutor.Expand("&[mla@credits test]") == "negative 2.361 million" );
+		CHECK( Substitutor::ExpandConditions("&[words@twelve thousand]", getter) == "twelve thousand" );
+		CHECK( Substitutor::ExpandConditions("&[chicago@twelve thousand]", getter) == "twelve thousand" );
+		CHECK( Substitutor::ExpandConditions("&[mla@twelve thousand]", getter) == "12,000" );
+		CHECK( Substitutor::ExpandConditions("&[mla@credits test]", getter) == "negative 2.361 million" );
 	}
 }
 // #endregion unit tests

@@ -34,6 +34,8 @@ public:
 
 
 public:
+	// Finds &[condition] and &[format@condition] in strings and expands them.
+	static std::string ExpandConditions(const std::string &source, const ConditionGetter &getter);
 	// Replace all occurrences of "target" with "replacement" in-place.
 	static void ReplaceAll(std::string &text, const std::string &target, const std::string &replacement);
 
@@ -71,8 +73,6 @@ private:
 	static void ExpandSubs(std::map<std::string, std::string> &keys);
 	// Replace all occurrences ${phrase name} with the expanded phrase from GameData::Phrases().
 	static std::string ExpandPhrases(const std::string &source);
-	// Finds &[condition] and &[format@condition] in strings and expands them.
-	static std::string ExpandConditions(const std::string &source, const ConditionGetter &getter);
 
 
 private:
