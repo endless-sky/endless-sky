@@ -207,9 +207,10 @@ void MainPanel::OnCallback()
 
 
 // The hail panel calls this when it closes.
-void MainPanel::OnBribeCallback(const Government *bribed)
+void MainPanel::OnBribeCallback(const Government *bribed, shared_ptr<Ship> &ship)
 {
 	engine.BreakTargeting(bribed);
+	eventQueue.emplace_back(GameData::PlayerGovernment(), ship, ShipEvent::BRIBE);
 }
 
 
@@ -487,7 +488,7 @@ bool MainPanel::ShowHailPanel()
 		else
 		{
 			GetUI().Push(new HailPanel(player, target,
-				[&](const Government *bribed) { MainPanel::OnBribeCallback(bribed); }));
+				[&](const Government *bribed, shared_ptr<Ship> &ship) { MainPanel::OnBribeCallback(bribed, ship); }));
 			return true;
 		}
 	}

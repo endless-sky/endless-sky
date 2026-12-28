@@ -40,7 +40,7 @@ class TextArea;
 class HailPanel : public Panel {
 public:
 	HailPanel(PlayerInfo &player, const std::shared_ptr<Ship> &ship,
-		std::function<void(const Government *)> bribeCallback);
+		std::function<void(const Government *, std::shared_ptr<Ship> &)> bribeCallback);
 	HailPanel(PlayerInfo &player, const StellarObject *object);
 
 	virtual ~HailPanel() override;
@@ -61,7 +61,7 @@ private:
 private:
 	PlayerInfo &player;
 	std::shared_ptr<Ship> ship = nullptr;
-	std::function<void(const Government *)> bribeCallback = nullptr;
+	std::function<void(const Government *, std::shared_ptr<Ship> &)> bribeCallback = nullptr;
 	const StellarObject *object = nullptr;
 	const Planet *planet = nullptr;
 	Angle facing;
