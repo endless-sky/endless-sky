@@ -15387,7 +15387,7 @@ system Gossamer
 	object
 		sprite "star/smoke ring"
 			"frame rate" 0.15
-			scale 1.5
+			scale 3
 			rewind
 	object Kapnos
 		sprite planet/neptune-b
