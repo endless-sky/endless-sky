@@ -1214,7 +1214,6 @@ string Mission::BlockedMessage(const PlayerInfo &player)
 	}
 
 	map<string, string> subs = GenerateSubstitutions(player, nullptr);
-	substitutions.Substitutions(subs);
 
 	subs["<conditions>"] = toAccept.Test() ? "meet" : "do not meet";
 
@@ -1583,9 +1582,9 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 	// cargo name with something more specific.
 	if(!cargo.empty())
 	{
-		// Cargo can be a phrase that gets expanded. No other substitutions can occur due to
-		// substitution generation relying on the cargo already being defined.
-		const string expandedCargo = Substitutor::ExpandPhrases(cargo);
+		// Cargo can be a phrase that gets expanded. No contextual substitutions can occur due
+		// to contextual substitution generation relying on the cargo already being defined.
+		const string expandedCargo = Substitutor().Expand(cargo);
 		const Trade::Commodity *commodity = nullptr;
 		if(expandedCargo == "random")
 			commodity = PickCommodity(*sourceSystem, *result.destination->GetSystem());
@@ -1813,7 +1812,7 @@ int Mission::CalculateJumps(const System *sourceSystem)
 map<string, string> Mission::GenerateSubstitutions(const PlayerInfo &player, const shared_ptr<Ship> &boardingShip) const
 {
 	map<string, string> subs;
-	substitutions.Substitutions(subs);
+	substitutions.AddTo(subs);
 	subs["<commodity>"] = cargo;
 	subs["<tons>"] = Format::MassString(cargoSize);
 	subs["<cargo>"] = Format::CargoString(cargoSize, subs["<commodity>"]);

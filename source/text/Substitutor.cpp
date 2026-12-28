@@ -156,6 +156,137 @@ namespace {
 
 
 
+void Substitutor::ReplaceAll(string &text, const string &target, const string &replacement)
+{
+	// If the searched string is an empty string, do nothing.
+	if(target.empty())
+		return;
+
+	string newString;
+	newString.reserve(text.length());
+
+	// Index at which to begin searching for the target string.
+	size_t start = 0;
+	size_t matchLength = target.length();
+	// Index at which the target string was found.
+	size_t findPos = string::npos;
+	while((findPos = text.find(target, start)) != string::npos)
+	{
+		newString.append(text, start, findPos - start);
+		newString += replacement;
+		start = findPos + matchLength;
+	}
+
+	// Add the remaining text.
+	newString += text.substr(start);
+
+	text.swap(newString);
+}
+
+
+
+Substitutor::Substitutor(const PlayerInfo *player)
+	: player(player)
+{
+}
+
+
+
+Substitutor::Substitutor(const map<string, string> &subs, const PlayerInfo *player)
+	: player(player), substitutions(subs)
+{
+}
+
+
+
+void Substitutor::AddPlayer(const PlayerInfo *player)
+{
+	this->player = player;
+}
+
+
+
+void Substitutor::Add(const map<string, string> &add)
+{
+	for(const auto &[from, to] : add)
+		substitutions[from] = to;
+}
+
+
+
+void Substitutor::Add(const string &from, const string &to)
+{
+	substitutions[from] = to;
+}
+
+
+
+const string &Substitutor::Get(const string &sub) const
+{
+	static const string EMPTY;
+	auto it = substitutions.find(sub);
+	return it != substitutions.end() ? it->second : EMPTY;
+}
+
+
+
+bool Substitutor::Has(const string &sub) const
+{
+	return substitutions.contains(sub);
+}
+
+
+
+void Substitutor::Clear()
+{
+	player = nullptr;
+	substitutions.clear();
+}
+
+
+
+string Substitutor::Expand(const string &text) const
+{
+	if(text.empty())
+		return text;
+
+	// First get global substitutions.
+	map<string, string> subs;
+	GameData::GetTextReplacements().AddTo(subs);
+	// Then get any substitutions provided to this substitutor. These will overwrite
+	// global substitutions that have the same from text.
+	for(const auto &[from, to] : substitutions)
+		subs[from] = to;
+	// Lastly, get the player and command substitutions, which always overwrite everything else
+	// (excluding <ship> and <model>, which may have been populated with an NPC).
+	if(player)
+		player->AddPlayerSubstitutions(subs);
+	Command::AddSubstitutions(subs);
+
+	// Expand all phrases within the substitutions, which may themselves contain substitutions.
+	for(const auto &[from, to] : subs)
+		subs[from] = Substitutor::ExpandPhrases(to);
+	// Expand nested substitutions.
+	Substitutor::ExpandSubs(subs);
+
+	// Expand all phrases, substitutions, and conditions within the given message.
+	// Phrases are done first since they could contain nested substitutions.
+	// Conditions can't contain nested substitutions, but a substitution could
+	// contain a condition, so do them last.
+	string message = Substitutor::Replace(Substitutor::ExpandPhrases(text), subs);
+	if(player)
+	{
+		const ConditionsStore &conditions = player->Conditions();
+		return Substitutor::ExpandConditions(message, [&conditions](const string &name) -> int64_t
+		{
+			return conditions.Get(name);
+		});
+	}
+	return message;
+}
+
+
+
 string Substitutor::Replace(const string &text, const map<string, string> &substitutions)
 {
 	auto SubstitutionFor = [&](const string &key) -> const string *
@@ -319,135 +450,4 @@ string Substitutor::ExpandConditions(const string &source, const ConditionGetter
 	if(start < source.size())
 		result.append(source, start, string::npos);
 	return result;
-}
-
-
-
-void Substitutor::ReplaceAll(string &text, const string &target, const string &replacement)
-{
-	// If the searched string is an empty string, do nothing.
-	if(target.empty())
-		return;
-
-	string newString;
-	newString.reserve(text.length());
-
-	// Index at which to begin searching for the target string.
-	size_t start = 0;
-	size_t matchLength = target.length();
-	// Index at which the target string was found.
-	size_t findPos = string::npos;
-	while((findPos = text.find(target, start)) != string::npos)
-	{
-		newString.append(text, start, findPos - start);
-		newString += replacement;
-		start = findPos + matchLength;
-	}
-
-	// Add the remaining text.
-	newString += text.substr(start);
-
-	text.swap(newString);
-}
-
-
-
-Substitutor::Substitutor(const PlayerInfo *player)
-	: player(player)
-{
-}
-
-
-
-Substitutor::Substitutor(const map<string, string> &subs, const PlayerInfo *player)
-	: player(player), substitutions(subs)
-{
-}
-
-
-
-void Substitutor::AddPlayer(const PlayerInfo *player)
-{
-	this->player = player;
-}
-
-
-
-void Substitutor::Add(const map<string, string> &add)
-{
-	for(const auto &[from, to] : add)
-		substitutions[from] = to;
-}
-
-
-
-void Substitutor::Add(const string &from, const string &to)
-{
-	substitutions[from] = to;
-}
-
-
-
-const string &Substitutor::Get(const string &sub) const
-{
-	static const string EMPTY;
-	auto it = substitutions.find(sub);
-	return it != substitutions.end() ? it->second : EMPTY;
-}
-
-
-
-bool Substitutor::Has(const string &sub) const
-{
-	return substitutions.contains(sub);
-}
-
-
-
-void Substitutor::Clear()
-{
-	player = nullptr;
-	substitutions.clear();
-}
-
-
-
-string Substitutor::Expand(const string &text) const
-{
-	if(text.empty())
-		return text;
-
-	// First get global substitutions.
-	map<string, string> subs;
-	GameData::GetTextReplacements().Substitutions(subs);
-	// Then get any substitutions provided to this substitutor. These will overwrite
-	// global substitutions that have the same from text.
-	for(const auto &[from, to] : substitutions)
-		subs[from] = to;
-	// Lastly, get the player and command substitutions, which always overwrite everything else
-	// (excluding <ship> and <model>, which may have been populated with an NPC).
-	if(player)
-		player->AddPlayerSubstitutions(subs);
-	Command::AddSubstitutions(subs);
-
-	// Expand all phrases within the substitutions, which may themselves contain substitutions.
-	for(const auto &[from, to] : subs)
-		subs[from] = Substitutor::ExpandPhrases(to);
-	// Expand nested substitutions.
-	Substitutor::ExpandSubs(subs);
-
-	// Expand all phrases, substitutions, and conditions within the given message.
-	// Phrases are done first since they could contain nested substitutions.
-	// Conditions can't contain nested substitutions, but a substitution could
-	// contain a condition, so do them last.
-	string message = Substitutor::Replace(Substitutor::ExpandPhrases(text), subs);
-	if(player)
-	{
-		const ConditionsStore &conditions = player->Conditions();
-		return Substitutor::ExpandConditions(message, [&conditions](const string &name) -> int64_t
-		{
-			return conditions.Get(name);
-		});
-	}
-	return message;
 }

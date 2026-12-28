@@ -34,16 +34,6 @@ public:
 
 
 public:
-	// Replace a set of "keys," which must be strings in the form "<name>", with
-	// a new set of strings, and return the result.
-	static std::string Replace(const std::string &text, const std::map<std::string, std::string> &substitutions);
-	// Recursively expand substitutions in all key/value pairs. Will detect
-	// infinite recursion; offending substitutions will not be expanded.
-	static void ExpandSubs(std::map<std::string, std::string> &keys);
-	// Replace all occurrences ${phrase name} with the expanded phrase from GameData::Phrases().
-	static std::string ExpandPhrases(const std::string &source);
-	// Finds &[condition] and &[format@condition] in strings and expands them.
-	static std::string ExpandConditions(const std::string &source, const ConditionGetter &getter);
 	// Replace all occurrences of "target" with "replacement" in-place.
 	static void ReplaceAll(std::string &text, const std::string &target, const std::string &replacement);
 
@@ -70,6 +60,19 @@ public:
 	// at display time with the player, as player-based substitutions may have different
 	// values at display time.
 	std::string Expand(const std::string &text) const;
+
+
+private:
+	// Replace a set of "keys," which must be strings in the form "<name>", with
+	// a new set of strings, and return the result.
+	static std::string Replace(const std::string &text, const std::map<std::string, std::string> &substitutions);
+	// Recursively expand substitutions in all key/value pairs. Will detect
+	// infinite recursion; offending substitutions will not be expanded.
+	static void ExpandSubs(std::map<std::string, std::string> &keys);
+	// Replace all occurrences ${phrase name} with the expanded phrase from GameData::Phrases().
+	static std::string ExpandPhrases(const std::string &source);
+	// Finds &[condition] and &[format@condition] in strings and expands them.
+	static std::string ExpandConditions(const std::string &source, const ConditionGetter &getter);
 
 
 private:
