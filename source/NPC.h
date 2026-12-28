@@ -65,6 +65,7 @@ public:
 		ENCOUNTER,
 		// Can be triggered by either the CAPTURE or DESTROY events.
 		KILL,
+		BRIBE,
 	};
 
 
@@ -97,11 +98,20 @@ public:
 	// Return true if this NPC should be spawned right now.
 	bool UpdateSpawning();
 	bool ShouldSpawn() const;
+	// Mark or unmark an NPC for despawning. When unmarking,
+	// does not override `to despawn` conditions that have been met.
+	void MarkForDespawn();
+	void UnmarkForDespawn();
 
 	// Get the personality that dictates the behavior of the ships associated with this set of NPCs.
 	const Personality &GetPersonality() const;
+	// Update the ships in this NPC to use the new given personality behavior or government.
+	void SetPersonality(const Personality &personality);
+	void SetGovernment(const Government *government);
 	// Get the ships associated with this set of NPCs.
 	const std::list<std::shared_ptr<Ship>> &Ships() const;
+
+	void SelfDestruct();
 
 	// Handle the given ShipEvent. Return true if the event target is within this NPC.
 	bool Do(const ShipEvent &event, PlayerInfo &player, UI &ui,

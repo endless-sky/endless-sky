@@ -32,6 +32,7 @@ class DataWriter;
 class Personality {
 public:
 	Personality() noexcept;
+	explicit Personality(const DataNode &node);
 
 	void Load(const DataNode &node);
 	void Save(DataWriter &out) const;
