@@ -147,7 +147,7 @@ DialogSettings DialogSettings::Instantiate(const Substitutor &substitutor) const
 
 
 
-DialogSettings::DialogLine::DialogLine(std::string text)
+DialogSettings::DialogLine::DialogLine(string text)
 	: text(std::move(text))
 {
 }

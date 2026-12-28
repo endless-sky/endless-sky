@@ -1938,7 +1938,7 @@ int Gamerules::CaptureMinimumDeathBenefit() const
 
 
 
-std::optional<double> Gamerules::CaptureValueBasis() const
+optional<double> Gamerules::CaptureValueBasis() const
 {
 	return storage.captureValueBasis;
 }

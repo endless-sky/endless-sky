@@ -479,12 +479,17 @@ const Paragraphs &Planet::Description() const
 
 
 
-// Get the landscape sprite.
-const Sprite *Planet::Landscape(bool refresh) const
+const Sprite *Planet::Landscape() const
 {
-	if(refresh && landscapes.size() >= 2)
-		landscape = landscapes.Get();
 	return landscape;
+}
+
+
+
+void Planet::RandomizeLandscape() const
+{
+	if(landscapes.size() >= 2)
+		landscape = landscapes.Get();
 }
 
 
@@ -969,4 +974,11 @@ int Planet::TributePayment() const
 double Planet::DailyTributePenalty() const
 {
 	return dailyTributePenalty;
+}
+
+
+
+const vector<const Fleet *> &Planet::DefenseFleets() const
+{
+	return defenseFleets;
 }

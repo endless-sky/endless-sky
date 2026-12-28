@@ -59,15 +59,6 @@ MapOutfitterPanel::MapOutfitterPanel(const MapPanel &panel, bool onlyHere)
 
 
 
-void MapOutfitterPanel::LoadCatalogThumbnails() const
-{
-	for(const auto &outfitNames : catalog | views::values)
-		for(const string &entry : outfitNames)
-			SpriteLoadManager::LoadDeferred(GetUI().AsyncQueue(), GameData::Outfits().Get(entry)->Thumbnail());
-}
-
-
-
 const Drawable &MapOutfitterPanel::SelectedSprite() const
 {
 	return selected->Thumbnail();
@@ -320,7 +311,11 @@ void MapOutfitterPanel::Init()
 			seen.insert(outfit);
 		}
 
-	// Sort the vectors.
+	// Sort the vectors and load thumbnails.
 	for(auto &outfitNames : catalog | views::values)
+	{
 		ranges::sort(outfitNames, BySeriesAndIndex<Outfit>());
+		for(const string &entry : outfitNames)
+			SpriteLoadManager::LoadDeferred(GameData::Outfits().Get(entry)->Thumbnail());
+	}
 }

@@ -339,7 +339,7 @@ Conversation Conversation::Instantiate(Substitutor &substitutor, int jumps, int 
 
 
 
-const std::set<const Sprite *> &Conversation::Scenes() const
+const set<const Sprite *> &Conversation::Scenes() const
 {
 	return scenes;
 }
