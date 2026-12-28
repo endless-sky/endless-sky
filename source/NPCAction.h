@@ -16,7 +16,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #pragma once
 
 #include "MissionAction.h"
-
 #include "Personality.h"
 
 #include <cstdint>
