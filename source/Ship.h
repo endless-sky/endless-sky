@@ -197,6 +197,10 @@ public:
 	// Save a full description of this ship, as currently configured.
 	void Save(DataWriter &out) const;
 
+	// Get the sprites referenced by this ship so that they can be loaded
+	// if they aren't already.
+	std::set<const Sprite *> WorldAssets() const;
+
 	const EsUuid &UUID() const noexcept;
 	// Explicitly set this ship's ID.
 	void SetUUID(const EsUuid &id) const;
@@ -284,7 +288,7 @@ public:
 	// object is given the government's default will be used.
 	const Phrase *GetHailPhrase() const;
 	void SetHailPhrase(const Phrase &phrase);
-	std::string GetHail(std::map<std::string, std::string> &&subs) const;
+	std::string GetHail() const;
 	bool CanSendHail(const PlayerInfo &player, bool allowUntranslated = false) const;
 
 	// Access the ship's AI cache, containing the range and expected AI behavior for this ship.

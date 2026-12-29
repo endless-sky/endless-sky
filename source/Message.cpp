@@ -15,13 +15,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "Message.h"
 
-#include "Command.h"
 #include "DataNode.h"
 #include "DataWriter.h"
-#include "text/Format.h"
 #include "GameData.h"
 #include "Phrase.h"
-#include "TextReplacements.h"
+#include "text/Substitutor.h"
 
 #include <cassert>
 
@@ -234,7 +232,7 @@ const string &Message::TrueName() const
 
 
 
-void Message::SetTrueName(const std::string &name)
+void Message::SetTrueName(const string &name)
 {
 	this->name = name;
 }
@@ -250,23 +248,15 @@ bool Message::IsPhrase() const
 
 string Message::Text() const
 {
-	if(isPhrase)
-		return GameData::Phrases().Get(text)->Get();
-
-	map<string, string> subs;
-	GameData::GetTextReplacements().Substitutions(subs);
-	for(const auto &[key, value] : subs)
-		subs[key] = Phrase::ExpandPhrases(value);
-	Format::Expand(subs);
-	return Command::ReplaceNamesWithKeys(Format::Replace(Phrase::ExpandPhrases(text), subs));
+	return Substitutor().Expand(isPhrase ? GameData::Phrases().Get(text)->Get() : text);
 }
 
 
 
-string Message::Text(const map<string, string> &subs) const
+string Message::Text(const Substitutor &substitutor) const
 {
 	assert(!isPhrase && "Cannot apply custom substitutions to a global phrase");
-	return Command::ReplaceNamesWithKeys(Format::Replace(Phrase::ExpandPhrases(text), subs));
+	return substitutor.Expand(text);
 }
 
 

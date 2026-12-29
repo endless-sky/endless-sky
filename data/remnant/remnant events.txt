@@ -345,7 +345,7 @@ event "remnant: ssil vida activation"
 		government Uninhabited
 		attributes "ember waste"
 		belt 1797
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Stercutus
 		asteroids "small rock" 3 0.5704
 		asteroids "medium rock" 6 0.828
@@ -405,7 +405,7 @@ event "remnant: ssil vida activation"
 		attributes "ember waste"
 		belt 2000
 		habitable 1505.92
-		haze _menu/haze-red
+		haze haze/haze-red
 		"jump range" 50
 		link Statina
 		link Vaticanus
@@ -448,7 +448,7 @@ event "remnant: ssil vida activation"
 		attributes "ember waste"
 		belt 2000
 		habitable 534.375
-		haze _menu/haze-red
+		haze haze/haze-red
 		"jump range" 50
 		link Statina
 		link Postverta
@@ -490,7 +490,7 @@ event "remnant: ssil vida activation"
 		attributes "ember waste"
 		habitable 2798.68
 		belt 1202
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Coluber
 		asteroids "medium rock" 3 10.005
 		asteroids "large rock" 1 10.5125
@@ -549,7 +549,7 @@ event "remnant: ssil vida activation"
 		government Remnant
 		attributes "ember waste"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		"jump range" 50
 		link Diespiter
 		link Prosa
@@ -593,7 +593,7 @@ event "remnant: ssil vida activation"
 		attributes "ember waste"
 		habitable 2372.76
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		"jump range" 50
 		link Vaticanus
 		link Postverta
@@ -638,7 +638,7 @@ event "remnant: ssil vida activation"
 		government Uninhabited
 		attributes "ember waste" "wormhole"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		"jump range" 50
 		link Diespiter
 		link Egeria
@@ -686,7 +686,7 @@ event "remnant: ssil vida activation"
 		government Uninhabited
 		attributes "ember waste"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		"jump range" 50
 		link Egeria
 		link Prosa
@@ -752,7 +752,7 @@ event "remnant: ssil vida deactivation"
 		attributes "ember waste"
 		belt 2000
 		habitable 1505.92
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Statina
 		link Vaticanus
 		asteroids "small rock" 1 8
@@ -794,7 +794,7 @@ event "remnant: ssil vida deactivation"
 		attributes "ember waste"
 		belt 2000
 		habitable 534.375
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Statina
 		link Postverta
 		asteroids "small rock" 65 3
@@ -840,7 +840,7 @@ event "remnant: ssil vida deactivation"
 		government Remnant
 		attributes "ember waste"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Diespiter
 		link Prosa
 		link Statina
@@ -879,7 +879,7 @@ event "remnant: ssil vida deactivation"
 		attributes "ember waste"
 		habitable 2372.76
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Vaticanus
 		link Postverta
 		asteroids "medium metal" 11 2
@@ -923,7 +923,7 @@ event "remnant: ssil vida deactivation"
 		government Uninhabited
 		attributes "ember waste" "wormhole"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Diespiter
 		link Egeria
 		link Postverta
@@ -966,7 +966,7 @@ event "remnant: ssil vida deactivation"
 		government Uninhabited
 		attributes "ember waste"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Egeria
 		link Prosa
 		asteroids "small rock" 3 6
@@ -1024,7 +1024,7 @@ event "remnant: ssil vida activation patir 3"
 		government Uninhabited
 		attributes "ember waste"
 		belt 1797
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Stercutus
 		asteroids "small rock" 3 0.5704
 		asteroids "medium rock" 6 0.828
@@ -1084,7 +1084,7 @@ event "remnant: ssil vida activation patir 3"
 		attributes "ember waste"
 		belt 2000
 		habitable 1505.92
-		haze _menu/haze-red
+		haze haze/haze-red
 		"jump range" 50
 		link Statina
 		link Vaticanus
@@ -1127,7 +1127,7 @@ event "remnant: ssil vida activation patir 3"
 		attributes "ember waste"
 		belt 2000
 		habitable 534.375
-		haze _menu/haze-red
+		haze haze/haze-red
 		"jump range" 50
 		link Statina
 		link Postverta
@@ -1169,7 +1169,7 @@ event "remnant: ssil vida activation patir 3"
 		attributes "ember waste"
 		habitable 2798.68
 		belt 1202
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Coluber
 		asteroids "medium rock" 3 10.005
 		asteroids "large rock" 1 10.5125
@@ -1228,7 +1228,7 @@ event "remnant: ssil vida activation patir 3"
 		government Remnant
 		attributes "ember waste"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		"jump range" 50
 		link Diespiter
 		link Prosa
@@ -1272,7 +1272,7 @@ event "remnant: ssil vida activation patir 3"
 		attributes "ember waste"
 		habitable 2372.76
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		"jump range" 50
 		link Vaticanus
 		link Postverta
@@ -1317,7 +1317,7 @@ event "remnant: ssil vida activation patir 3"
 		government Uninhabited
 		attributes "ember waste" "wormhole"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		"jump range" 50
 		link Diespiter
 		link Egeria
@@ -1365,7 +1365,7 @@ event "remnant: ssil vida activation patir 3"
 		government Uninhabited
 		attributes "ember waste"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		"jump range" 50
 		link Egeria
 		link Prosa
@@ -1431,7 +1431,7 @@ event "remnant: ssil vida deactivation patir 3"
 		attributes "ember waste"
 		belt 2000
 		habitable 1505.92
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Statina
 		link Vaticanus
 		asteroids "small rock" 1 8
@@ -1473,7 +1473,7 @@ event "remnant: ssil vida deactivation patir 3"
 		attributes "ember waste"
 		belt 2000
 		habitable 534.375
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Statina
 		link Postverta
 		asteroids "small rock" 65 3
@@ -1519,7 +1519,7 @@ event "remnant: ssil vida deactivation patir 3"
 		government Remnant
 		attributes "ember waste"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Diespiter
 		link Prosa
 		link Statina
@@ -1558,7 +1558,7 @@ event "remnant: ssil vida deactivation patir 3"
 		attributes "ember waste"
 		habitable 2372.76
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Vaticanus
 		link Postverta
 		asteroids "medium metal" 11 2
@@ -1602,7 +1602,7 @@ event "remnant: ssil vida deactivation patir 3"
 		government Uninhabited
 		attributes "ember waste" "wormhole"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Diespiter
 		link Egeria
 		link Postverta
@@ -1645,7 +1645,7 @@ event "remnant: ssil vida deactivation patir 3"
 		government Uninhabited
 		attributes "ember waste"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Egeria
 		link Prosa
 		asteroids "small rock" 3 6

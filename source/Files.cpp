@@ -413,7 +413,7 @@ string Files::Name(const filesystem::path &path)
 
 
 
-std::string Files::NameNoExtension(const std::filesystem::path &path)
+string Files::NameNoExtension(const filesystem::path &path)
 {
 	string name = path.filename().string();
 	return name.substr(0, name.length() - path.extension().string().length());

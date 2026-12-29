@@ -43,7 +43,7 @@ namespace {
 
 
 BookPanel::BookPanel(const Announcement *popup)
-	: BookPanel(false)
+	: isOverlay(false)
 {
 	vector<const Announcement *> announcements;
 	ConditionsStore &globalConditions = GameData::GlobalConditions();
@@ -72,12 +72,14 @@ BookPanel::BookPanel(const Announcement *popup)
 	// and immediately close it without ever entering a state that would normally save on exit.
 	DataWriter out(Files::Config() / "global conditions.txt");
 	GameData::GlobalConditions().Save(out);
+
+	Init();
 }
 
 
 
 BookPanel::BookPanel(const PlayerInfo &player)
-	: BookPanel(true)
+	: isOverlay(true)
 {
 	// Special logs aren't expandable, and so they have the same category and subcategory name.
 	for(const auto &[category, entries] : player.SpecialLogs())
@@ -99,23 +101,8 @@ BookPanel::BookPanel(const PlayerInfo &player)
 	// expected to be the newest dated entry.
 	if(!sections.empty())
 		selection = AvailableSelections(false).back();
-}
 
-
-
-void BookPanel::Step()
-{
-	// Load any scenes contained within these book entries.
-	if(!hasLoadedScenes)
-	{
-		hasLoadedScenes = true;
-		TaskQueue &queue = GetUI().AsyncQueue();
-		for(const Section &section : sections | views::values)
-			for(const Page &page : section | views::values)
-				for(const Entry &entry : page.entries)
-					for(const Sprite *scene : entry.body.GetScenes())
-						SpriteLoadManager::LoadDeferred(queue, scene);
-	}
+	Init();
 }
 
 
@@ -425,12 +412,10 @@ void BookPanel::SelectEntry(const BookEntry *entry)
 
 
 
-BookPanel::BookPanel(bool isOverlay)
-	: isOverlay(isOverlay)
+void BookPanel::Init()
 {
 	SetInterruptible(false);
-	if(isOverlay)
-		SetTrapAllEvents(false);
+	SetTrapAllEvents(!isOverlay);
 
 	const Interface *bookUi = GameData::Interfaces().Get("book panel");
 	sidebarWidth = bookUi->GetValue("sidebar width");
@@ -441,6 +426,12 @@ BookPanel::BookPanel(bool isOverlay)
 		textWidth = bookUi->GetValue("logbook text width");
 	else
 		textWidth = bookUi->GetValue("announcements text width");
+
+	for(const Section &section : sections | views::values)
+		for(const Page &page : section | views::values)
+			for(const Entry &entry : page.entries)
+				for(const Sprite *scene : entry.body.GetScenes())
+					SpriteLoadManager::LoadDeferred(scene);
 }
 
 

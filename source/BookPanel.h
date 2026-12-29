@@ -40,7 +40,6 @@ public:
 	// A constructor for displaying a player's log entries.
 	explicit BookPanel(const PlayerInfo &player);
 
-	virtual void Step() override;
 	virtual void Draw() override;
 
 	const BookEntry *SelectedEntry() const;
@@ -86,8 +85,8 @@ private:
 
 
 private:
-	// Shared initialization logic between public constructors.
-	explicit BookPanel(bool isOverlay);
+	// Shared initialization logic between constructors.
+	void Init();
 
 	std::vector<Selection> AvailableSelections(bool visibleOnly = true) const;
 
@@ -99,17 +98,14 @@ private:
 	// allowing that other panel to be interacted with. If false, the panel
 	// below this one will be darkened, and clicking the darkened region will
 	// close the BookPanel.
-	bool isOverlay;
+	bool isOverlay = false;
 
 	// Interface data:
-	int sidebarWidth;
-	int textWidth;
-	int entryGap;
-	int padding;
-	int lineHeight;
-
-	// Whether the scenes shown by logbook entries have been preloaded yet.
-	bool hasLoadedScenes = false;
+	int sidebarWidth = 0;
+	int textWidth = 0;
+	int entryGap = 0;
+	int padding = 0;
+	int lineHeight = 0;
 
 	// A mapping of category to section. These are what are selectable on the left-most side of the panel.
 	// If a section has no subcategories to expand, then the section should only have one subcategory with

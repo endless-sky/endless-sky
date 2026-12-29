@@ -24,6 +24,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 class Color;
 class DataWriter;
+class Substitutor;
 
 
 
@@ -49,7 +50,7 @@ public:
 
 public:
 	// Add a message to the list along with its level of importance.
-	static void Add(const Message &message);
+	static void Add(const Message &message, const Substitutor *substitutor = nullptr);
 
 	// Get the messages for the given game step. Any messages that are too old
 	// will be culled out, and new ones that have just been added will have

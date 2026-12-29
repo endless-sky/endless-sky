@@ -1441,6 +1441,10 @@ tip "shipyard: r"
 tip "shipyard: u"
 	`Sell the hulls of the selected ships, but retain the outfits in storage.`
 
+tip "shipyard: k"
+	`Toggle the parked status of the selected ships. Parked ships won't depart the planet with you and you won't need to pay crew salaries for them. You cannot park your flagship.`
+	`The shortcut for this button can also be used in the outfitter.`
+
 
 
 # Flight checks:
@@ -1671,8 +1675,17 @@ tip "Show CPU / GPU load"
 tip "Render motion blur"
 	`Toggle whether motion blur is rendered for all moving objects.`
 
+tip "Levels of detail"
+	`Controls the number of levels of detail that the game loads for image assets. Only has an effect if you have the high DPI plugin installed, or are using plugins with high DPI assets.`
+	`(Requires a game restart when changed to take full effect.)`
+	`- "1": The game only loads one level of detail for all sprites. If high DPI resolution assets are present, then only they will be loaded for a particular sprite.`
+	`- "2": The game loads both the normal resolution and high DPI resolution, then swaps between them based on the zoom level. This can result in improved visual fidelity for assets when zoomed out, but requires more VRAM to keep both levels of detail loaded at once.`
+
 tip "Reduce large graphics"
-	`Reduce the size of very large (images with >= 1 million pixels) or all graphics to half their dimensions. UI sprites are excluded. (Not recommended for high-resolution displays, but may be used to free up memory. Requires game restart.)`
+	`Cut the resolution of certain sprites in half. UI sprites are excluded. Not recommended for high-resolution displays, but may be used to free up memory.`
+	`(Requires a game restart when changed.)`
+	`- "largest only": only alter sprites with >= 1 million pixels.`
+	`- "all": alter all sprites.`
 
 tip "Draw background haze"
 	`Draw the background haze when in flight.`
@@ -1714,7 +1727,8 @@ tip "Cloaked ship outlines"
 	`- "fast": simply shifts the ship to being red.`
 
 tip "Texture filtering"
-	`Choose the interpolation method used when sampling textures. (Requires game restart.)`
+	`Choose the interpolation method used when sampling textures.`
+	`(Requires a game restart when changed.)`
 	`- "linear": produces a smoother, fuzzier image.`
 	`- "nearest": produces a sharper, blockier image`
 

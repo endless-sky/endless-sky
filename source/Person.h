@@ -29,6 +29,7 @@ class FormationPattern;
 class Government;
 class Ship;
 class ShipEvent;
+class Sprite;
 class System;
 
 
@@ -70,6 +71,8 @@ public:
 	// the event doesn't target this person.
 	bool Do(const ShipEvent &event);
 
+	const std::set<const Sprite *> &WorldAssets() const;
+
 
 private:
 	bool isLoaded = false;
@@ -89,4 +92,8 @@ private:
 	const Government *government = nullptr;
 	Personality personality;
 	Phrase hail;
+
+	// Persons can't gain new ships after they've been initialized, so they can
+	// cache the set of sprites that they use.
+	mutable std::set<const Sprite *> assets;
 };

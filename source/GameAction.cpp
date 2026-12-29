@@ -29,6 +29,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Random.h"
 #include "Ship.h"
 #include "image/SpriteLoadManager.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "UI.h"
 
@@ -560,8 +561,9 @@ void GameAction::Do(PlayerInfo &player, UI *ui, const Mission *caller) const
 			Audio::PlayMusic(music.value());
 	}
 
-	for(const auto &msg : messages)
-		Messages::Add(*msg);
+	Substitutor substitutor(&player);
+	for(const ExclusiveItem<Message> &msg : messages)
+		Messages::Add(*msg, &substitutor);
 
 	// Check if applying the conditions changes the player's reputations.
 	conditions.Apply();
@@ -569,7 +571,7 @@ void GameAction::Do(PlayerInfo &player, UI *ui, const Mission *caller) const
 
 
 
-GameAction GameAction::Instantiate(map<string, string> &subs, int jumps, int payload) const
+GameAction GameAction::Instantiate(Substitutor &substitutor, int jumps, int payload) const
 {
 	GameAction result;
 	result.isEmpty = isEmpty;
@@ -584,25 +586,25 @@ GameAction GameAction::Instantiate(map<string, string> &subs, int jumps, int pay
 	}
 
 	for(auto &&it : giftShips)
-		result.giftShips.push_back(it.Instantiate(subs));
+		result.giftShips.push_back(it.Instantiate(substitutor));
 	result.giftOutfits = giftOutfits;
 
 	result.music = music;
 
 	result.payment = payment + (jumps + 1) * payload * paymentMultiplier;
 	if(result.payment)
-		subs["<payment>"] = Format::CreditString(abs(result.payment));
+		substitutor.Add("<payment>", Format::CreditString(abs(result.payment)));
 
 	result.fine = fine;
 	if(result.fine)
-		subs["<fine>"] = Format::CreditString(result.fine);
+		substitutor.Add("<fine>", Format::CreditString(result.fine));
 
 	result.debt = debt;
 
-	result.logEntries = logEntries.Instantiate(subs);
+	result.logEntries = logEntries.Instantiate(substitutor);
 	for(const auto &[category, headings] : specialLogEntries)
 		for(const auto &[heading, specialLogEntry] : headings)
-			result.specialLogEntries[category][heading] = specialLogEntry.Instantiate(subs);
+			result.specialLogEntries[category][heading] = specialLogEntry.Instantiate(substitutor);
 	result.specialLogClear = specialLogClear;
 
 	result.fail = fail;
@@ -613,7 +615,7 @@ GameAction GameAction::Instantiate(map<string, string> &subs, int jumps, int pay
 		if(it->IsPhrase())
 			result.messages.push_back(it);
 		else
-			result.messages.push_back(ExclusiveItem<Message>{{it->Text(subs), it->GetCategory()}});
+			result.messages.push_back(ExclusiveItem<Message>{{it->Text(substitutor), it->GetCategory()}});
 	}
 
 	result.conditions = conditions;
@@ -623,7 +625,7 @@ GameAction GameAction::Instantiate(map<string, string> &subs, int jumps, int pay
 	result.unmark = unmark;
 	result.unmarkOther = unmarkOther;
 	for(const auto &[planet, details] : grantClearance)
-		result.grantClearance[planet] = make_pair(details.first, Format::Replace(details.second, subs));
+		result.grantClearance[planet] = make_pair(details.first, substitutor.Expand(details.second));
 	result.revokeClearance = revokeClearance;
 
 	return result;

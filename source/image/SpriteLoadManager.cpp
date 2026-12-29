@@ -17,7 +17,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "../Drawable.h"
 #include "ImageSet.h"
-#include "../Preferences.h"
 #include "Sprite.h"
 #include "SpriteSet.h"
 #include "../TaskQueue.h"
@@ -43,27 +42,38 @@ namespace {
 	mutex imageQueueMutex;
 	queue<shared_ptr<ImageSet>> imageQueue;
 
-	// The root folders (starting from the images folder) that use deferred loading.
-	set<string> deferredFolders;
+	// The root folders (starting from the images folder) that contain images that
+	// remain loaded at all times, as opposed to using deferred loading.
+	// These are all UI-related, and past tests to defer their loading didn't result in a good experience.
+	// Either we would have to add a pause whenever the player tries to open certain panels to load in the assets, or
+	// the assets would noticeably pop in upon opening the panel. Many of these images are constantly being used as
+	// well, so deferring their loading to later would only reduce the VRAM footprint once the game is freshly loaded.
+	// Long term, we want most of the UI to be shader-based anyway, leaving very few sprites
+	// that need to be constantly in VRAM.
+	set<string> persistentFolders = {"_menu", "font", "label", "map", "ui"};
 	// The sprites that use deferred loading.
 	map<const Sprite *, shared_ptr<ImageSet>> deferred;
 	// Up to 20 landscape images will be preloaded at a time, with the oldest being culled to make room for new ones.
 	constexpr int LANDSCAPE_LIMIT = 20;
-	map<const Sprite *, int> preloadedLandscapes;
-	// Stellar objects and thumbnails remain loaded for up to 100 in-game days before they're culled. This prevents
-	// us from repeatedly reloading sprites that the player is frequently encountering.
+	map<const Sprite *, int> loadedLandscapes;
+	// System assets, thumbnails, and other assets remain loaded for up to 100 in-game days before they're culled.
+	// This prevents us from repeatedly reloading sprites that the player is frequently encountering.
+	// These are split into multiple different maps in case we decide to give then differing cull times.
 	constexpr int DAY_LIMIT = 100;
-	map<const Sprite *, int> loadedStellarObjects;
+	map<const Sprite *, int> loadedSystemAssets;
 	map<const Sprite *, int> loadedThumbnails;
+	map<const Sprite *, int> loadedMiscAssets;
 	// Scenes remain loaded for only one in-game day before they're culled, as they are not commonly requested.
 	// Most scenes are only ever used in a single conversation, for example.
 	set<const Sprite *> loadedScenes;
 	// Missions and events can add new sprites to the player's current area that may need to be loaded.
-	// The code that makes these changes may not have access to the TaskQueue in UI, so they
-	// instead send a message to the SpriteLoadManager to tell the current Panel to recheck which
+	// The code that makes these changes can set these flags to inform the current Panel to recheck which
 	// sprites should be loaded.
 	bool recheckThumbnails = false;
 	bool recheckStellarObjects = false;
+	// All deferred async loading occurs through this queue.
+	// Blocked loads can be handled by other TaskQueues.
+	TaskQueue loadingQueue;
 
 	// Determine whether the given path or name is for a sprite whose loading
 	// should be deferred until needed.
@@ -72,10 +82,11 @@ namespace {
 		if(path.empty())
 			return false;
 		filesystem::path pathStart = *path.begin();
-		return deferredFolders.contains(pathStart.string());
+		return !persistentFolders.contains(pathStart.string());
 	}
 
-	// Loads a sprite and queues it for upload to the GPU.
+	// Unload a sprite from the GPU, as it is no longer in use or
+	// hasn't been seen for a while.
 	void UnloadSprite(TaskQueue &queue, const Sprite *sprite)
 	{
 		// Don't unload sprites if they were never uploaded to begin with.
@@ -172,13 +183,6 @@ void SpriteLoadManager::PreventSpriteUpload()
 
 
 
-void SpriteLoadManager::FindDeferredFolders()
-{
-	deferredFolders = {"land", "thumbnail", "outfit", "scene", "star", "planet"};
-}
-
-
-
 double SpriteLoadManager::Progress()
 {
 	double spriteProgress = 0.;
@@ -190,6 +194,13 @@ double SpriteLoadManager::Progress()
 			spriteProgress = static_cast<double>(spritesLoaded) / totalSprites;
 	}
 	return spriteProgress;
+}
+
+
+
+TaskQueue &SpriteLoadManager::LoadingQueue()
+{
+	return loadingQueue;
 }
 
 
@@ -209,18 +220,27 @@ bool SpriteLoadManager::IsDeferred(const Sprite *sprite)
 
 
 
-void SpriteLoadManager::LoadDeferred(TaskQueue &queue, const Drawable &drawable)
+void SpriteLoadManager::LoadDeferred(const Drawable &drawable)
 {
-	LoadDeferred(queue, drawable.GetSprite());
+	LoadDeferred(drawable.GetSprite());
+}
+
+
+
+void SpriteLoadManager::LoadDeferred(const Sprite *sprite)
+{
+	LoadDeferred(loadingQueue, sprite);
 }
 
 
 
 void SpriteLoadManager::LoadDeferred(TaskQueue &queue, const Sprite *sprite)
 {
+	if(!sprite)
+		return;
 	// Make sure this sprite actually is one that uses deferred loading.
 	auto dit = deferred.find(sprite);
-	if(!sprite || dit == deferred.end())
+	if(dit == deferred.end())
 		return;
 
 	const string &name = sprite->Name();
@@ -229,23 +249,26 @@ void SpriteLoadManager::LoadDeferred(TaskQueue &queue, const Sprite *sprite)
 		LoadLandscape(queue, sprite, image);
 	else if(name.starts_with("thumbnail/") || name.starts_with("outfit/"))
 		LoadThumbnail(queue, sprite, image);
-	else if(name.starts_with("star/") || name.starts_with("planet/"))
-		LoadStellarObject(queue, sprite, image);
+	else if(name.starts_with("star/") || name.starts_with("planet/") || name.starts_with("asteroid/")
+			|| name.starts_with("haze/"))
+		LoadSystemAsset(queue, sprite, image);
 	else if(name.starts_with("scene/"))
 		LoadScene(queue, sprite, image);
+	else
+		LoadMiscAsset(queue, sprite, image);
 }
 
 
 
-void SpriteLoadManager::CullOldImages(TaskQueue &queue)
+void SpriteLoadManager::CullOldImages()
 {
-	auto Cull = [&queue](map<const Sprite *, int> &loadedSprites) -> void {
+	auto Cull = [](map<const Sprite *, int> &loadedSprites) -> void {
 		for(auto it = loadedSprites.begin(); it != loadedSprites.end(); )
 		{
 			++it->second;
 			if(it->second >= DAY_LIMIT)
 			{
-				UnloadSprite(queue, it->first);
+				UnloadSprite(loadingQueue, it->first);
 				it = loadedSprites.erase(it);
 			}
 			else
@@ -253,11 +276,12 @@ void SpriteLoadManager::CullOldImages(TaskQueue &queue)
 		}
 	};
 
-	Cull(loadedStellarObjects);
+	Cull(loadedSystemAssets);
 	Cull(loadedThumbnails);
+	Cull(loadedMiscAssets);
 
 	for(const Sprite *sprite : loadedScenes)
-		UnloadSprite(queue, sprite);
+		UnloadSprite(loadingQueue, sprite);
 	loadedScenes.clear();
 }
 
@@ -272,7 +296,6 @@ void SpriteLoadManager::SetRecheckThumbnails()
 
 bool SpriteLoadManager::RecheckThumbnails()
 {
-
 	bool ret = recheckThumbnails;
 	recheckThumbnails = false;
 	return ret;
@@ -301,10 +324,10 @@ void SpriteLoadManager::LoadLandscape(TaskQueue &queue, const Sprite *sprite, co
 	// If this sprite is one of the currently loaded ones, there is no need to
 	// load it again. But, make note of the fact that it is the most recently
 	// asked-for sprite.
-	map<const Sprite *, int>::iterator pit = preloadedLandscapes.find(sprite);
-	if(pit != preloadedLandscapes.end())
+	map<const Sprite *, int>::iterator pit = loadedLandscapes.find(sprite);
+	if(pit != loadedLandscapes.end())
 	{
-		for(auto &lastSeen : preloadedLandscapes | views::values)
+		for(auto &lastSeen : loadedLandscapes | views::values)
 			if(lastSeen < pit->second)
 				++lastSeen;
 
@@ -315,35 +338,35 @@ void SpriteLoadManager::LoadLandscape(TaskQueue &queue, const Sprite *sprite, co
 	// This sprite is not currently preloaded. Check to see whether we already
 	// have the maximum number of sprites loaded, in which case the oldest one
 	// must be unloaded to make room for this one.
-	pit = preloadedLandscapes.begin();
-	while(pit != preloadedLandscapes.end())
+	pit = loadedLandscapes.begin();
+	while(pit != loadedLandscapes.end())
 	{
 		++pit->second;
 		if(pit->second >= LANDSCAPE_LIMIT)
 		{
 			UnloadSprite(queue, pit->first);
-			pit = preloadedLandscapes.erase(pit);
+			pit = loadedLandscapes.erase(pit);
 		}
 		else
 			++pit;
 	}
 
 	// Now, load all the files for this sprite.
-	preloadedLandscapes[sprite] = 0;
+	loadedLandscapes[sprite] = 0;
 	LoadSprite(queue, image);
 }
 
 
 
-void SpriteLoadManager::LoadStellarObject(TaskQueue &queue, const Sprite *sprite, const shared_ptr<ImageSet> &image)
+void SpriteLoadManager::LoadSystemAsset(TaskQueue &queue, const Sprite *sprite, const shared_ptr<ImageSet> &image)
 {
-	map<const Sprite *, int>::iterator it = loadedStellarObjects.find(sprite);
-	if(it != loadedStellarObjects.end())
+	map<const Sprite *, int>::iterator it = loadedSystemAssets.find(sprite);
+	if(it != loadedSystemAssets.end())
 	{
 		it->second = 0;
 		return;
 	}
-	loadedStellarObjects[sprite] = 0;
+	loadedSystemAssets[sprite] = 0;
 	LoadSprite(queue, image);
 }
 
@@ -368,5 +391,19 @@ void SpriteLoadManager::LoadScene(TaskQueue &queue, const Sprite *sprite, const 
 	if(!loadedScenes.insert(sprite).second)
 		return;
 
+	LoadSprite(queue, image);
+}
+
+
+
+void SpriteLoadManager::LoadMiscAsset(TaskQueue &queue, const Sprite *sprite, const shared_ptr<ImageSet> &image)
+{
+	map<const Sprite *, int>::iterator it = loadedMiscAssets.find(sprite);
+	if(it != loadedMiscAssets.end())
+	{
+		it->second = 0;
+		return;
+	}
+	loadedMiscAssets[sprite] = 0;
 	LoadSprite(queue, image);
 }

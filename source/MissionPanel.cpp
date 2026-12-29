@@ -39,6 +39,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Screen.h"
 #include "Ship.h"
 #include "image/Sprite.h"
+#include "image/SpriteLoadManager.h"
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"
 #include "System.h"
@@ -203,8 +204,8 @@ void MissionPanel::Step()
 		GetUI().Pop(this);
 
 	if(GetUI().IsTop(this) && player.GetPlanet() && player.GetDate() >= player.StartData().GetDate() + 12)
-		DoHelp("map advanced");
-	DoHelp("jobs");
+		DoHelp("map advanced", player);
+	DoHelp("jobs", player);
 
 	if(GetUI().IsTop(this) && !fromMission)
 	{
@@ -221,6 +222,8 @@ void MissionPanel::Step()
 			CenterOnSystem(specialSystem ? specialSystem : player.GetSystem());
 
 			mission->Do(Mission::OFFER, player, &GetUI());
+			for(const Sprite *sprite : mission->WorldAssets())
+				SpriteLoadManager::LoadDeferred(sprite);
 		}
 		else
 		{
@@ -323,8 +326,8 @@ bool MissionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, 
 	if(command.Has(Command::HELP))
 	{
 		sound = UI::UISound::NONE;
-		DoHelp("jobs", true);
-		DoHelp("map advanced", true);
+		DoHelp("jobs", player, true);
+		DoHelp("map advanced", player, true);
 	}
 	else if(key == 'a' && CanAccept())
 	{
@@ -951,6 +954,7 @@ void MissionPanel::DrawMissionInfo()
 	missionInterface->Draw(info, this);
 
 	// If a mission is selected, draw its descriptive text.
+	Substitutor substitutor(&player);
 	if(availableIt != available.end())
 	{
 		if(!descriptionVisible)
@@ -958,7 +962,7 @@ void MissionPanel::DrawMissionInfo()
 			AddChild(description);
 			descriptionVisible = true;
 		}
-		description->SetText(availableIt->Description());
+		description->SetText(substitutor.Expand(availableIt->Description()));
 	}
 	else if(acceptedIt != accepted.end())
 	{
@@ -967,7 +971,7 @@ void MissionPanel::DrawMissionInfo()
 			AddChild(description);
 			descriptionVisible = true;
 		}
-		description->SetText(acceptedIt->Description());
+		description->SetText(substitutor.Expand(acceptedIt->Description()));
 	}
 	else if(descriptionVisible)
 	{
