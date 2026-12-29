@@ -16,6 +16,7 @@
 import glob
 import os.path
 import sys
+from typing import Any
 
 import regex as re
 import json
@@ -168,7 +169,7 @@ def print_config_help():
 # Parameters:
 # config_file: the (string) pathname of the config file
 # Returns: The config file as a dict, or none if it cannot be loaded
-def load_config(config_file):
+def load_config(config_file) -> dict[str, Any] | None:
 	try:
 		return json.load(open(config_file, "r"))
 	except Exception as e:
@@ -397,16 +398,18 @@ def check_with_regex(check_group, contents, auto_correct, config):
 # exclude_comments: whether to exclude comments
 # exclude_keywords: whether to exclude keyword lines
 # Return value: the entries of 'contents' that contain text
-def find_text_lines(contents, config, excluded_nodes, exclude_comments, exclude_keywords):
+def find_text_lines(contents: list[str], config: dict[str, Any], excluded_nodes: list[str], exclude_comments: bool, exclude_keywords: bool):
 	new_contents = []
 
-	indent = config["indentation"]
-	is_word = False
-	word_indent_level = 0
+	indent: str = config["indentation"]
+	is_word: bool = False
+	word_indent_level: int = 0
 
 	for line in contents:
-		if ('#' in line and exclude_comments):
-			line = line.split("#")[0].strip()
+		if '#' in line and exclude_comments:
+			# The # character only indicates a comment if it's not contained within backticks.
+			if line[0:line.find("#")].count("`") % 2 == 0:
+				line = line.split("#")[0].strip()
 		if line == "" or line.isspace():
 			new_contents.append(None)
 			# Comment or empty line
@@ -454,7 +457,7 @@ def rewrite(file, contents, config):
 # auto_correct: whether to attempt to correct the issue
 # config: the script configuration rules. This is the 'rules' object of the original configuration.
 # Return value: a CheckResult
-def check_content_style(file, auto_correct, config):
+def check_content_style(file: str, auto_correct: bool, config: dict[str, Any]):
 	fixed_errors = []
 	fixed_warnings = []
 
@@ -467,9 +470,8 @@ def check_content_style(file, auto_correct, config):
 		rewrite(file, issues.new_file_contents, config)
 
 	while True:
-		f = open(file, "r", newline='')
-		contents = f.readlines()
-		f.close()
+		with open(file, "r", newline='') as f:
+			contents: list[str] = f.readlines()
 
 		# Empty file
 		if not contents:
@@ -498,9 +500,9 @@ def check_content_style(file, auto_correct, config):
 			continue
 
 		for check_group in config["regexChecks"]:
-			excluded_nodes = [] if "excludedNodes" not in check_group else check_group["excludedNodes"]
-			exclude_comments = True if "excludeComments" not in check_group else check_group["excludeComments"]
-			exclude_keywords = True if "excludeKeywords" not in check_group else check_group["excludeKeywords"]
+			excluded_nodes: list[str] = [] if "excludedNodes" not in check_group else check_group["excludedNodes"]
+			exclude_comments: bool = True if "excludeComments" not in check_group else check_group["excludeComments"]
+			exclude_keywords: bool = True if "excludeKeywords" not in check_group else check_group["excludeKeywords"]
 
 			restricted_contents = find_text_lines(contents, config, excluded_nodes, exclude_comments, exclude_keywords)
 			issues.combine_with(check_with_regex(check_group, restricted_contents, auto_correct, config))
@@ -569,15 +571,15 @@ def print_result(fixed_errors, fixed_warnings, errors, warnings):
 
 
 if __name__ == '__main__':
-	auto_correct = False
-	format_file = "./utils/contentStyle.json"
-	recursive = True
-	add_files = True
+	auto_correct: bool = False
+	format_file: str = "./utils/contentStyle.json"
+	recursive: bool = True
+	add_files: bool = True
 	# Processing command line arguments.
 	# The --files option is processed later.
-	resume_index = 1
+	resume_index: int = 1
 	for i in range(1, len(sys.argv)):
-		arg = sys.argv[i]
+		arg: str = sys.argv[i]
 		if arg == "-h" or arg == "--help":
 			print_help()
 			exit(0)
@@ -607,7 +609,7 @@ if __name__ == '__main__':
 			print("Unknown option '" + sys.argv[i] + "'")
 			exit(3)
 	# loading config file
-	config = load_config(format_file)
+	config: dict[str, Any] | None = load_config(format_file)
 	if config is None:
 		exit(2)
 
@@ -618,7 +620,7 @@ if __name__ == '__main__':
 		config["dataRoots"] = sys.argv[resume_index:]
 
 	# Listing data files
-	data_files = []
+	data_files: list[str] = []
 	for root in config["dataRoots"]:
 		# Adds all listed paths if:
 		# - it's a file, and
