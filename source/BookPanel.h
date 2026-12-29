@@ -52,13 +52,11 @@ protected:
 	virtual bool Drag(double dx, double dy) override;
 	virtual bool Scroll(double dx, double dy) override;
 
-	void SelectEntry(const BookEntry *entry);
-
 
 private:
 	class Entry {
 	public:
-		Entry(const std::string &heading, const BookEntry &body);
+		Entry(const std::string &heading, const BookEntry &body) : heading(heading), body(body) {}
 
 		std::string heading;
 		const BookEntry &body;
@@ -87,10 +85,10 @@ private:
 private:
 	// Shared initialization logic between constructors.
 	void Init();
-
-	std::vector<Selection> AvailableSelections(bool visibleOnly = true) const;
-
 	int TotalWidth() const;
+
+	void SelectEntry(const BookEntry *entry);
+	std::vector<Selection> AvailableSelections(bool visibleOnly = true) const;
 
 
 private:

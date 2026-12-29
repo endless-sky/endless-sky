@@ -403,15 +403,6 @@ bool BookPanel::Scroll(double dx, double dy)
 
 
 
-void BookPanel::SelectEntry(const BookEntry *entry)
-{
-	selectedEntry = entry;
-	if(entryCallback)
-		entryCallback(selectedEntry);
-}
-
-
-
 void BookPanel::Init()
 {
 	SetInterruptible(false);
@@ -436,9 +427,18 @@ void BookPanel::Init()
 
 
 
-BookPanel::Entry::Entry(const string &heading, const BookEntry &body)
-	: heading(heading), body(body)
+int BookPanel::TotalWidth() const
 {
+	return sidebarWidth + textWidth;
+}
+
+
+
+void BookPanel::SelectEntry(const BookEntry *entry)
+{
+	selectedEntry = entry;
+	if(entryCallback)
+		entryCallback(selectedEntry);
 }
 
 
@@ -465,11 +465,4 @@ vector<pair<string, string>> BookPanel::AvailableSelections(bool visibleOnly) co
 			selections.emplace_back(name, isOverlay ? section.back().first : section.front().first);
 	}
 	return selections;
-}
-
-
-
-int BookPanel::TotalWidth() const
-{
-	return sidebarWidth + textWidth;
 }
