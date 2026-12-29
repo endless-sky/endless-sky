@@ -772,6 +772,13 @@ void UniverseObjects::LoadFile(const filesystem::path &path, const PlayerInfo &p
 				*alias = ConditionAlias();
 			alias->Load(node, playerConditions);
 		}
+		else if(key == "announcement" && hasValue)
+		{
+			Announcement *alias = announcements.Get(node.Token(1));
+			if(overwrite)
+				*alias = Announcement();
+			alias->Load(node, globalConditions);
+		}
 		else
 			node.PrintTrace("Skipping unrecognized root object:");
 		// Overwrite mode is only good for one node at a time.

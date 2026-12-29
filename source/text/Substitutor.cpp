@@ -387,15 +387,11 @@ string Substitutor::Expand(const string &text) const
 	// Conditions can't contain nested substitutions, but a substitution could
 	// contain a condition, so do them last.
 	string message = Substitutor::Replace(Substitutor::ExpandPhrases(text), subs);
-	if(player)
+	const ConditionsStore &conditions = player ? player->Conditions() : GameData::GlobalConditions();
+	return Substitutor::ExpandConditions(message, [&conditions](const string &name) -> int64_t
 	{
-		const ConditionsStore &conditions = player->Conditions();
-		return Substitutor::ExpandConditions(message, [&conditions](const string &name) -> int64_t
-		{
-			return conditions.Get(name);
-		});
-	}
-	return message;
+		return conditions.Get(name);
+	});
 }
 
 

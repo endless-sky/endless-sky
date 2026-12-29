@@ -20,6 +20,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <string>
 #include <vector>
 
+class Announcement;
 class Interface;
 class PlayerInfo;
 class UI;
@@ -64,4 +65,6 @@ private:
 	std::vector<std::string> credits;
 	int scroll = 0;
 	bool scrollingPaused = false;
+
+	const Announcement *popup = nullptr;
 };

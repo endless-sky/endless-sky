@@ -25,6 +25,8 @@ target_sources(EndlessSkyLib PRIVATE
 	Angle.cpp
 	Angle.h
 	Animate.h
+	Announcement.cpp
+	Announcement.h
 	Armament.cpp
 	Armament.h
 	AsteroidField.cpp
@@ -204,6 +206,8 @@ target_sources(EndlessSkyLib PRIVATE
 	MapShipyardPanel.h
 	BookEntry.cpp
 	BookEntry.h
+	BookPanel.cpp
+	BookPanel.h
 	MenuAnimationPanel.cpp
 	MenuAnimationPanel.h
 	MenuPanel.cpp
