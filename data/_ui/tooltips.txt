@@ -1677,13 +1677,13 @@ tip "Render motion blur"
 
 tip "Levels of detail"
 	`Controls the number of levels of detail that the game loads for image assets. Only has an effect if you have the high DPI plugin installed, or are using plugins with high DPI assets.`
-	`(Requires a game restart to take full effect.)`
+	`(Requires a game restart when changed to take full effect.)`
 	`- "1": The game only loads one level of detail for all sprites. If high DPI resolution assets are present, then only they will be loaded for a particular sprite.`
 	`- "2": The game loads both the normal resolution and high DPI resolution, then swaps between them based on the zoom level. This can result in improved visual fidelity for assets when zoomed out, but requires more VRAM to keep both levels of detail loaded at once.`
 
 tip "Reduce large graphics"
 	`Cut the resolution of certain sprites in half. UI sprites are excluded. Not recommended for high-resolution displays, but may be used to free up memory.`
-	`(Requires game restart when changed.)`
+	`(Requires a game restart when changed.)`
 	`- "largest only": only alter sprites with >= 1 million pixels.`
 	`- "all": alter all sprites.`
 
@@ -1728,7 +1728,7 @@ tip "Cloaked ship outlines"
 
 tip "Texture filtering"
 	`Choose the interpolation method used when sampling textures.`
-	`(Requires game restart when changed.)`
+	`(Requires a game restart when changed.)`
 	`- "linear": produces a smoother, fuzzier image.`
 	`- "nearest": produces a sharper, blockier image`
 
