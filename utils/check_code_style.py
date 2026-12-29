@@ -681,11 +681,17 @@ def check_std_namespace(sanitized_lines: list[str], file_path: str) -> tuple[lis
 	errors: list[Error] = []
 	warnings: list[Warning] = []
 
-	# The std:: prefix may only be used with the following:
-	permitted_prefixed: set[str] = {"move", "isnan", "isinf", "as_const", "get", "greater", "divides", "div", "stoull",
-		"copy_n", "exchange", "begin", "end", "strftime", "chrono", "atomic", "monostate", "nullopt"
+	# These lists are open to change. The prohibited list contains standard classes/functions that are strictly
+	# prohibited from having the std:: prefix when used in a .cpp file. The required list are things that strictly
+	# require the prefix. We flag uses of std:: that aren't in either of these lists as a warning, and aren't detecting
+	# uses of standard library classes/functions outside of this.
+	prohibit_prefixed: set[str] = {
+		"string", "list", "vector", "set", "map", "shared_ptr", "make_shared", "chrono", "filesystem", "begin", "end",
+		"min", "max", "clamp",
 	}
-	# This list is open to change.
+	require_prefixed: set[str] = {"move", "isnan", "isinf", "as_const", "get", "greater", "divides", "div", "stoull",
+		"copy_n", "exchange", "strftime", "atomic", "monostate", "nullopt",
+	}
 
 	needs_namespace: bool = False
 	has_namespace: bool = False
@@ -700,10 +706,21 @@ def check_std_namespace(sanitized_lines: list[str], file_path: str) -> tuple[lis
 		if not has_namespace and line == "using namespace std;":
 			has_namespace = True
 			continue
-		matches: list[str] = re.findall(r"[^a-zA-Z]std::(\w+)", line)
+		# First look for uses of std:: and determine if the use is prohibited.
+		matches: list[str] = re.findall(r"\bstd::(\w+)", line)
 		for match in matches:
-			if match not in permitted_prefixed:
+			if match in prohibit_prefixed:
 				errors.append(Error(line, i, f"{match} should not be prefixed with std::"))
+			elif match not in require_prefixed:
+				errors.append(Warning(line, i, f"{match} is not a known exception to the no std:: prefix rule"))
+		# Next, search for keywords that we require the std:: prefix to be used for, but are lacking one.
+		for required in require_prefixed:
+			# These are negative lookback patterns. A use of this word is allowed to be preceded by the -> or .
+			# operators, because in that case this is a function of an object. If the word also isn't preceded by
+			# std::, then it's likely because it's missing its required prefix.
+			matches: list[str] = re.findall(r"(?<!->)(?<!\.)(?<!std::)\b" + required + r"\b", line)
+			if matches:
+				errors.append(Error(line, i, f"{required} should be prefixed with std::"))
 
 	if not has_namespace:
 		# A file without any standard library include may not be able to have a `using namespace std;` line.
@@ -728,7 +745,7 @@ if __name__ == '__main__':
 		for pattern in sys.argv[1:]:
 			files += glob.glob(pattern, recursive=True)
 	else:
-		files = glob.glob('source/**/*.cpp', recursive=True) + glob.glob('source/**/*.h', recursive=True) + glob.glob('tests/**/*.cpp', recursive=True) + glob.glob('tests/**/*.h', recursive=True)
+		files = glob.glob('../source/**/*.cpp', recursive=True) + glob.glob('../source/**/*.h', recursive=True) + glob.glob('../tests/**/*.cpp', recursive=True) + glob.glob('../tests/**/*.h', recursive=True)
 	files.sort()
 
 	for file in files:

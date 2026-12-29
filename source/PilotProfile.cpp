@@ -404,7 +404,7 @@ void PilotProfile::ApplyGamerules() const
 
 
 
-void PilotProfile::AddPlayTime(std::chrono::nanoseconds timeVal, bool isIdle)
+void PilotProfile::AddPlayTime(chrono::nanoseconds timeVal, bool isIdle)
 {
 	if(isIdle)
 		idleTime += timeVal.count() * .000000001;
