@@ -15,12 +15,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "CategoryType.h"
-#include "Set.h"
-#include "Shop.h"
-
+#include "Announcement.h"
 #include "CapacityList.h"
 #include "CategoryList.h"
+#include "CategoryType.h"
 #include "Color.h"
 #include "ConditionAlias.h"
 #include "Confusion.h"
@@ -43,8 +41,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Person.h"
 #include "Phrase.h"
 #include "Planet.h"
+#include "data_structures/Set.h"
 #include "shader/Shader.h"
 #include "Ship.h"
+#include "Shop.h"
 #include "StartConditions.h"
 #include "StellarObjectSpriteData.h"
 #include "Swizzle.h"
@@ -195,6 +195,7 @@ private:
 	Set<Wormhole> wormholes;
 	Set<Gamerules> gamerulesPresets;
 	Set<ConditionAlias> conditionAliases;
+	Set<Announcement> announcements;
 
 	// This is used for speeding up the route calculations.
 	std::set<std::string> universeWormholeRequirements;

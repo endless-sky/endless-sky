@@ -22,10 +22,18 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "image/Sprite.h"
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "text/WrappedText.h"
 
 using namespace std;
+
+
+
+BookEntry::BookEntry(const DataNode &node)
+{
+	Load(node);
+}
 
 
 
@@ -66,12 +74,19 @@ void BookEntry::Load(const DataNode &node, optional<int> startAt)
 
 
 
-void BookEntry::Add(const BookEntry &other)
+void BookEntry::Add(const BookEntry &other, const Substitutor &substitutor)
 {
 	items.insert(items.end(), other.items.begin(), other.items.end());
 	for(const Item &item : other.items)
-		if(holds_alternative<const Sprite *>(item))
+	{
+		if(holds_alternative<string>(item))
+			items.emplace_back(substitutor.Expand(std::get<string>(item)));
+		else
+		{
 			scenes.insert(std::get<const Sprite *>(item));
+			items.push_back(item);
+		}
+	}
 
 	markSystems.insert(other.markSystems.begin(), other.markSystems.end());
 	circleSystems.insert(other.circleSystems.begin(), other.circleSystems.end());
@@ -79,14 +94,14 @@ void BookEntry::Add(const BookEntry &other)
 
 
 
-BookEntry BookEntry::Instantiate(const map<string, string> &subs) const
+BookEntry BookEntry::Instantiate(const Substitutor &substitutor) const
 {
 	BookEntry newEntry;
 	for(const Item &item : items)
 	{
 		// Perform requested substitutions on the text of this node and return a new variant.
 		if(holds_alternative<string>(item))
-			newEntry.items.emplace_back(Format::Replace(std::get<string>(item), subs));
+			newEntry.items.emplace_back(substitutor.Expand(std::get<string>(item)));
 		else
 			newEntry.items.emplace_back(item);
 	}
@@ -153,16 +168,25 @@ int BookEntry::Draw(const Point &topLeft, WrappedText &wrap, const Color &color)
 	{
 		if(holds_alternative<string>(item))
 		{
-			wrap.Wrap(std::get<string>(item));
-			wrap.Draw(drawPoint, color);
-			drawPoint.Y() += wrap.Height();
+			const string &text = std::get<string>(item);
+			if(text.empty())
+				drawPoint.Y() += wrap.LineHeight();
+			else
+			{
+				wrap.Wrap(text);
+				wrap.Draw(drawPoint, color);
+				drawPoint.Y() += wrap.Height();
+			}
 		}
 		else
 		{
 			const Sprite *scene = std::get<const Sprite *>(item);
-			const Point sceneOffset(scene->Width() / 2, scene->Height() / 2);
-			SpriteShader::Draw(scene, drawPoint + sceneOffset);
-			drawPoint.Y() += scene->Height();
+			int width = scene->Width();
+			int height = scene->Height();
+			float zoom = min(1.f, static_cast<float>(wrap.WrapWidth()) / width);
+			const Point sceneOffset(width / 2, height / 2);
+			SpriteShader::Draw(scene, drawPoint + sceneOffset * zoom, zoom);
+			drawPoint.Y() += height * zoom;
 		}
 	}
 	return drawPoint.Y() - topLeft.Y();

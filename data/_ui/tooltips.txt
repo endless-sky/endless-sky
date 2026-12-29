@@ -132,44 +132,44 @@ tip "ship: drone bays:"
 
 
 ## Ship heat and energy summary fields:
-tip "ship: idle:"
+tip "ship: table: idle:"
 	`Energy and heat generated per second when this ship is idle, i.e. not firing weapons, moving, or using any other systems.`
 
-tip "ship: moving:"
+tip "ship: table: moving:"
 	`Energy consumed and heat generated per second when this ship is turning and thrusting. Includes the cost of using an afterburner if one is installed, or uses the cost of using reverse thrust if that is greater than the cost of forward thrust. This is in addition to the "idle" amount.`
 
-tip "ship: thrusting:"
+tip "ship: table: thrusting:"
 	`Energy consumed and heat generated per second when this ship is thrusting. This is in addition to the "idle" amount.`
 
-tip "ship: reversing:"
+tip "ship: table: reversing:"
 	`Energy consumed and heat generated per second when this ship is using reverse thrusters. This is in addition to the "idle" amount.`
 
-tip "ship: afterburner:"
+tip "ship: table: afterburner:"
 	`Energy consumed and heat generated per second when this ship is using its afterburner. This is in addition to the "idle" amount.`
 
-tip "ship: turning:"
+tip "ship: table: turning:"
 	`Energy consumed and heat generated per second when this ship is turning. This is in addition to the "idle" amount.`
 
-tip "ship: firing:"
+tip "ship: table: firing:"
 	`Energy consumed and heat generated per second when this ship is firing all its weapons. This is in addition to the "idle" amount. Note that weapons may consume or generate more energy or heat than this at the moment they fire, and this is the average value over time.`
 
-tip "ship: shields / hull:"
+tip "ship: table: shields / hull:"
 	`Energy consumed and heat generated per second when this ship is recharging shields and repairing its hull at the same time. This is in addition to the "idle" amount.`
 
-tip "ship: repairing hull:"
+tip "ship: table: repairing hull:"
 	`Energy consumed and heat generated per second when this ship is repairing its hull. This is in addition to the "idle" amount.`
 
-tip "ship: charging shields:"
+tip "ship: table: charging shields:"
 	`Energy consumed and heat generated per second when this ship is recharging its shields. This is in addition to the "idle" amount.`
 
-tip "ship: net change:"
+tip "ship: table: net change:"
 	`The sum of the energy consumed and heat generated per second from the above energy and heat values. Represents the worst case scenario when all possible systems are active at once.`
 
-tip "ship: capacity:"
+tip "ship: table: capacity:"
 	`Energy capacity allows a ship to temporarily draw more energy than it produces, and can be increased by installing batteries.`
 	`Heat capacity is the highest your heat generation can be without eventually causing your ship to overheat, and is influenced by the mass of the ship. If the "net change" value for heat is greater than this value, then the ship can overheat itself. Weapons with high firing heat per shot can cause you to become overheated even if "net change" is below heat capacity.`
 
-tip "ship: surge:"
+tip "ship: table: surge:"
 	`This ship lacks energy storage. Therefore, this is the greatest amount of energy that can be drawn by any of this ship's systems in a single instant, such as the energy required for a single shot of a weapon. Systems that require more than this amount of energy to activate will be unusable.`
 
 
@@ -1441,6 +1441,10 @@ tip "shipyard: r"
 tip "shipyard: u"
 	`Sell the hulls of the selected ships, but retain the outfits in storage.`
 
+tip "shipyard: k"
+	`Toggle the parked status of the selected ships. Parked ships won't depart the planet with you and you won't need to pay crew salaries for them. You cannot park your flagship.`
+	`The shortcut for this button can also be used in the outfitter.`
+
 
 
 # Flight checks:
@@ -1671,11 +1675,17 @@ tip "Show CPU / GPU load"
 tip "Render motion blur"
 	`Toggle whether motion blur is rendered for all moving objects.`
 
-tip "Reduce large graphics"
-	`Reduce the size of very large (images with >= 1 million pixels) or all graphics to half their dimensions. UI sprites are excluded. (Not recommended for high-resolution displays, but may be used to free up memory. Requires game restart.)`
+tip "Levels of detail"
+	`Controls the number of levels of detail that the game loads for image assets. Only has an effect if you have the high DPI plugin installed, or are using plugins with high DPI assets.`
+	`(Requires a game restart when changed to take full effect.)`
+	`- "1": The game only loads one level of detail for all sprites. If high DPI resolution assets are present, then only they will be loaded for a particular sprite.`
+	`- "2": The game loads both the normal resolution and high DPI resolution, then swaps between them based on the zoom level. This can result in improved visual fidelity for assets when zoomed out, but requires more VRAM to keep both levels of detail loaded at once.`
 
-tip "Defer loading images"
-	`Defer the loading of certain images so that they are loaded when they are needed instead of loading them when the game is first opened. This will result in a quicker launch time and lower VRAM usage, but you may experience pop-in as sprites are being loaded. Recommended for systems with low VRAM. (Requires game restart.)`
+tip "Reduce large graphics"
+	`Cut the resolution of certain sprites in half. UI sprites are excluded. Not recommended for high-resolution displays, but may be used to free up memory.`
+	`(Requires a game restart when changed.)`
+	`- "largest only": only alter sprites with >= 1 million pixels.`
+	`- "all": alter all sprites.`
 
 tip "Draw background haze"
 	`Draw the background haze when in flight.`
@@ -1717,7 +1727,8 @@ tip "Cloaked ship outlines"
 	`- "fast": simply shifts the ship to being red.`
 
 tip "Texture filtering"
-	`Choose the interpolation method used when sampling textures. (Requires game restart.)`
+	`Choose the interpolation method used when sampling textures.`
+	`(Requires a game restart when changed.)`
 	`- "linear": produces a smoother, fuzzier image.`
 	`- "nearest": produces a sharper, blockier image`
 
@@ -1783,6 +1794,9 @@ tip "Extra fleet status messages"
 
 tip "Control ship with mouse"
 	`If active, your flagship will always turn toward your mouse. For activating mouse turning on a key press, see the "Mouse turning (hold)" control.`
+
+tip "Control ship with orders"
+	`If active, you can select your flagship as if it were an escort and send fleet orders to it. Using normal movement commands on your flagship will cancel any active orders.`
 
 tip "Aim turrets with mouse"
 	`If active, your turrets will target your mouse position. See the "Turret aim override (hold)" keybind to toggle based on a held key.`
@@ -1910,6 +1924,9 @@ tip "Notify on destination"
 tip "Save message log"
 	`Include message logs in pilot files so they are not lost when closing the game or reloading the save file. This will increase save file sizes and may increase load times. The stored log history can be cleared from the message log panel.`
 
+tip "Announcement popups"
+	`Controls whether the main menu will automatically go to the announcements page when there are new announcements.`
+
 tip "Block screen saver"
 	`Whether your monitor should be able to dim and turn off or change to the screen saver while the game is open.`
 
@@ -2016,11 +2033,37 @@ tip "Fleet multiplier"
 tip "Lock gamerules"
 	`Controls whether gamerules can be altered after a pilot has been created. If true, the gamerules button will not appear on the main menu for this pilot. If you set this to true on an existing pilot, you will not be able to return to this menu after leaving.`
 
-tip "Fighter crossfire immunity"
-	`Controls which carried ships (fighters and drones), when disabled, will not be hit by projectiles unless they are directly targeted. Fighters and drones are fragile ships that can be difficult and/or tedious to replace for the player, so this gamerule is a means of increasing their survivability without increasing their combat effectiveness. Disabled carried ships can still be hit by explosions, whether from weapons or exploding ships.`
-	`- "none": no carried ships are affected.`
-	`- "player": only ships owned by the player are affected.`
-	`- "all": all carried ships are affected.`
+tip "Disabled only"
+	`Controls whether crossfire immunity only applies to disabled ships when the firing ship is non-carriable. If false, then ships can receive crossfire immunity from non-carriable ships whether they are disabled or not.`
+	`Crossfire is defined as a projectile collision that occurs against a ship that was not the intended target of the projectile. A ship which is immune to crossfire will therefore only receive damage from projectiles that were directly targeted at it. Note that this does not apply immunity to explosions that happen near a ship.`
+	`Projectiles that were fired at a ship prior to it being disabled will lose their targeting and collision with the ship if it is disabled while the projectile is in flight and the ship is protected by crossfire immunity.`
+
+tip "Disabled only (fighters)"
+	`Controls whether crossfire immunity only applies to disabled ships when the firing ship is carriable. If false, then ships can receive crossfire immunity from carriable ships whether they are disabled or not.`
+
+tip "Can't receive"
+	`Controls which non-carriable ships are prevented from receiving crossfire collisions.`
+	`- "none": all ships can receive crossfire.`
+	`- "player": player-owned ships are immune to crossfire.`
+	`- "all": all ships are immune to crossfire.`
+
+tip "Can't receive (fighters)"
+	`Controls which carriable ships (fighters and drones) are prevented from receiving crossfire collisions.`
+	`- "none": all fighters can receive crossfire.`
+	`- "player": player-owned fighters are immune to crossfire.`
+	`- "all": all fighters are immune to crossfire.`
+
+tip "Can't create"
+	`Controls which non-carriable ships are prevented from creating crossfire collisions.`
+	`- "none": all ships are capable of creating crossfire.`
+	`- "player": only the player's ships can't create crossfire.`
+	`- "all": all ships are prevented from creating crossfire.`
+
+tip "Can't create (fighters)"
+	`Controls which carriable ships (fighters and drones) are prevented from creating crossfire collisions.`
+	`- "none": all fighters are capable of creating crossfire.`
+	`- "player": only the player's fighters can't create crossfire.`
+	`- "all": all fighters are prevented from creating crossfire.`
 
 tip "Universal ammo stocking"
 	`Controls whether the ammo for most secondary weapons that you have installed or in your cargo will be available for purchase at any outfitter, even if that outfitter does not normally sell ammo of that type. The description of each secondary weapon will indicate whether it can be restocked anywhere when this rule is true.`

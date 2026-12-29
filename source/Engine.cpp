@@ -66,6 +66,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "shader/SpriteShader.h"
 #include "shader/StarField.h"
 #include "StellarObject.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "SystemEntry.h"
 #include "test/Test.h"
@@ -207,17 +208,15 @@ Engine::Engine(PlayerInfo &player)
 	if(!player.IsLoaded() || !player.GetSystem())
 		return;
 
-	// Preload any landscapes and objects for this system.
-	for(const StellarObject &object : player.GetSystem()->Objects())
-	{
-		if(!object.HasSprite())
-			continue;
-		SpriteLoadManager::LoadDeferred(queue, object.GetSprite());
-		if(object.HasValidPlanet())
-			SpriteLoadManager::LoadDeferred(queue, object.GetPlanet()->Landscape());
-	}
-	queue.Wait();
-	queue.ProcessSyncTasks();
+	// Load any objects for this system so that the player doesn't see any
+	// unloaded objects behind the planet panel. Use the Engine's TaskQueue
+	// for this so that the load is blocking.
+	for(const Sprite *sprite : player.GetSystem()->WorldAssets(true))
+		SpriteLoadManager::LoadDeferred(queue, sprite);
+	queue.FinishAllTasks();
+	// Asynchronously preload any other assets the player needs.
+	for(const Sprite *sprite : player.WorldAssets())
+		SpriteLoadManager::LoadDeferred(sprite);
 
 	// Figure out what planet the player is landed on, if any.
 	const StellarObject *playerObject = player.GetStellarObject();
@@ -258,7 +257,7 @@ Engine::~Engine()
 {
 	// Wait for any outstanding task to finish to avoid race conditions when
 	// destroying the engine.
-	queue.Wait();
+	queue.WaitForAsyncTasks();
 }
 
 
@@ -476,7 +475,7 @@ void Engine::CheckNpcSpawns()
 // Wait for the previous calculations (if any) to be done.
 void Engine::Wait()
 {
-	queue.Wait();
+	queue.WaitForAsyncTasks();
 	currentDrawBuffer = currentCalcBuffer;
 }
 
@@ -488,16 +487,11 @@ void Engine::Step(bool isActive)
 	events.swap(eventQueue);
 	eventQueue.clear();
 
-	// Process any outstanding sprites that need to be uploaded to the GPU.
-	queue.ProcessSyncTasks();
-	asyncQueue.ProcessSyncTasks();
-
 	// A recently triggered event may have caused new objects to appear in the current system.
 	// Ensure that they are loaded.
 	if(SpriteLoadManager::RecheckStellarObjects())
-		for(const StellarObject &object : player.GetSystem()->Objects())
-			if(object.HasSprite())
-				SpriteLoadManager::LoadDeferred(asyncQueue, object.GetSprite());
+		for(const Sprite *sprite : player.GetSystem()->WorldAssets())
+			SpriteLoadManager::LoadDeferred(sprite);
 
 	// The calculation thread was paused by MainPanel before calling this function, so it is safe to access things.
 	const shared_ptr<Ship> flagship = player.FlagshipPtr();
@@ -1529,23 +1523,23 @@ void Engine::EnterSystem()
 		"." : ". No inhabited planets detected."),
 		GameData::MessageCategories().Get("daily")});
 
-	// Preload landscapes and determine if the player used a wormhole.
-	// (It is allowed for a wormhole's exit point to have no sprite.)
+	// Determine if the player used a wormhole. (It is allowed for a wormhole's exit point to have no sprite.)
 	const StellarObject *usedWormhole = nullptr;
 	for(const StellarObject &object : system->Objects())
 	{
-		if(object.HasSprite())
-			SpriteLoadManager::LoadDeferred(asyncQueue, object.GetSprite());
 		if(object.HasValidPlanet())
 		{
-			SpriteLoadManager::LoadDeferred(asyncQueue, object.GetPlanet()->Landscape(true));
+			object.GetPlanet()->RandomizeLandscape();
 			if(object.GetPlanet()->IsWormhole() && !usedWormhole
 					&& flagship->Position().Distance(object.Position()) < 1.)
 				usedWormhole = &object;
 		}
 	}
+	// Load in any assets that the player needs.
+	for(const Sprite *sprite : player.WorldAssets())
+		SpriteLoadManager::LoadDeferred(sprite);
 	// Cull images that haven't been seen in a while.
-	SpriteLoadManager::CullOldImages(asyncQueue);
+	SpriteLoadManager::CullOldImages();
 
 	// Advance the positions of every StellarObject and update politics.
 	// Remove expired bribes, clearance, and grace periods from past fines.
@@ -1722,7 +1716,10 @@ void Engine::CalculateStep()
 	if(timePaused)
 	{
 		// Only process player commands and handle mouse clicks.
-		ai.MovePlayer(*player.Flagship(), activeCommands);
+		Ship &flag = *player.Flagship();
+		Command command;
+		ai.MovePlayer(flag, activeCommands, command);
+		flag.SetCommands(command);
 		activeCommands.Clear();
 		HandleMouseClicks();
 	}
@@ -1887,9 +1884,19 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
 			for(const auto &sound : jumpSounds | views::keys)
 				Audio::Play(sound, SoundCategory::JUMP);
 		// Begin loading the sprites in the next system.
-		for(const StellarObject &object : flagship->GetTargetSystem()->Objects())
-			if(object.HasSprite())
-				SpriteLoadManager::LoadDeferred(asyncQueue, object.GetSprite());
+		for(const Sprite *sprite : flagship->GetTargetSystem()->WorldAssets())
+			SpriteLoadManager::LoadDeferred(sprite);
+	}
+	else if(flagship && flagship->IsLanding() && flagship->GetTargetStellar())
+	{
+		const Wormhole *wormhole = flagship->GetTargetStellar()->GetPlanet()->GetWormhole();
+		if(wormhole)
+		{
+			// Begin loading the sprites in the next system if the player is in the process of landing on a wormhole.
+			const System &targetSystem = wormhole->WormholeDestination(*playerSystem);
+			for(const Sprite *sprite : targetSystem.WorldAssets())
+				SpriteLoadManager::LoadDeferred(sprite);
+		}
 	}
 	// Check if the flagship just entered a new system.
 	if(flagship && playerSystem != flagship->GetSystem())
@@ -2249,7 +2256,12 @@ void Engine::SendHails() const
 	shared_ptr<const Ship> source = canSend[i];
 
 	// Generate a random hail message.
-	SendMessage(source, source->GetHail(player.GetSubstitutions()));
+	Substitutor substitutor(&player);
+	substitutor.Add("<npc>", source->GivenName());
+	substitutor.Add("<npc model>", source->DisplayModelName());
+	if(source->GetGovernment())
+		substitutor.Add("<government>", source->GetGovernment()->DisplayName());
+	SendMessage(source, source->GetHail());
 }
 
 
@@ -2408,21 +2420,24 @@ void Engine::HandleMouseClicks()
 	double clickRange = 50.;
 	shared_ptr<Ship> clickTarget;
 	for(shared_ptr<Ship> &ship : ships)
-		if(ship->GetSystem() == playerSystem && &*ship != flagship && ship->IsTargetable())
+	{
+		if(ship->GetSystem() != playerSystem || !ship->IsTargetable())
+			continue;
+		if(!Preferences::Has(Preferences::CONTROL_FLAGSHIP_WITH_ORDERS) && ship.get() == flagship)
+			continue;
+		const Mask &mask = ship->GetMask(step);
+		double range = mask.Range(clickPoint - ship->Position(), ship->Facing());
+		if(range <= clickRange)
 		{
-			const Mask &mask = ship->GetMask(step);
-			double range = mask.Range(clickPoint - ship->Position(), ship->Facing());
-			if(range <= clickRange)
-			{
-				clickRange = range;
-				clickTarget = ship;
-				// If we've found an enemy within the click zone, favor
-				// targeting it rather than any other ship. Otherwise, keep
-				// checking for hits because another ship might be an enemy.
-				if(!range && ship->GetGovernment()->IsEnemy())
-					break;
-			}
+			clickRange = range;
+			clickTarget = ship;
+			// If we've found an enemy within the click zone, favor
+			// targeting it rather than any other ship. Otherwise, keep
+			// checking for hits because another ship might be an enemy.
+			if(!range && ship->GetGovernment()->IsEnemy())
+				break;
 		}
+	}
 
 	MouseButton secondaryMouseButton = isMouseTurningEnabled ? MouseButton::MIDDLE : MouseButton::RIGHT;
 	bool clickedAsteroid = false;
@@ -2447,9 +2462,10 @@ void Engine::HandleMouseClicks()
 			else
 			{
 				UI::PlaySound(UI::UISound::TARGET);
-				flagship->SetTargetShip(clickTarget);
+				flagship->SetTargetShip(clickTarget.get() == flagship ? nullptr : clickTarget);
 				if(clickTarget->IsYours())
 					player.SelectEscort(clickTarget.get(), hasShift);
+				ai.ClearFlagshipTargetOrders();
 			}
 		}
 	}
@@ -2469,6 +2485,7 @@ void Engine::HandleMouseClicks()
 				flagship->SetTargetAsteroid(minable);
 				if(mouseButton == secondaryMouseButton)
 					ai.IssueAsteroidTarget(minable);
+				ai.ClearFlagshipTargetOrders();
 			}
 		}
 	}
@@ -2486,6 +2503,7 @@ void Engine::HandleMouseClicks()
 		if(numClicks > 1)
 			flagship->SetTargetStellar(nullptr);
 		player.ClearSelectedEscorts();
+		ai.ClearFlagshipTargetOrders();
 	}
 }
 
@@ -2529,6 +2547,7 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 	// object. If the asteroid turns out to be closer than the ship, it
 	// shields the ship (unless the projectile has a blast radius).
 	vector<Collision> collisions;
+	const Ship *shooter = projectile.ParentShip().lock().get();
 	const Government *gov = projectile.GetGovernment();
 	const Weapon &weapon = projectile.GetWeapon();
 
@@ -2564,7 +2583,7 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 				// Cloaked ships and ships that aren't valid for collisions unless directly targeted are skipped over.
 				const Ship *ship = static_cast<const Ship *>(body);
 				if(body == projectile.Target() || ((!gov || gov->IsEnemy(body->GetGovernment()))
-					&& !ship->IsCloaked() && HitHelper::IsValid(ship, &weapon)))
+					&& !ship->IsCloaked() && HitHelper::IsValid(*ship, shooter, &weapon)))
 				{
 					collisions.emplace_back(nullptr, CollisionType::EXPLOSION, 0.);
 					break;
@@ -2601,10 +2620,8 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 		if(hit && collisionType == CollisionType::SHIP)
 			shipHit = static_cast<Ship *>(hit)->shared_from_this();
 
-		// If this collision was on an untargeted disabled ship, ignore it if
-		// the weapon can't hit disabled targets or the hit is on a fighter with
-		// the disabled fighter collision dodging gamerule enabled.
-		if(shipHit && !targetedHit && !HitHelper::IsValid(shipHit.get(), &weapon))
+		// If this collision was on an untargeted ship, ignore it if it has crossfire immunity.
+		if(shipHit && !targetedHit && !HitHelper::IsValid(*shipHit, shooter, &weapon))
 			continue;
 
 		// If the ship is cloaked, and phasing, then skip this ship (during this step).

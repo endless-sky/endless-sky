@@ -18,13 +18,15 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/FontSet.h"
 #include "text/Format.h"
 #include "GameData.h"
+#include "Government.h"
 #include "Interface.h"
 #include "News.h"
 #include "Planet.h"
 #include "PlayerInfo.h"
 #include "Preferences.h"
 #include "Random.h"
-#include "Screen.h"
+#include "image/SpriteLoadManager.h"
+#include "text/Substitutor.h"
 #include "TextArea.h"
 #include "UI.h"
 
@@ -33,7 +35,7 @@ using namespace std;
 
 
 SpaceportPanel::SpaceportPanel(PlayerInfo &player)
-	: player(player), port(player.GetPlanet()->GetPort())
+	: player(player), planet(*player.GetPlanet()), port(player.GetPlanet()->GetPort())
 {
 	SetTrapAllEvents(false);
 
@@ -57,15 +59,17 @@ void SpaceportPanel::UpdateNews()
 
 	// Randomly pick which portrait, if any, is to be shown. Depending on if
 	// this news has a portrait, different interface information gets filled in.
-	auto portrait = news->Portrait();
+	const Sprite *portrait = news->Portrait();
 	// Cache the randomly picked results until the next update is requested.
 	hasPortrait = portrait;
+	SpriteLoadManager::LoadDeferred(portrait);
 	newsInfo.SetSprite("portrait", portrait);
 	newsInfo.SetString("name", news->SpeakerName() + ':');
-	map<string, string> subs;
-	GameData::GetTextReplacements().Substitutions(subs);
-	player.AddPlayerSubstitutions(subs);
-	newsMessage->SetText(Format::Replace(news->Message(), subs));
+	Substitutor substitutor(&player);
+	substitutor.Add("<planet>", planet.DisplayName());
+	if(planet.GetGovernment())
+		substitutor.Add("<government>", planet.GetGovernment()->DisplayName());
+	newsMessage->SetText(substitutor.Expand(news->Message()));
 }
 
 
@@ -80,7 +84,11 @@ void SpaceportPanel::Step()
 		if(!mission)
 			mission = player.MissionToOffer(Mission::LANDING);
 		if(mission)
+		{
 			mission->Do(Mission::OFFER, player, &GetUI());
+			for(const Sprite *sprite : mission->WorldAssets())
+				SpriteLoadManager::LoadDeferred(sprite);
+		}
 		else
 			player.HandleBlockedMissions(Mission::SPACEPORT, GetUI());
 	}
@@ -95,21 +103,23 @@ void SpaceportPanel::Draw()
 
 	// The description text needs to be updated, because player conditions can be changed
 	// in the meantime, for example if the player accepts a mission on the Job Board.
-	description->SetText(port.Description().ToString());
+	Substitutor substitutor(&player);
+	substitutor.Add("<planet>", planet.DisplayName());
+	if(planet.GetGovernment())
+		substitutor.Add("<government>", planet.GetGovernment()->DisplayName());
+	description->SetText(substitutor.Expand(port.Description().ToString()));
 
 	if(port.Landscape())
 	{
 		Information info;
 		info.SetSprite("port", port.Landscape());
-		const Interface *ui = GameData::Interfaces().Get(Screen::Width() < 1280 ?
-			"spaceport (small screen)" : "spaceport");
+		const Interface *ui = GameData::Interfaces().Get("spaceport");
 		ui->Draw(info);
 	}
 
 	if(hasNews)
 	{
-		const Interface *newsUi = GameData::Interfaces().Get(Screen::Width() < 1280 ?
-			"news (small screen)" : "news");
+		const Interface *newsUi = GameData::Interfaces().Get("news");
 		newsUi->Draw(newsInfo);
 	}
 }
@@ -131,8 +141,7 @@ void SpaceportPanel::UpdateTextDisplay()
 
 void SpaceportPanel::Resize()
 {
-	const Interface *ui = GameData::Interfaces().Get(Screen::Width() < 1280 ?
-		"spaceport (small screen)" : "spaceport");
+	const Interface *ui = GameData::Interfaces().Get("spaceport");
 	description->SetRect(ui->GetBox("content"));
 
 	ResizeNewsTextArea();
@@ -158,7 +167,7 @@ void SpaceportPanel::ResizeNewsTextArea() const
 	if(!newsMessage)
 		return;
 	// TODO: Allow Interface to handle wrapped text directly.
-	const Interface *newsUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "news (small screen)" : "news");
+	const Interface *newsUi = GameData::Interfaces().Get("news");
 	Rectangle portraitWidth = newsUi->GetBox("message portrait");
 	Rectangle normalWidth = newsUi->GetBox("message");
 	newsMessage->SetRect(hasPortrait ? portraitWidth : normalWidth);

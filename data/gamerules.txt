@@ -49,8 +49,14 @@
 	"habitable arrival max" 5000
 	"fleet multiplier" 1.
 	
+	"crossfire disabled only" true
+	"crossfire carriable disabled only" true
+	"crossfire receiving immunity" "none"
+	"crossfire carriable receiving immunity" "all"
+	"crossfire creating immunity" "none"
+	"crossfire carriable creating immunity" "none"
+	
 	"lock gamerules" true
-	"disabled fighters avoid projectiles" "all"
 	"universal ammo restocking" true
 	
 	"raid fleet roll chance" 1.

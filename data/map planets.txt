@@ -6437,7 +6437,7 @@ planet Vatican
 planet Veiuye
 	attributes frozen moon uninhabited
 	landscape land/sea2
-	description `Like the other moons of the nearby gas giant, Veiuye is a frozen world. However, the surface layer of Veiyue is rather thin, and more detailed scans show large, hollow caverns beneath the exterior of the moon. These areas are abnormally warm compared to the rest of the moon and appear to be filled with oceans primarily made up of water. Strange readings come from these areas, which could possibly be due to microbial life.`
+	description `Like the other moons of the nearby gas giant, Veiuye is a frozen world. However, the surface layer of Veiuye is rather thin, and more detailed scans show large, hollow caverns beneath the exterior of the moon. These areas are abnormally warm compared to the rest of the moon and appear to be filled with oceans primarily made up of water. Strange readings come from these areas, which could possibly be due to microbial life.`
 
 planet Veliante
 	attributes ka'het uninhabited

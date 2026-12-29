@@ -18,9 +18,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Point.h"
 #include "RaidFleet.h"
 #include "RandomEvent.h"
-#include "Set.h"
+#include "data_structures/Set.h"
 #include "StellarObject.h"
-#include "WeightedList.h"
+#include "data_structures/WeightedList.h"
 
 #include <optional>
 #include <set>
@@ -192,6 +192,10 @@ public:
 	int MinimumFleetPeriod() const;
 
 	const std::vector<RaidFleet> &RaidFleets() const;
+
+	// Get the sprites referenced by this system so that they can be loaded
+	// if they aren't already.
+	std::set<const Sprite *> WorldAssets(bool onlyObjects = false) const;
 
 
 private:

@@ -44,6 +44,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ShipEvent.h"
 #include "audio/Sound.h"
 #include "image/Sprite.h"
+#include "image/SpriteSet.h"
 #include "StellarObject.h"
 #include "Swizzle.h"
 #include "System.h"
@@ -818,23 +819,21 @@ void Ship::Load(const DataNode &node, const ConditionsStore *playerConditions)
 		{
 			if(!hasExplode)
 			{
-				explosionEffects.clear();
-				explosionTotal = 0;
+				baseExplosionEffects.clear();
 				hasExplode = true;
 			}
 			int count = (child.Size() >= 3) ? child.Value(2) : 1;
-			explosionEffects[GameData::Effects().Get(child.Token(1))] += count;
-			explosionTotal += count;
+			baseExplosionEffects[GameData::Effects().Get(child.Token(1))] += count;
 		}
 		else if(key == "final explode" && hasValue)
 		{
 			if(!hasFinalExplode)
 			{
-				finalExplosions.clear();
+				baseFinalExplosions.clear();
 				hasFinalExplode = true;
 			}
 			int count = (child.Size() >= 3) ? child.Value(2) : 1;
-			finalExplosions[GameData::Effects().Get(child.Token(1))] += count;
+			baseFinalExplosions[GameData::Effects().Get(child.Token(1))] += count;
 		}
 		else if(key == "outfits")
 		{
@@ -977,13 +976,10 @@ void Ship::FinishLoading(bool isNewInstance)
 			reverseEnginePoints = base->reverseEnginePoints;
 		if(steeringEnginePoints.empty())
 			steeringEnginePoints = base->steeringEnginePoints;
-		if(explosionEffects.empty())
-		{
-			explosionEffects = base->explosionEffects;
-			explosionTotal = base->explosionTotal;
-		}
-		if(finalExplosions.empty())
-			finalExplosions = base->finalExplosions;
+		if(baseExplosionEffects.empty())
+			baseExplosionEffects = base->baseExplosionEffects;
+		if(baseFinalExplosions.empty())
+			baseFinalExplosions = base->baseFinalExplosions;
 		const bool inheritsOutfits = outfits.empty();
 		if(inheritsOutfits)
 			outfits = base->outfits;
@@ -1517,12 +1513,12 @@ void Ship::Save(DataWriter &out) const
 		using EffectElement = pair<const Effect *const, int>;
 		auto effectSort = [](const EffectElement *lhs, const EffectElement *rhs)
 			{ return lhs->first->TrueName() < rhs->first->TrueName(); };
-		WriteSorted(explosionEffects, effectSort, [&out](const EffectElement &it)
+		WriteSorted(baseExplosionEffects, effectSort, [&out](const EffectElement &it)
 		{
 			if(it.second)
 				out.Write("explode", it.first->TrueName(), it.second);
 		});
-		WriteSorted(finalExplosions, effectSort, [&out](const EffectElement &it)
+		WriteSorted(baseFinalExplosions, effectSort, [&out](const EffectElement &it)
 		{
 			if(it.second)
 				out.Write("final explode", it.first->TrueName(), it.second);
@@ -1546,6 +1542,87 @@ void Ship::Save(DataWriter &out) const
 			out.Write("parked");
 	}
 	out.EndChild();
+}
+
+
+
+set<const Sprite *> Ship::WorldAssets() const
+{
+	set<const Sprite *> assets;
+
+	// Hull assets:
+	if(GetSprite())
+		assets.insert(GetSprite());
+	for(const auto &leak : leaks)
+		assets.insert(leak.effect->GetSprite());
+	for(const auto &effect : liveEffects)
+		assets.insert(effect.effect->GetSprite());
+	for(const auto &spark : liveSparks)
+		assets.insert(spark.effect->GetSprite());
+	for(const auto &decor : decorations)
+		assets.insert(decor.sprite.GetSprite());
+	for(const auto &effect : baseExplosionEffects | views::keys)
+		assets.insert(effect->GetSprite());
+	for(const auto &effect : baseFinalExplosions | views::keys)
+		assets.insert(effect->GetSprite());
+	for(const auto &bay : bays)
+		for(const auto &effect : bay.launchEffects)
+			assets.insert(effect->GetSprite());
+	if(!bays.empty())
+		assets.insert(GameData::Effects().Get("basic launch")->GetSprite());
+
+	// Outfit assets:
+	for(const auto &flare : attributes.FlareSprites() | views::keys)
+		assets.insert(flare.GetSprite());
+	for(const auto &flare : attributes.ReverseFlareSprites() | views::keys)
+		assets.insert(flare.GetSprite());
+	for(const auto &flare : attributes.SteeringFlareSprites() | views::keys)
+		assets.insert(flare.GetSprite());
+	for(const auto &effect : attributes.AfterburnerEffects() | views::keys)
+		assets.insert(effect->GetSprite());
+	for(const auto &effect : attributes.JumpEffects() | views::keys)
+		assets.insert(effect->GetSprite());
+	if(navigation.HasJumpDrive() && attributes.JumpEffects().empty())
+		assets.insert(GameData::Effects().Get("jump drive")->GetSprite());
+	for(const auto &effect : attributes.ShipExplosions() | views::keys)
+		assets.insert(effect->GetSprite());
+	for(const auto &effect : attributes.ShipFinalExplosions() | views::keys)
+		assets.insert(effect->GetSprite());
+	for(const auto &[outfit, count] : outfits)
+	{
+		if(!count)
+			continue;
+		if(outfit->FlotsamSprite())
+			assets.insert(outfit->FlotsamSprite());
+
+		// Weapon assets:
+		const shared_ptr<const Weapon> &weapon = outfit->GetWeapon();
+		if(weapon)
+		{
+			const set<const Sprite *> &weaponSprites = weapon->WorldAssets();
+			assets.insert(weaponSprites.begin(), weaponSprites.end());
+		}
+	}
+
+	// Cargo assets:
+	for(const auto &[outfit, count] : cargo.Outfits())
+		if(count > 0 && outfit->FlotsamSprite())
+			assets.insert(outfit->FlotsamSprite());
+	assets.insert(SpriteSet::Get("effect/box"));
+
+	// Effects that any ship is capable of generating:
+	assets.insert(GameData::Effects().Get("smoke")->GetSprite());
+	assets.insert(GameData::Effects().Get("flotsam death")->GetSprite());
+	assets.insert(GameData::Effects().Get("discharge spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("corrosion spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("ion spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("burning spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("leakage spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("disruption spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("slowing spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("scramble spark")->GetSprite());
+
+	return assets;
 }
 
 
@@ -1883,6 +1960,8 @@ void Ship::Place(Point position, Point velocity, Angle angle, bool isDeparting)
 	forget = 1;
 	targetShip.reset();
 	shipToAssist.reset();
+	explosionEffects.reset();
+	finalExplosions.reset();
 	ResetConfusion();
 	if(isDeparting)
 		lingerSteps = 0;
@@ -2097,15 +2176,9 @@ void Ship::SetHailPhrase(const Phrase &phrase)
 
 
 
-string Ship::GetHail(map<string, string> &&subs) const
+string Ship::GetHail() const
 {
-	string hailStr = hail ? hail->Get() : government ? government->GetHail(isDisabled) : "";
-
-	if(hailStr.empty())
-		return hailStr;
-
-	subs["<npc>"] = GivenName();
-	return Format::Replace(hailStr, subs);
+	return hail ? hail->Get() : government ? government->GetHail(isDisabled) : "";
 }
 
 
@@ -2855,7 +2928,8 @@ void Ship::Fire(vector<Projectile> &projectiles, vector<Visual> &visuals, vector
 
 	// A ship that is about to die creates a special single-turn "projectile"
 	// representing its death explosion.
-	if(IsDestroyed() && explosionCount == explosionTotal && explosionWeapon)
+	if(IsDestroyed() && explosionWeapon && explosionEffects.has_value()
+			&& explosionCount == explosionEffects->TotalWeight())
 		projectiles.emplace_back(position, angle, explosionWeapon);
 
 	if(CannotAct(Ship::ActionType::FIRE))
@@ -3126,11 +3200,13 @@ bool Ship::CannotAct(ActionType actionType) const
 		if(!Crew())
 			return true;
 	}
+	// Disabled ships can only communicate.
 	else if(isDisabled)
 		return true;
 	// Locked ships can still use their afterburner for movement,
-	// and can talk to the player to explain why they can't repair them.
-	else if(locked && actionType != ActionType::AFTERBURNER)
+	// talk to the player to explain why they can't repair them,
+	// and board for the purpose of fighters docking with a carrier.
+	else if(locked && actionType != ActionType::AFTERBURNER && actionType != ActionType::BOARD)
 		return true;
 	// Fully uncloaked ships can take actions.
 	if(!cloak)
@@ -4896,6 +4972,22 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 			Messages::Add({"Your " + DisplayModelName()
 				+ " \"" + GivenName() + "\" has been destroyed.",
 				GameData::MessageCategories().Get("high duplicating")});
+
+		// If the weapon that killed this ship has kill effects, they replace this
+		// ship's explosion effects.
+		const Weapon &weapon = damage.GetWeapon();
+		if(!weapon.KillEffects().empty())
+		{
+			explosionEffects = WeightedList<const Effect *>{};
+			for(const auto &[effect, count] : weapon.KillEffects())
+				explosionEffects->emplace_back(count, effect);
+		}
+		if(!weapon.KillFinalEffects().empty())
+		{
+			finalExplosions = map<const Effect *, int>{};
+			for(const auto &[effect, count] : weapon.KillFinalEffects())
+				(*finalExplosions)[effect] += count;
+		}
 	}
 
 	// Inflicted heat damage may also disable a ship, but does not trigger a "DISABLE" event by itself.
@@ -4978,11 +5070,26 @@ int Ship::StepDestroyed(vector<Visual> &visuals, list<shared_ptr<Flotsam>> &flot
 	if(!IsDestroyed())
 		return 0;
 	PauseAnimation();
+	if(!explosionEffects.has_value())
+	{
+		explosionEffects = WeightedList<const Effect *>{};
+		for(const auto &[effect, count] : baseExplosionEffects)
+			explosionEffects->emplace_back(count, effect);
+		for(const auto &[effect, count] : attributes.ShipExplosions())
+			explosionEffects->emplace_back(count, effect);
+	}
+	if(!finalExplosions.has_value())
+	{
+		finalExplosions = baseFinalExplosions;
+		for(const auto &[effect, count] : attributes.ShipFinalExplosions())
+			(*finalExplosions)[effect] += count;
+	}
 
 	// Make sure the shields are zero, as well as the hull.
 	levels.shields = 0.;
 
 	// Once we've created enough little explosions, die.
+	unsigned explosionTotal = explosionEffects->TotalWeight();
 	if(explosionCount == explosionTotal || forget)
 	{
 		if(!forget)
@@ -4994,7 +5101,7 @@ int Ship::StepDestroyed(vector<Visual> &visuals, list<shared_ptr<Flotsam>> &flot
 			int debrisCount = attributes.Mass() * .07;
 
 			// Estimate how many new visuals will be added during destruction.
-			visuals.reserve(visuals.size() + debrisCount + explosionTotal + finalExplosions.size());
+			visuals.reserve(visuals.size() + debrisCount + explosionTotal + finalExplosions->size());
 
 			for(int i = 0; i < debrisCount; ++i)
 			{
@@ -5005,17 +5112,20 @@ int Ship::StepDestroyed(vector<Visual> &visuals, list<shared_ptr<Flotsam>> &flot
 				visuals.emplace_back(*effect, effectPosition, effectVelocity, angle);
 			}
 
+			// Half of the effects that occurred while the ship was exploding
+			// also appear during the final explosion.
 			for(unsigned i = 0; i < explosionTotal / 2; ++i)
 				CreateExplosion(visuals, true);
-			for(const auto &explosion : finalExplosions | views::keys)
-				visuals.emplace_back(*explosion, position, velocity, angle);
+			for(const auto &[explosion, count] : *finalExplosions)
+				for(int i = 0; i < count; ++i)
+					visuals.emplace_back(*explosion, position, velocity, angle);
 			// For everything in this ship's cargo hold there is a 25% chance
 			// that it will survive as flotsam.
 			for(const auto &[commodity, count] : cargo.Commodities())
 				Jettison(commodity, Random::Binomial(count, .25));
 			for(const auto &[outfit, count] : cargo.Outfits())
 				Jettison(outfit, Random::Binomial(count, .25));
-			// Ammunition has a default 5% chance to survive as flotsam.
+			// Installed outfits map also have a chance to be dropped as flotsam.
 			for(const auto &[outfit, count] : outfits)
 			{
 				double flotsamChance = outfit->Get("flotsam chance");
@@ -5167,7 +5277,7 @@ void Ship::DoGeneration()
 		auto CostPerRepairUnit = [](ResourceLevels &cost, double repair) -> void {
 			cost.energy /= repair;
 			cost.fuel /= repair;
-			cost.hull /= repair;
+			cost.heat /= repair;
 		};
 
 		ResourceLevels repairCost = hullDelay ? cache.hullRepairWithDelayCost : cache.hullRepairCost;
@@ -6058,7 +6168,8 @@ void Ship::StepTargeting()
 	// Clear your target if it is destroyed. This is only important for NPCs,
 	// because ordinary ships cease to exist once they are destroyed.
 	target = GetTargetShip();
-	if(target && target->IsDestroyed() && target->explosionCount >= target->explosionTotal)
+	if(target && target->IsDestroyed() && target->explosionEffects.has_value()
+			&& target->explosionCount >= target->explosionEffects->TotalWeight())
 		targetShip.reset();
 }
 
@@ -6126,10 +6237,12 @@ void Ship::RemoveEscort(const Ship &ship)
 
 void Ship::CreateExplosion(vector<Visual> &visuals, bool spread)
 {
-	if(!HasSprite() || !GetMask().IsLoaded() || explosionEffects.empty())
+	if(!HasSprite() || !GetMask().IsLoaded() || !explosionEffects.has_value() || explosionEffects->empty())
 		return;
 
-	// Bail out if this loops enough times, just in case.
+	// Pick a random point within the ship sprite. If it lands within the ship's
+	// collision mask, create the explosion. Bail out if this loops enough times,
+	// just in case we keep landing outside of the collision mask.
 	for(int i = 0; i < 10; ++i)
 	{
 		Point point((Random::Real() - .5) * Width(),
@@ -6137,21 +6250,14 @@ void Ship::CreateExplosion(vector<Visual> &visuals, bool spread)
 		if(GetMask().Contains(point, Angle()))
 		{
 			// Pick an explosion.
-			int type = Random::Int(explosionTotal);
-			auto it = explosionEffects.begin();
-			for( ; it != explosionEffects.end(); ++it)
-			{
-				type -= it->second;
-				if(type < 0)
-					break;
-			}
+			const Effect *explosion = explosionEffects->Get();
 			Point effectVelocity = velocity;
 			if(spread)
 			{
 				double scale = .04 * (Width() + Height());
 				effectVelocity += Angle::Random().Unit() * (scale * Random::Real());
 			}
-			visuals.emplace_back(*it->first, angle.Rotate(point) + position, effectVelocity, angle);
+			visuals.emplace_back(*explosion, angle.Rotate(point) + position, effectVelocity, angle);
 			++explosionCount;
 			return;
 		}

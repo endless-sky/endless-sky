@@ -772,6 +772,13 @@ void UniverseObjects::LoadFile(const filesystem::path &path, const PlayerInfo &p
 				*alias = ConditionAlias();
 			alias->Load(node, playerConditions);
 		}
+		else if(key == "announcement" && hasValue)
+		{
+			Announcement *alias = announcements.Get(node.Token(1));
+			if(overwrite)
+				*alias = Announcement();
+			alias->Load(node, globalConditions);
+		}
 		else
 			node.PrintTrace("Skipping unrecognized root object:");
 		// Overwrite mode is only good for one node at a time.
@@ -788,7 +795,7 @@ void UniverseObjects::AddJumpRange(double neighborDistance)
 
 
 
-void UniverseObjects::DestroyPersons(const std::vector<std::string> &names)
+void UniverseObjects::DestroyPersons(const vector<string> &names)
 {
 	for(const string &name : names)
 		persons.Get(name)->Destroy();
@@ -835,7 +842,7 @@ const Set<Confusion> &UniverseObjects::Confusions() const
 
 
 
-const std::vector<Trade::Commodity> &UniverseObjects::Commodities() const
+const vector<Trade::Commodity> &UniverseObjects::Commodities() const
 {
 	return trade.Commodities();
 }
@@ -915,7 +922,7 @@ const Set<Hazard> &UniverseObjects::Hazards() const
 string UniverseObjects::HelpMessage(const string &name) const
 {
 	auto it = helpMessages.find(name);
-	return Command::ReplaceNamesWithKeys(it == helpMessages.end() ? "" : it->second.ToString());
+	return it == helpMessages.end() ? "" : it->second.ToString();
 }
 
 

@@ -25,6 +25,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -81,6 +82,10 @@ public:
 	const std::map<const Effect *, int> &HitEffects() const;
 	const std::map<const Effect *, int> &TargetEffects() const;
 	const std::map<const Effect *, int> &DieEffects() const;
+	// Effects to be created by a target if this weapon is the one that killed it.
+	const std::map<const Effect *, int> &KillEffects() const;
+	const std::map<const Effect *, int> &KillFinalEffects() const;
+
 	const std::vector<Submunition> &Submunitions() const;
 
 	// Accessor functions for various attributes.
@@ -226,9 +231,14 @@ public:
 
 	bool TriggersNukeAlert() const;
 
+	// Get the sprites referenced by this weapon so that they can be loaded
+	// if they aren't already.
+	const std::set<const Sprite *> &WorldAssets() const;
+
 
 private:
 	double TotalDamage(int index) const;
+	const std::set<const Sprite *> &ProjectileAssets() const;
 
 
 private:
@@ -247,12 +257,16 @@ private:
 	const Sound *emptySound = nullptr;
 	const Sprite *icon = nullptr;
 
-	// Fire, die and hit effects.
+	// Projectile effects.
 	std::map<const Effect *, int> fireEffects;
 	std::map<const Effect *, int> liveEffects;
 	std::map<const Effect *, int> hitEffects;
 	std::map<const Effect *, int> targetEffects;
 	std::map<const Effect *, int> dieEffects;
+	std::map<const Effect *, int> killEffects;
+	std::map<const Effect *, int> killFinalEffects;
+
+	// Projectiles created when this one dies.
 	std::vector<Submunition> submunitions;
 	// Whether the damage dealt by this weapon's submunitions are
 	// included in the damage of its projectiles when colliding
@@ -374,6 +388,13 @@ private:
 	static constexpr int RELATIVE_HEAT_DAMAGE = 21;
 	static constexpr int RELATIVE_ENERGY_DAMAGE = 22;
 	mutable double damage[DAMAGE_TYPES] = {};
+
+	// Weapons can't be changed after the game is loaded, so they can
+	// cache the set of sprites that they use.
+	mutable std::set<const Sprite *> assets;
+	// Assets tied to this weapon's projectile, and the projectiles of any
+	// submunitions.
+	mutable std::set<const Sprite *> projectileAssets;
 
 	double piercing = 0.;
 

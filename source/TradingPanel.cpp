@@ -84,7 +84,7 @@ TradingPanel::~TradingPanel()
 
 void TradingPanel::Step()
 {
-	DoHelp("trading");
+	DoHelp("trading", player);
 }
 
 
@@ -92,7 +92,7 @@ void TradingPanel::Step()
 void TradingPanel::Draw()
 {
 	Information info;
-	const Interface *tradeUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "trade (small screen)" : "trade");
+	const Interface *tradeUi = GameData::Interfaces().Get("trade");
 	Rectangle box = tradeUi->GetBox("content");
 	int minX = box.Left();
 	int firstY = box.Top();
@@ -222,7 +222,7 @@ bool TradingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, 
 {
 	bool shift = mod & KMOD_SHIFT;
 	if(command.Has(Command::HELP))
-		DoHelp("trading", true);
+		DoHelp("trading", player, true);
 	else if(key == SDLK_UP)
 		player.SetMapColoring(max(0, player.MapColoring() - 1));
 	else if(key == SDLK_DOWN)
@@ -284,7 +284,7 @@ bool TradingPanel::Click(int x, int y, MouseButton button, int clicks)
 	if(button != MouseButton::LEFT)
 		return false;
 
-	const Interface *tradeUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "trade (small screen)" : "trade");
+	const Interface *tradeUi = GameData::Interfaces().Get("trade");
 	Rectangle box = tradeUi->GetBox("content");
 	int minX = box.Left();
 	int firstY = box.Top();
@@ -311,7 +311,7 @@ bool TradingPanel::Click(int x, int y, MouseButton button, int clicks)
 
 bool TradingPanel::Hover(int x, int y)
 {
-	const Interface *tradeUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "trade (small screen)" : "trade");
+	const Interface *tradeUi = GameData::Interfaces().Get("trade");
 	Rectangle box = tradeUi->GetBox("content");
 	int minX = box.Left();
 	int firstY = box.Top();

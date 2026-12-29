@@ -248,7 +248,7 @@ void ConditionSet::Save(DataWriter &out) const
 void ConditionSet::SaveAsTree(DataWriter &out) const
 {
 	auto it = ranges::find_if(CS_TOKEN_CONVERSION,
-		[this](const std::pair<const string, pair<ExpressionOp, uint64_t>> &e) {
+		[this](const pair<const string, pair<ExpressionOp, uint64_t>> &e) {
 			return e.second.first == expressionOperator;
 		});
 
@@ -296,7 +296,7 @@ void ConditionSet::SaveInline(DataWriter &out) const
 
 	// Lookup the operator to get the operator text and parsing/writing style
 	auto it = ranges::find_if(CS_TOKEN_CONVERSION,
-		[this](const std::pair<const string, pair<ExpressionOp, uint64_t>> &e) {
+		[this](const pair<const string, pair<ExpressionOp, uint64_t>> &e) {
 			return e.second.first == expressionOperator;
 		});
 	if(it == CS_TOKEN_CONVERSION.end())

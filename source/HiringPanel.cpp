@@ -40,7 +40,7 @@ HiringPanel::HiringPanel(PlayerInfo &player)
 
 void HiringPanel::Step()
 {
-	DoHelp("hiring");
+	DoHelp("hiring", player);
 }
 
 
@@ -48,7 +48,7 @@ void HiringPanel::Step()
 void HiringPanel::Draw()
 {
 	const Ship *flagship = player.Flagship();
-	const Interface *hiring = GameData::Interfaces().Get(Screen::Width() < 1280 ? "hiring (small screen)" : "hiring");
+	const Interface *hiring = GameData::Interfaces().Get("hiring");
 	Information info;
 
 	int flagshipBunks = 0;
@@ -113,7 +113,7 @@ bool HiringPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, b
 {
 	if(command.Has(Command::HELP))
 	{
-		DoHelp("hiring", true);
+		DoHelp("hiring", player, true);
 		return true;
 	}
 

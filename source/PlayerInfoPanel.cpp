@@ -166,15 +166,15 @@ void PlayerInfoPanel::Step()
 {
 	if(GetUI().IsTop(this) && !checkedHelp)
 	{
-		if(DoHelp("player info"))
+		if(DoHelp("player info", player))
 		{
 			// Nothing to do here, just don't want to execute the other branch.
 		}
 		// If the player has acquired a second ship for the first time, explain to
 		// them how to reorder and sort the ships in their fleet.
 		else if(panelState.Ships().size() > 1)
-			if(!DoHelp("multiple ships"))
-				DoHelp("fleet management");
+			if(!DoHelp("multiple ships", player))
+				DoHelp("fleet management", player);
 		checkedHelp = true;
 	}
 }
@@ -281,10 +281,10 @@ bool PlayerInfoPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comman
 	{
 		if(panelState.Ships().size() > 1)
 		{
-			DoHelp("fleet management", true);
-			DoHelp("multiple ships", true);
+			DoHelp("fleet management", player, true);
+			DoHelp("multiple ships", player, true);
 		}
-		DoHelp("player info", true);
+		DoHelp("player info", player, true);
 	}
 	else if(key == 's' || key == SDLK_RETURN || key == SDLK_KP_ENTER || (control && key == SDLK_TAB))
 	{

@@ -16,13 +16,13 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #pragma once
 
 #include "Color.h"
-#include "ExclusiveItem.h"
+#include "data_structures/ExclusiveItem.h"
 
-#include <map>
 #include <string>
 
 class DataNode;
 class DataWriter;
+class Substitutor;
 
 
 
@@ -83,7 +83,7 @@ public:
 	// on the raw text to get the final message string.
 	std::string Text() const;
 	// Get the final text with custom substitutions, assuming the message is not a phrase.
-	std::string Text(const std::map<std::string, std::string> &subs) const;
+	std::string Text(const Substitutor &substitutor) const;
 	const Category *GetCategory() const;
 
 

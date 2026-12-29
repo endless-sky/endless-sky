@@ -95,6 +95,8 @@ public:
 	double Mass() const override;
 	double MaxHeat() const override;
 
+	const std::set<const Sprite *> &WorldAssets() const;
+
 
 protected:
 	virtual int DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool wasDisabled,
@@ -154,4 +156,8 @@ private:
 	// The value of the highest quality drop from this minable.
 	int64_t highestQuality = 0.;
 	bool useRandomFrameRate = true;
+
+	// Minables can't be changed after the game is loaded, so they can
+	// cache the set of sprites that they use.
+	mutable std::set<const Sprite *> assets;
 };

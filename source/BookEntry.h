@@ -27,6 +27,7 @@ class DataNode;
 class DataWriter;
 class Point;
 class Sprite;
+class Substitutor;
 class System;
 class WrappedText;
 
@@ -39,12 +40,15 @@ public:
 
 
 public:
+	BookEntry() = default;
+	explicit BookEntry(const DataNode &node);
+
 	bool IsEmpty() const;
 	void Load(const DataNode &node, std::optional<int> startAt = std::nullopt);
-	void Add(const BookEntry &other);
+	void Add(const BookEntry &other, const Substitutor &substitutor);
 
 	// When a GameAction is instantiated, substitutions are performed.
-	BookEntry Instantiate(const std::map<std::string, std::string> &subs) const;
+	BookEntry Instantiate(const Substitutor &substitutor) const;
 
 	void Save(DataWriter &out) const;
 

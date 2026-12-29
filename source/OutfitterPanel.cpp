@@ -138,8 +138,9 @@ void OutfitterPanel::Step()
 	if(GetUI().IsTop(this) && !checkedHelp)
 		// Use short-circuiting to only display one of them at a time.
 		// (The first valid condition encountered will make us skip the others.)
-		if(DoHelp("outfitter") || DoHelp("cargo management") || DoHelp("uninstalling and storage")
-				|| (shipsHere > 1 && DoHelp("outfitter with multiple ships")) || true)
+		if(DoHelp("outfitter", player) || DoHelp("cargo management", player)
+				|| DoHelp("uninstalling and storage", player)
+				|| (shipsHere > 1 && DoHelp("outfitter with multiple ships", player)) || true)
 			// Either a help message was freshly displayed, or all of them have already been seen.
 			checkedHelp = true;
 }
@@ -1485,9 +1486,10 @@ ShopPanel::TransactionResult OutfitterPanel::HandleShortcuts(SDL_Keycode key)
 	{
 		// Either move up to <modifier> outfits into cargo from storage if any are in storage, or else buy up to
 		// <modifier> outfits into cargo.
-		// Note: If the outfit cannot be moved from storage or bought into cargo, give an error based on the buy
-		// condition.
-		if(!MoveOutfit(OutfitLocation::Storage, OutfitLocation::Cargo))
+		// If the outfit can be sourced from storage but not moved into cargo, that means that the problem is
+		// due to a lack of cargo space, so just return the result from the attempt to move from storage.
+		result = MoveOutfit(OutfitLocation::Storage, OutfitLocation::Cargo, "load");
+		if(!result && !result.canSource)
 			result = MoveOutfit(OutfitLocation::Shop, OutfitLocation::Cargo, "buy and load");
 	}
 	else if(key == 'i')
