@@ -59,13 +59,14 @@ BookPanel::BookPanel(const Announcement *popup)
 	ranges::sort(announcements, [](const Announcement *a, const Announcement *b) -> bool {
 		return *a < *b;
 	});
+	Substitutor substitutor;
 	for(const Announcement *announcement : announcements)
 	{
 		const auto &[sectionName, pageName] = announcement->Section();
 		Section &section = sections[sectionName];
 		Page &page = section.insert({pageName, Page(PageType::SPECIAL)}).first->second;
 		for(const auto &[name, entry] : announcement->Entries())
-			page.entries.emplace_back(name, entry);
+			page.entries.emplace_back(name, entry.Instantiate(substitutor));
 	}
 
 	// Save global conditions. This is done now since a player could open the game, get a popup,
