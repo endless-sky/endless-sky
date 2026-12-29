@@ -18,6 +18,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/Alignment.h"
 #include "Color.h"
 #include "Command.h"
+#include "LoadingCircle.h"
 #include "Point.h"
 #include "Rectangle.h"
 #include "text/Truncate.h"
@@ -145,6 +146,8 @@ private:
 		// Otherwise, draw a sprite. Which sprite is drawn depends on the current
 		// state of this element: inactive, active, or hover.
 		const Sprite *sprite[3] = {nullptr, nullptr, nullptr};
+		// If the sprite isn't loaded yet, display a loading circle.
+		mutable LoadingCircle loadingCircle;
 		// If this flag is set, draw the sprite as an outline:
 		bool isOutline = false;
 		// Store whether the outline should be colored.

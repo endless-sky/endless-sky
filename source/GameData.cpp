@@ -61,6 +61,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "shader/StarField.h"
 #include "StartConditions.h"
 #include "StellarObjectSpriteData.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "TaskQueue.h"
 #include "test/Test.h"
@@ -146,7 +147,6 @@ shared_future<void> GameData::BeginLoad(TaskQueue &queue, const PlayerInfo &play
 {
 	if(preventUpload)
 		SpriteLoadManager::PreventSpriteUpload();
-	SpriteLoadManager::FindDeferredFolders();
 
 	// Initialize the list of "source" folders based on any active plugins.
 	LoadSources(queue);
@@ -863,7 +863,7 @@ void GameData::SetHaze(const Sprite *sprite, bool allowAnimation)
 
 string GameData::Tooltip(const string &label)
 {
-	return objects->Tooltip(label);
+	return Substitutor().Expand(objects->Tooltip(label));
 }
 
 

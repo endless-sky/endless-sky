@@ -1830,6 +1830,7 @@ mission "Successors: Ghosts 19"
 				`	"I've fought tougher."`
 
 			`	"Indeed?" Kampa says. "Later thou shalt have to tell us more of this."`
+				goto next
 
 			label mournful
 			`	"As are we," says Kampa. "But their names shall be honored ones for their courage and devotion."`

@@ -220,8 +220,7 @@ void MissionTimer::Save(DataWriter &out) const
 
 
 
-MissionTimer MissionTimer::Instantiate(map<string, string> &subs, const System *origin,
-	int jumps, int64_t payload) const
+MissionTimer MissionTimer::Instantiate(Substitutor &substitutor, const System *origin, int jumps, int64_t payload) const
 {
 	MissionTimer result;
 	result.optional = optional;
@@ -258,7 +257,7 @@ MissionTimer MissionTimer::Instantiate(map<string, string> &subs, const System *
 		return result;
 	}
 	for(const auto &[trigger, action] : actions)
-		result.actions[trigger] = action.Instantiate(subs, origin, jumps, payload);
+		result.actions[trigger] = action.Instantiate(substitutor, origin, jumps, payload);
 
 	return result;
 }

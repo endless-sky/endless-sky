@@ -1191,7 +1191,7 @@ mission "Deep Sky Shipment [1]"
 
 mission "Deep Hovercraft Racer Transport"
 	name "Transport racer to <planet>"
-	description "Deliver a pilot and their hovercraft to <destination> to attend a race by <date>."
+	description "Deliver a pilot and their hovercraft to <destination> to attend a race by <date> for <payment>."
 	passengers 1
 	cargo "Deep hovercraft" 1
 	job
@@ -1213,7 +1213,7 @@ mission "Deep Hovercraft Racer Transport"
 
 mission "Deep Hovercraft Large Racer Transport"
 	name "Transport team to <planet>"
-	description "Deliver this <bunks>-member racing team and their set of <cargo> to <destination> to attend a race by <date>."
+	description "Deliver this <bunks>-member racing team and their set of <cargo> to <destination> to attend a race by <date> for <payment>."
 	passengers 50 100 .9
 	cargo "Deep hovercraft" 50
 	job

@@ -121,11 +121,17 @@ mission "Hunted"
 			not "chosen sides"
 			has "main plot completed"
 	# For weaker players, killing a single one of the attacking NPCs and then landing is sufficient to "complete" the mission.
+	# Bribing the bounty hunters is also always an option to get them to leave you alone.
 	npc save
 		to despawn
 			or
 				"armament deterrence" < 2
 				"armament deterrence" >= 3
+		on bribe
+			"mark for despawn"
+			personality uninterested fleeing pacifist
+		on provoke
+			personality heroic unconstrained waiting nemesis plunders harvests
 		government "Bounty Hunter"
 		personality heroic unconstrained waiting nemesis plunders harvests
 		system
@@ -136,6 +142,11 @@ mission "Hunted"
 			or
 				"armament deterrence" < 3
 				"armament deterrence" >= 4
+		on bribe
+			"mark for despawn"
+			personality uninterested fleeing pacifist
+		on provoke
+			personality heroic unconstrained waiting nemesis plunders harvests
 		government "Bounty Hunter"
 		personality heroic unconstrained waiting nemesis plunders harvests
 		system
@@ -146,6 +157,11 @@ mission "Hunted"
 			or
 				"armament deterrence" < 4
 				"armament deterrence" >= 8
+		on bribe
+			"mark for despawn"
+			personality uninterested fleeing pacifist
+		on provoke
+			personality heroic unconstrained waiting nemesis plunders harvests
 		government "Bounty Hunter"
 		personality heroic unconstrained waiting nemesis plunders harvests
 		system
@@ -156,6 +172,11 @@ mission "Hunted"
 			or
 				"armament deterrence" < 8
 				"armament deterrence" >= 16
+		on bribe
+			"mark for despawn"
+			personality uninterested fleeing pacifist
+		on provoke
+			personality heroic unconstrained waiting nemesis plunders harvests
 		government "Bounty Hunter"
 		personality heroic unconstrained waiting nemesis plunders harvests
 		system
@@ -166,6 +187,11 @@ mission "Hunted"
 			or
 				"armament deterrence" < 16
 				"armament deterrence" >= 32
+		on bribe
+			"mark for despawn"
+			personality uninterested fleeing pacifist
+		on provoke
+			personality heroic unconstrained waiting nemesis plunders harvests
 		government "Bounty Hunter"
 		personality heroic unconstrained waiting nemesis plunders harvests
 		system
@@ -175,6 +201,11 @@ mission "Hunted"
 	npc kill
 		to despawn
 			"armament deterrence" < 32
+		on bribe
+			"mark for despawn"
+			personality uninterested fleeing pacifist
+		on provoke
+			personality heroic unconstrained waiting nemesis plunders harvests
 		government "Bounty Hunter"
 		personality heroic unconstrained waiting nemesis plunders harvests
 		system
@@ -183,6 +214,11 @@ mission "Hunted"
 	npc kill
 		to despawn
 			"armament deterrence" < 64
+		on bribe
+			"mark for despawn"
+			personality uninterested fleeing pacifist
+		on provoke
+			personality heroic unconstrained waiting nemesis plunders harvests
 		government "Bounty Hunter"
 		personality heroic unconstrained waiting nemesis plunders harvests
 		system

@@ -17,9 +17,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "DataNode.h"
 #include "DataWriter.h"
+#include "GameData.h"
+#include "Government.h"
 #include "PlayerInfo.h"
 #include "System.h"
-#include "UI.h"
 
 using namespace std;
 
@@ -43,9 +44,20 @@ void NPCAction::Load(const DataNode &node, const ConditionsStore *playerConditio
 	for(const DataNode &child : node)
 	{
 		const string &key = child.Token(0);
+		bool hasValue = child.Size() >= 2;
 
 		if(key == "triggered")
 			triggered = true;
+		else if(key == "mark for despawn")
+			markForDespawn = true;
+		else if(key == "unmark for despawn")
+			unmarkForDespawn = true;
+		else if(key == "personality")
+			personality = Personality(child);
+		else if(key == "government" && hasValue)
+			government = GameData::Governments().Get(child.Token(1));
+		else if(key == "self destruct")
+			selfDestruct = true;
 		else
 			action.LoadSingle(child, playerConditions, visitedSystems, visitedPlanets);
 	}
@@ -62,6 +74,16 @@ void NPCAction::Save(DataWriter &out) const
 	{
 		if(triggered)
 			out.Write("triggered");
+		if(markForDespawn)
+			out.Write("mark for despawn");
+		if(unmarkForDespawn)
+			out.Write("unmark for despawn");
+		if(personality.has_value())
+			personality->Save(out);
+		if(government)
+			out.Write("government", government->TrueName());
+		if(selfDestruct)
+			out.Write("self destruct");
 
 		action.SaveBody(out);
 	}
@@ -79,24 +101,41 @@ string NPCAction::Validate() const
 
 
 
-void NPCAction::Do(PlayerInfo &player, UI &ui, const Mission *caller, const shared_ptr<Ship> &target)
+void NPCAction::Do(PlayerInfo &player, NPC &npc, UI &ui, const Mission *caller, const shared_ptr<Ship> &target)
 {
 	// All actions are currently one-time-use. Actions that are used
 	// are marked as triggered, and cannot be used again.
 	if(triggered)
 		return;
 	triggered = true;
+
+	if(markForDespawn)
+		npc.MarkForDespawn();
+	else if(unmarkForDespawn)
+		npc.UnmarkForDespawn();
+	if(personality.has_value())
+		npc.SetPersonality(personality.value());
+	if(government)
+		npc.SetGovernment(government);
+	if(selfDestruct)
+		npc.SelfDestruct();
+
 	action.Do(player, &ui, caller, nullptr, target);
 }
 
 
 
 // Convert this validated template into a populated action.
-NPCAction NPCAction::Instantiate(map<string, string> &subs, const System *origin,
+NPCAction NPCAction::Instantiate(Substitutor &substitutor, const System *origin,
 	int jumps, int64_t payload) const
 {
 	NPCAction result;
 	result.trigger = trigger;
-	result.action = action.Instantiate(subs, origin, jumps, payload);
+	result.markForDespawn = markForDespawn;
+	result.unmarkForDespawn = markForDespawn;
+	result.personality = personality;
+	result.government = government;
+	result.selfDestruct = selfDestruct;
+	result.action = action.Instantiate(substitutor, origin, jumps, payload);
 	return result;
 }

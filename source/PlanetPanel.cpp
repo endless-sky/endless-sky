@@ -25,6 +25,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/Format.h"
 #include "GameData.h"
 #include "Gamerules.h"
+#include "Government.h"
 #include "HiringPanel.h"
 #include "Information.h"
 #include "Interface.h"
@@ -37,7 +38,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PlayerInfoPanel.h"
 #include "Port.h"
 #include "Preferences.h"
-#include "Screen.h"
 #include "Ship.h"
 #include "ShipyardPanel.h"
 #include "Shop.h"
@@ -76,8 +76,8 @@ PlanetPanel::PlanetPanel(PlayerInfo &player, function<void()> callback)
 	// landscapes for this system are loaded before showing the planet panel.
 	TaskQueue queue;
 	SpriteLoadManager::LoadDeferred(queue, planet.Landscape());
-	queue.Wait();
-	queue.ProcessSyncTasks();
+	SpriteLoadManager::LoadDeferred(queue, planet.GetPort().Landscape());
+	queue.FinishAllTasks();
 
 	Audio::Pause();
 }
@@ -140,45 +140,58 @@ void PlanetPanel::Step()
 	if(!hasLoadedThumbnails || SpriteLoadManager::RecheckThumbnails())
 	{
 		hasLoadedThumbnails = true;
-		TaskQueue &queue = GetUI().AsyncQueue();
+		set<const Sprite *> assets;
+		// If this is a recheck, the landscape image may have changed.
+		assets.insert(planet.Landscape());
+		assets.insert(planet.GetPort().Landscape());
 		// Load the thumbnails for any ships and outfits sold in the shop.
 		for(const Ship *ship : shipyardStock)
-			SpriteLoadManager::LoadDeferred(queue, ship->Thumbnail());
-		for(const Outfit *outfit : outfitterStock)
-			SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
-		// Also load the thumbnails of anything in storage on this planet or from the player's fleet.
-		if(hasShipyard || hasOutfitter)
 		{
-			for(const auto &ship : player.Ships())
-			{
-				// Ships in the same system but on a different planet can still appear in the shops,
-				// so only skip over ships in a different system.
-				if(!ship || !ship->GetPlanet() || ship->GetSystem() != &system)
-					continue;
-				// Ship thumbnails are visible in both the outfitter and the shipyard, but outfit
-				// thumbnails are only visible in the outfitter.
-				SpriteLoadManager::LoadDeferred(queue, ship->Thumbnail());
-				if(hasOutfitter)
-					for(const auto &outfit : ship->Outfits() | views::keys)
-						SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
-			}
+			assets.insert(ship->GetSprite());
+			assets.insert(ship->Thumbnail().GetSprite());
+		}
+		for(const Outfit *outfit : outfitterStock)
+			assets.insert(outfit->Thumbnail().GetSprite());
+		// Also load the thumbnails of anything in storage on this planet or from the player's fleet.
+		for(const shared_ptr<Ship> &ship : player.Ships())
+		{
+			// Ships in the same system but on a different planet can still appear in the shops,
+			// so only skip over ships in a different system.
+			if(!ship || !ship->GetPlanet() || ship->GetSystem() != &system)
+				continue;
+			// Top-down sprites can be visible from the player info panel, even without any shops present.
+			// This is primarily here to catch newly gifted ships, since ships the player owned prior to
+			// landing will already have been loaded by Engine::EnterSystem.
+			assets.insert(ship->GetSprite());
+			// Ship thumbnails are visible in both the outfitter and the shipyard, but outfit
+			// thumbnails are only visible in the outfitter.
+			if(hasShipyard || hasOutfitter)
+				assets.insert(ship->Thumbnail().GetSprite());
+			if(hasOutfitter)
+				for(const auto &[outfit, count] : ship->Outfits())
+					if(count > 0)
+						assets.insert(outfit->Thumbnail().GetSprite());
 		}
 		if(hasOutfitter)
 		{
-			for(const auto &outfit : player.Storage().Outfits() | views::keys)
-				SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
-			for(const auto &outfit : player.Cargo().Outfits() | views::keys)
-				SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
+			for(const auto &[outfit, count] : player.Storage().Outfits())
+				if(count > 0)
+					assets.insert(outfit->Thumbnail().GetSprite());
+			for(const auto &[outfit, count] : player.Cargo().Outfits())
+				if(count > 0)
+					assets.insert(outfit->Thumbnail().GetSprite());
 			for(const auto &[outfit, count] : player.GetStock())
 				if(count > 0)
-					SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
-			for(const auto &license : player.Licenses())
+					assets.insert(outfit->Thumbnail().GetSprite());
+			for(const string &license : player.Licenses())
 			{
 				const Outfit *outfit = GameData::Outfits().Find(license + " License");
 				if(outfit)
-					SpriteLoadManager::LoadDeferred(queue, outfit->Thumbnail());
+					assets.insert(outfit->Thumbnail().GetSprite());
 			}
 		}
+		for(const Sprite *sprite : assets)
+			SpriteLoadManager::LoadDeferred(sprite);
 	}
 
 	// Handle missions for locations that aren't handled separately,
@@ -190,7 +203,11 @@ void PlanetPanel::Step()
 	{
 		Mission *mission = player.MissionToOffer(Mission::LANDING);
 		if(mission)
+		{
 			mission->Do(Mission::OFFER, player, &GetUI());
+			for(const Sprite *sprite : mission->WorldAssets())
+				SpriteLoadManager::LoadDeferred(sprite);
+		}
 		else
 			player.HandleBlockedMissions(Mission::LANDING, GetUI());
 	}
@@ -238,7 +255,13 @@ void PlanetPanel::Draw()
 	// The description text needs to be updated because player conditions can be changed
 	// after the panel's creation, such as the player accepting a mission on the Job Board.
 	if(!selectedPanel)
-		description->SetText(planet.Description().ToString());
+	{
+		Substitutor substitutor(&player);
+		substitutor.Add("<planet>", planet.DisplayName());
+		if(planet.GetGovernment())
+			substitutor.Add("<government>", planet.GetGovernment()->DisplayName());
+		description->SetText(substitutor.Expand(planet.Description().ToString()));
+	}
 }
 
 
@@ -370,6 +393,8 @@ void PlanetPanel::TakeOffIfReady()
 	if(mission)
 	{
 		mission->Do(Mission::OFFER, player, &GetUI());
+		for(const Sprite *sprite : mission->WorldAssets())
+			SpriteLoadManager::LoadDeferred(sprite);
 		return;
 	}
 

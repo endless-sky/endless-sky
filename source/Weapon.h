@@ -25,6 +25,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -230,9 +231,14 @@ public:
 
 	bool TriggersNukeAlert() const;
 
+	// Get the sprites referenced by this weapon so that they can be loaded
+	// if they aren't already.
+	const std::set<const Sprite *> &WorldAssets() const;
+
 
 private:
 	double TotalDamage(int index) const;
+	const std::set<const Sprite *> &ProjectileAssets() const;
 
 
 private:
@@ -382,6 +388,13 @@ private:
 	static constexpr int RELATIVE_HEAT_DAMAGE = 21;
 	static constexpr int RELATIVE_ENERGY_DAMAGE = 22;
 	mutable double damage[DAMAGE_TYPES] = {};
+
+	// Weapons can't be changed after the game is loaded, so they can
+	// cache the set of sprites that they use.
+	mutable std::set<const Sprite *> assets;
+	// Assets tied to this weapon's projectile, and the projectiles of any
+	// submunitions.
+	mutable std::set<const Sprite *> projectileAssets;
 
 	double piercing = 0.;
 

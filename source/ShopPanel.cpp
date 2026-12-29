@@ -41,6 +41,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ScrollVar.h"
 #include "Ship.h"
 #include "image/Sprite.h"
+#include "image/SpriteLoadManager.h"
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"
 #include "text/Truncate.h"
@@ -133,11 +134,11 @@ void ShopPanel::Step()
 			for(const auto &it : player.Ships())
 				if(CanShowInSidebar(*it, player.GetPlanet()) && it.get()->IsLocked())
 				{
-					DoHelp("locked ships");
+					DoHelp("locked ships", player);
 					break;
 				}
 		}
-		if(DoHelp("multiple ships"))
+		if(DoHelp("multiple ships", player))
 		{
 			// Nothing to do here, just don't want to execute the other branch.
 		}
@@ -150,7 +151,7 @@ void ShopPanel::Step()
 					continue;
 				if(modelNames.contains(it->DisplayModelName()))
 				{
-					DoHelp("shop with multiple ships");
+					DoHelp("shop with multiple ships", player);
 					break;
 				}
 				modelNames.insert(it->DisplayModelName());
@@ -370,7 +371,11 @@ void ShopPanel::CheckForMissions(Mission::Location location) const
 
 	Mission *mission = player.MissionToOffer(location);
 	if(mission)
+	{
 		mission->Do(Mission::OFFER, player, &GetUI());
+		for(const Sprite *sprite : mission->WorldAssets())
+			SpriteLoadManager::LoadDeferred(sprite);
+	}
 	else
 		player.HandleBlockedMissions(location, GetUI());
 }
@@ -441,7 +446,7 @@ bool ShopPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		if(player.Ships().size() > 1)
 		{
 			if(isOutfitter)
-				DoHelp("outfitter with multiple ships", true);
+				DoHelp("outfitter with multiple ships", player, true);
 
 			set<string> modelNames;
 			bool displayLocked = false;
@@ -452,12 +457,12 @@ bool ShopPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 					continue;
 				if(!displayLocked && it.get()->IsLocked())
 				{
-					DoHelp("locked ships", true);
+					DoHelp("locked ships", player, true);
 					displayLocked = true;
 				}
 				if(!displayMultipleShips && modelNames.contains(it->DisplayModelName()))
 				{
-					DoHelp("shop with multiple ships", true);
+					DoHelp("shop with multiple ships", player, true);
 					displayMultipleShips = true;
 				}
 				if(displayLocked && displayMultipleShips)
@@ -465,13 +470,13 @@ bool ShopPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 				modelNames.insert(it->DisplayModelName());
 			}
 
-			DoHelp("multiple ships", true);
+			DoHelp("multiple ships", player, true);
 		}
 		if(isOutfitter)
 		{
-			DoHelp("uninstalling and storage", true);
-			DoHelp("cargo management", true);
-			DoHelp("outfitter", true);
+			DoHelp("uninstalling and storage", player, true);
+			DoHelp("cargo management", player, true);
+			DoHelp("outfitter", player, true);
 		}
 	}
 	else if(command.Has(Command::MAP))
@@ -524,11 +529,18 @@ bool ShopPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 	else if(key == 'k' || (key == 'p' && (mod & KMOD_SHIFT)))
 	{
 		const Ship *flagship = player.Flagship();
-		bool anyEscortUnparked = ranges::any_of(playerShips,
-			[&](const Ship *ship){ return ship != flagship && !ship->IsParked() && !ship->IsDisabled(); });
-		for(const Ship *ship : playerShips)
-			if(ship != flagship)
-				player.ParkShip(ship, anyEscortUnparked);
+		if(playerShips.empty())
+			GetUI().Push(DialogPanel::Info("No ship selected."));
+		else if(playerShips.size() == 1 && playerShip == flagship)
+			GetUI().Push(DialogPanel::Info("You cannot park your flagship."));
+		else
+		{
+			bool anyEscortUnparked = ranges::any_of(playerShips,
+				[&](const Ship *ship){ return ship != flagship && !ship->IsParked() && !ship->IsDisabled(); });
+			for(const Ship *ship : playerShips)
+				if(ship != flagship)
+					player.ParkShip(ship, anyEscortUnparked);
+		}
 	}
 	else if(key >= '0' && key <= '9')
 	{

@@ -272,7 +272,7 @@ namespace {
 
 
 
-std::string OutfitInfoDisplay::FormatAttribute(const std::string &attribute, double value)
+string OutfitInfoDisplay::FormatAttribute(const string &attribute, double value)
 {
 	auto sit = SCALE.find(attribute);
 	double scale = (sit == SCALE.end() ? 1. : SCALE_LABELS[sit->second].first);
