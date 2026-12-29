@@ -142,7 +142,7 @@
 					},
 					{
 						"description": "incorrect indefinite article",
-						"regex": "((?:\\sa|^A))n ([^aeiouhA-Z\\[\\]\"\\'\\d<\\-])",
+						"regex": "((?:\\sa|^A))n ([^aeiouhA-Z\\[\\]\"\\'\\d<\\-@])",
 						"correction": {
 							"replaceWith": "\\1 \\2"
 						}
