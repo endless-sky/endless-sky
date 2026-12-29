@@ -361,7 +361,7 @@ announcement "v0.11.1" "Changelog"
 		`- Updated the text of various choices where an action is performed to be first person. (@Amazinite, @Anarchist2)`
 		`- Removed an NPC that was incorrectly included in "Coalition: Struggling Author 1". (@acolden-IAS)`
 		`- The Hai start now also gives the player a Pilot's License. (@TheGiraffe3)`
-		`- Rotated the image for Ssil Vida by 180° so it is lit from the correct direction. (@beccabunny)`
+		`- Rotated the image for Ssil Vida by 180 degrees so it is lit from the correct direction. (@beccabunny)`
 		``
 		`Engine bugs:`
 		`- Fixed a crash that could occur when capturing mission NPCs. (@warp-core)`
@@ -947,7 +947,7 @@ announcement "v0.10.16" "Changelog"
 		`- Updated the system requirements and listed minimum supported operating systems. (@TomGoodIdea)`
 	entry "CI/CD and development environment:"
 		`- Added an alternate libflac detection method for systems where it doesn't provide a CMake configuration. (@thewierdnut)`
-		`- Added an vcpkg overlay port for openal-soft with a patch for v1.23.1 that fixes compilation errors on gcc 15. (@warp-core)`
+		`- Added a vcpkg overlay port for openal-soft with a patch for v1.23.1 that fixes compilation errors on gcc 15. (@warp-core)`
 
 announcement "v0.10.15" "Changelog"
 	entry "v0.10.15 Unstable Release"
@@ -1659,7 +1659,7 @@ announcement "v0.10.11" "Changelog"
 	entry "Under the hood:"
 		`- Refactored DistanceMap. (@alextd)`
 		`- Corrected a comment on Armament::Fire. (@TomGoodIdea)`
-		`- Refactored Format::Credits to store some constants in an std::array<std::pair> instead of two std::vectors. (@warp-core)`
+		`- Refactored Format::Credits to store some constants in a std::array<std::pair> instead of two std::vectors. (@warp-core)`
 		`- Status overlay types now have meaningful names via an enum class instead of using numeric literals. (@warp-core)`
 		`- Added validation and warnings for condition, event, and mission names. (@petervdmeer)`
 		`- Moved the condition assignment interface to its own class. (@petervdmeer)`
@@ -3082,7 +3082,7 @@ announcement "v0.10.0" "Changelog"
 		`- Two new human guns: Twin Blaster and Modified Twin Blaster. (@Daeridanii1)`
 		`- An easter egg if the pilot has a certain name. (@RisingLeaf)`
 		`- Additional Hai names and hail phrases. (@MasterOfGrey)`
-		`- A person ship for Gefüllte Taubenbrust and MasterOfGrey. (@Saugia)`
+		`- A person ship for Gefullte Taubenbrust and MasterOfGrey. (@Saugia)`
 		`- Two new Hai transport ships: the Cicada and Scarab. (@Saugia)`
 		`- A new ship and some outfits for the Unfettered. (@beccabunny, @EjoThims, @Hurleveur)`
 		`	- The Sea Scorpion: a medium warship.`
@@ -3466,7 +3466,7 @@ announcement "v0.9.16" "Changelog"
 		`- The Archon missions will now refresh once on old saves so that the new missions are used. (@Hurleveur)`
 		`- The Syndicate ships that attack New Tibet in the FW campaign will now be properly hostile to your mission escorts. (@RisingLeaf)`
 		`- Hard set the npc name in a Scar's Legion mission description to point to the correct npc to kill. (@roadrunner56)`
-		`- Fixed a Remnant rescue job that had an npc location that should not have been allowed. (@warp-core)`
+		`- Fixed a Remnant rescue job that had an NPC location that should not have been allowed. (@warp-core)`
 		`- Cleaned up the audio on some sound files that had audible clicking. (@Saugia)`
 		`- Remnant cargo that Korath ships in the Ember Waste carry is now more fitting to the lore of their situation. (@warp-core)`
 		`- Fixed the object sprites and scaling in the Ssil Vida event. (@warp-core)`
