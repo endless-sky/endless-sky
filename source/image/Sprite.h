@@ -69,16 +69,20 @@ public:
 	// shifting of corner to center coordinates.
 	Point Center() const;
 
-	// Get the texture index.
+	// Get the texture index, either looking it up based on the Screen's HighDPI
+	// setting or specifying it manually.
 	uint32_t Texture() const;
+	uint32_t Texture(bool isHighDPI) const;
+
 	uint32_t SwizzleMask() const;
+	uint32_t SwizzleMask(bool isHighDPI) const;
 
 
 private:
 	std::string name;
 
-	uint32_t texture{};
-	uint32_t swizzleMask{};
+	uint32_t texture[2] = {0, 0};
+	uint32_t swizzleMask[2] = {0, 0};
 	bool isLoaded = false;
 
 	float width = 0.f;

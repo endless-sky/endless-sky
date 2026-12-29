@@ -46,6 +46,7 @@ void BatchDrawList::Clear(int step, double zoom)
 	data.clear();
 	this->step = step;
 	this->zoom = zoom;
+	isHighDPI = (Screen::IsHighResolution() ? zoom > .5 : zoom > 1.);
 }
 
 
@@ -97,7 +98,7 @@ void BatchDrawList::Draw() const
 	BatchShader::Bind();
 
 	for(const auto &[sprite, spriteData] : data)
-		BatchShader::Add(sprite, spriteData);
+		BatchShader::Add(sprite, isHighDPI, spriteData);
 
 	BatchShader::Unbind();
 }

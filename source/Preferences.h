@@ -353,6 +353,7 @@ public:
 	static const std::string HUD_PLANET_LABELS;
 	static const std::string INTERRUPT_FAST_FORWARD;
 	static const std::string LANDING_ZOOM;
+	static const std::string LEVELS_OF_DETAIL;
 	static const std::string MAP_DEADLINE_BLINK_BY_DISTANCE;
 	static const std::string MAP_HIDE_UNEXPLORED;
 	static const std::string MAP_SHOW_ESCORTS;
