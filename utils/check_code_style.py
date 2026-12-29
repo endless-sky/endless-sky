@@ -686,11 +686,13 @@ def check_std_namespace(sanitized_lines: list[str], file_path: str) -> tuple[lis
 	# require the prefix. We flag uses of std:: that aren't in either of these lists as a warning, and aren't detecting
 	# uses of standard library classes/functions outside of this.
 	prohibit_prefixed: set[str] = {
-		"string", "list", "vector", "set", "map", "shared_ptr", "make_shared", "chrono", "filesystem", "begin", "end",
-		"min", "max", "clamp",
+		"string", "list", "vector", "set", "map", "pair", "function", "mem_fn", "shared_ptr", "make_shared", "chrono",
+		"filesystem", "begin", "end", "min", "max", "clamp", "next", "prev", "distance", "to_string", "ostringstream",
+		"ranges", "copy", "copy_n", "swap", "exchange", "is_permutation", "shared_future", "this_thread", "thread",
+		"runtime_error",
 	}
-	require_prefixed: set[str] = {"move", "isnan", "isinf", "as_const", "get", "greater", "divides", "div", "stoull",
-		"copy_n", "exchange", "strftime", "atomic", "monostate", "nullopt",
+	require_prefixed: set[str] = {"move", "nullopt", "isnan", "isinf", "as_const", "get", "greater", "divides", "div",
+		"stoull", "strftime", "atomic", "monostate",
 	}
 
 	needs_namespace: bool = False

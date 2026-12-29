@@ -542,7 +542,7 @@ void Engine::Step(bool isActive)
 
 	// Update the zoom value now that the calculation thread is paused.
 	if(nextZoom)
-		zoom = std::exchange(nextZoom, {});
+		zoom = exchange(nextZoom, {});
 	// Smoothly zoom in and out.
 	if(isActive)
 	{
