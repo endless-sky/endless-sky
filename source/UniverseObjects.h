@@ -40,7 +40,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Person.h"
 #include "Phrase.h"
 #include "Planet.h"
-#include "Set.h"
+#include "data_structures/Set.h"
 #include "shader/Shader.h"
 #include "Ship.h"
 #include "Shop.h"

@@ -19,7 +19,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Date.h"
 #include "DistanceCalculationSettings.h"
 #include "EsUuid.h"
-#include "ExclusiveItem.h"
+#include "data_structures/ExclusiveItem.h"
 #include "LocationFilter.h"
 #include "MissionAction.h"
 #include "MissionTimer.h"
@@ -191,6 +191,8 @@ public:
 	// Get a list of NPCs associated with this mission. Every time the player
 	// takes off from a planet, they should be added to the active ships.
 	const std::list<NPC> &NPCs() const;
+	// Get the assets used by the NPCs of this mission.
+	const std::set<const Sprite *> &WorldAssets() const;
 	// Iterate through the timers and progress them if applicable.
 	void StepTimers(PlayerInfo &player, UI &ui);
 	// Update which NPCs are active based on their spawn and despawn conditions.
@@ -214,6 +216,9 @@ public:
 
 
 private:
+	std::map<std::string, std::string> GenerateSubstitutions(const PlayerInfo &player,
+		const std::shared_ptr<Ship> &boardingShip) const;
+
 	bool Enter(const System *system, PlayerInfo &player, UI &ui);
 	bool Land(const Planet *planet, PlayerInfo &player, UI &ui);
 	// For legacy code, contraband definitions can be placed in two different
@@ -320,4 +325,8 @@ private:
 	// Track which `on enter` and `on land` MissionActions have triggered.
 	std::set<const MissionAction *> didEnter;
 	std::set<const MissionAction *> didLand;
+
+	// Missions can't gain new assets after they've been initialized, so they can
+	// cache the set of sprites that they use.
+	mutable std::set<const Sprite *> assets;
 };

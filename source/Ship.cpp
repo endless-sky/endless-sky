@@ -44,6 +44,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ShipEvent.h"
 #include "audio/Sound.h"
 #include "image/Sprite.h"
+#include "image/SpriteSet.h"
 #include "StellarObject.h"
 #include "Swizzle.h"
 #include "System.h"
@@ -1545,6 +1546,87 @@ void Ship::Save(DataWriter &out) const
 
 
 
+set<const Sprite *> Ship::WorldAssets() const
+{
+	set<const Sprite *> assets;
+
+	// Hull assets:
+	if(GetSprite())
+		assets.insert(GetSprite());
+	for(const auto &leak : leaks)
+		assets.insert(leak.effect->GetSprite());
+	for(const auto &effect : liveEffects)
+		assets.insert(effect.effect->GetSprite());
+	for(const auto &spark : liveSparks)
+		assets.insert(spark.effect->GetSprite());
+	for(const auto &decor : decorations)
+		assets.insert(decor.sprite.GetSprite());
+	for(const auto &effect : baseExplosionEffects | views::keys)
+		assets.insert(effect->GetSprite());
+	for(const auto &effect : baseFinalExplosions | views::keys)
+		assets.insert(effect->GetSprite());
+	for(const auto &bay : bays)
+		for(const auto &effect : bay.launchEffects)
+			assets.insert(effect->GetSprite());
+	if(!bays.empty())
+		assets.insert(GameData::Effects().Get("basic launch")->GetSprite());
+
+	// Outfit assets:
+	for(const auto &flare : attributes.FlareSprites() | views::keys)
+		assets.insert(flare.GetSprite());
+	for(const auto &flare : attributes.ReverseFlareSprites() | views::keys)
+		assets.insert(flare.GetSprite());
+	for(const auto &flare : attributes.SteeringFlareSprites() | views::keys)
+		assets.insert(flare.GetSprite());
+	for(const auto &effect : attributes.AfterburnerEffects() | views::keys)
+		assets.insert(effect->GetSprite());
+	for(const auto &effect : attributes.JumpEffects() | views::keys)
+		assets.insert(effect->GetSprite());
+	if(navigation.HasJumpDrive() && attributes.JumpEffects().empty())
+		assets.insert(GameData::Effects().Get("jump drive")->GetSprite());
+	for(const auto &effect : attributes.ShipExplosions() | views::keys)
+		assets.insert(effect->GetSprite());
+	for(const auto &effect : attributes.ShipFinalExplosions() | views::keys)
+		assets.insert(effect->GetSprite());
+	for(const auto &[outfit, count] : outfits)
+	{
+		if(!count)
+			continue;
+		if(outfit->FlotsamSprite())
+			assets.insert(outfit->FlotsamSprite());
+
+		// Weapon assets:
+		const shared_ptr<const Weapon> &weapon = outfit->GetWeapon();
+		if(weapon)
+		{
+			const set<const Sprite *> &weaponSprites = weapon->WorldAssets();
+			assets.insert(weaponSprites.begin(), weaponSprites.end());
+		}
+	}
+
+	// Cargo assets:
+	for(const auto &[outfit, count] : cargo.Outfits())
+		if(count > 0 && outfit->FlotsamSprite())
+			assets.insert(outfit->FlotsamSprite());
+	assets.insert(SpriteSet::Get("effect/box"));
+
+	// Effects that any ship is capable of generating:
+	assets.insert(GameData::Effects().Get("smoke")->GetSprite());
+	assets.insert(GameData::Effects().Get("flotsam death")->GetSprite());
+	assets.insert(GameData::Effects().Get("discharge spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("corrosion spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("ion spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("burning spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("leakage spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("disruption spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("slowing spark")->GetSprite());
+	assets.insert(GameData::Effects().Get("scramble spark")->GetSprite());
+
+	return assets;
+}
+
+
+
 const EsUuid &Ship::UUID() const noexcept
 {
 	return uuid;
@@ -2094,15 +2176,9 @@ void Ship::SetHailPhrase(const Phrase &phrase)
 
 
 
-string Ship::GetHail(map<string, string> &&subs) const
+string Ship::GetHail() const
 {
-	string hailStr = hail ? hail->Get() : government ? government->GetHail(isDisabled) : "";
-
-	if(hailStr.empty())
-		return hailStr;
-
-	subs["<npc>"] = GivenName();
-	return Format::Replace(hailStr, subs);
+	return hail ? hail->Get() : government ? government->GetHail(isDisabled) : "";
 }
 
 
@@ -5201,7 +5277,7 @@ void Ship::DoGeneration()
 		auto CostPerRepairUnit = [](ResourceLevels &cost, double repair) -> void {
 			cost.energy /= repair;
 			cost.fuel /= repair;
-			cost.hull /= repair;
+			cost.heat /= repair;
 		};
 
 		ResourceLevels repairCost = hullDelay ? cache.hullRepairWithDelayCost : cache.hullRepairCost;

@@ -18,7 +18,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "FleetCargo.h"
 #include "Personality.h"
 #include "Variant.h"
-#include "WeightedList.h"
+#include "data_structures/WeightedList.h"
 
 #include <cstdint>
 #include <list>
@@ -35,6 +35,7 @@ class Phrase;
 class Planet;
 class Point;
 class Ship;
+class Sprite;
 class System;
 
 
@@ -74,6 +75,7 @@ public:
 	static void Place(const System &system, Ship &ship);
 
 	int64_t Strength() const;
+	std::set<const Sprite *> WorldAssets(const System *system) const;
 
 
 private:

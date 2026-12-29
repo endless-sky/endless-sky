@@ -19,7 +19,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Port.h"
 #include "Sale.h"
 #include "Shop.h"
-#include "WeightedList.h"
+#include "data_structures/WeightedList.h"
 
 #include <list>
 #include <memory>
@@ -75,7 +75,9 @@ public:
 	// Return the description text for the planet, but not the spaceport:
 	const Paragraphs &Description() const;
 	// Get the landscape sprite.
-	const Sprite *Landscape(bool refresh = false) const;
+	const Sprite *Landscape() const;
+	// Randomize this planet's landscape image, if possible.
+	void RandomizeLandscape() const;
 	// Get the name of the ambient audio to play on this planet.
 	const std::string &MusicName() const;
 
@@ -169,9 +171,11 @@ public:
 	void DeployDefense(std::list<std::shared_ptr<Ship>> &ships) const;
 	void ResetDefense() const;
 	bool IsDefending() const;
+	int TributePayment() const;
 	// The amount of reputation with this planet's government that is lost
 	// daily if the player has dominated this planet.
 	double DailyTributePenalty() const;
+	const std::vector<const Fleet *> &DefenseFleets() const;
 
 
 private:

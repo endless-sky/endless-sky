@@ -51,6 +51,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "image/SpriteLoadManager.h"
 #include "StartConditions.h"
 #include "StellarObject.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "UI.h"
 #include "Weapon.h"
@@ -774,7 +775,7 @@ void PlayerInfo::AddChanges(const list<DataNode> &changes, bool instantChanges)
 	if(changedPlanets)
 		GameData::RecomputeWormholeRequirements();
 	if((changedPlanets || changedShops) && planet && instantChanges)
-		SpriteLoadManager::RecheckThumbnails();
+		SpriteLoadManager::SetRecheckThumbnails();
 	if(changedSystems)
 	{
 		// Recalculate what systems have been seen.
@@ -792,7 +793,7 @@ void PlayerInfo::AddChanges(const list<DataNode> &changes, bool instantChanges)
 		if(instantChanges)
 		{
 			CacheMissionInformation(true);
-			SpriteLoadManager::RecheckStellarObjects();
+			SpriteLoadManager::SetRecheckStellarObjects();
 		}
 	}
 	recacheJumpRoutes = instantChanges && (changedPlanets || changedSystems);
@@ -2216,8 +2217,9 @@ const map<Date, BookEntry> &PlayerInfo::Logbook() const
 
 void PlayerInfo::AddLogEntry(const BookEntry &logbookEntry)
 {
+	Substitutor substitutor(this);
 	BookEntry &dateEntry = logbook[date];
-	dateEntry.Add(logbookEntry);
+	dateEntry.Add(logbookEntry, substitutor);
 	// If this entry doesn't already have a source system, give it one.
 	if(!dateEntry.SourceSystem())
 		dateEntry.SetSourceSystem(system);
@@ -2234,7 +2236,8 @@ const map<string, map<string, BookEntry>> &PlayerInfo::SpecialLogs() const
 
 void PlayerInfo::AddSpecialLog(const string &category, const string &heading, const BookEntry &logbookEntry)
 {
-	specialLogs[category][heading].Add(logbookEntry);
+	Substitutor substitutor(this);
+	specialLogs[category][heading].Add(logbookEntry, substitutor);
 }
 
 
@@ -2287,6 +2290,29 @@ const list<Mission> &PlayerInfo::AvailableJobs() const
 bool PlayerInfo::HasAvailableInflightMissions() const
 {
 	return !availableEnteringMissions.empty() || !availableTransitionMissions.empty();
+}
+
+
+
+set<const Sprite *> PlayerInfo::WorldAssets() const
+{
+	set<const Sprite *> assets;
+	set<const Sprite *> systemAssets = system->WorldAssets();
+	assets.insert(systemAssets.begin(), systemAssets.end());
+	for(const shared_ptr<Ship> &ship : ships)
+	{
+		set<const Sprite *> shipAssets = ship->WorldAssets();
+		assets.insert(shipAssets.begin(), shipAssets.end());
+	}
+	for(const Mission &mission : missions)
+	{
+		const set<const Sprite *> &missionAssets = mission.WorldAssets();
+		assets.insert(missionAssets.begin(), missionAssets.end());
+	}
+	for(const Outfit *outfit : cargo.Outfits() | views::keys)
+		if(outfit->FlotsamSprite())
+			assets.insert(outfit->FlotsamSprite());
+	return assets;
 }
 
 
@@ -2576,6 +2602,9 @@ void PlayerInfo::AcceptJob(const Mission &mission, UI &ui)
 			it->Do(Mission::ACCEPT, *this, &ui);
 			if(it->IsFailed())
 				RemoveMission(Mission::Trigger::FAIL, *it, ui);
+			else
+				for(const Sprite *sprite : it->WorldAssets())
+					SpriteLoadManager::LoadDeferred(sprite);
 			// Might not have cargo anymore, so some jobs can be sorted to end.
 			SortAvailable();
 			break;
@@ -2975,18 +3004,9 @@ const map<string, EsUuid> &PlayerInfo::GiftedShips() const
 
 
 
-map<string, string> PlayerInfo::GetSubstitutions() const
-{
-	map<string, string> subs;
-	GameData::GetTextReplacements().Substitutions(subs);
-	AddPlayerSubstitutions(subs);
-	return subs;
-}
-
-
-
 void PlayerInfo::AddPlayerSubstitutions(map<string, string> &subs) const
 {
+	// Note that all substitutions added here must be marked as reserved by TextReplacements::Load.
 	subs["<first>"] = firstName;
 	subs["<last>"] = lastName;
 	subs["<original first>"] = originalFirstName;
@@ -2994,8 +3014,12 @@ void PlayerInfo::AddPlayerSubstitutions(map<string, string> &subs) const
 	const Ship *flag = Flagship();
 	if(flag)
 	{
-		subs["<ship>"] = flag->GivenName();
-		subs["<model>"] = flag->DisplayModelName();
+		// The ship and model substitutions only use the player's flagship
+		// if they haven't already been populated by another ship.
+		if(!subs.contains("<ship>"))
+			subs["<ship>"] = flag->GivenName();
+		if(!subs.contains("<model>"))
+			subs["<model>"] = flag->DisplayModelName();
 		subs["<flagship>"] = flag->GivenName();
 		subs["<flagship model>"] = flag->DisplayModelName();
 	}
@@ -3008,8 +3032,16 @@ void PlayerInfo::AddPlayerSubstitutions(map<string, string> &subs) const
 		subs["<previous system>"] = previousSystem->DisplayName();
 	if(previousPlanet)
 		subs["<previous planet>"] = previousPlanet->DisplayName();
-	subs["<date>"] = GetDate().ToString();
-	subs["<day>"] = GetDate().LongString();
+
+	subs["<current date>"] = GetDate().ToString();
+	subs["<current day>"] = GetDate().LongString();
+	// The date and day substitutions only use the current date
+	// if they haven't already been populated by another source,
+	// such as a mission's deadline.
+	if(!subs.contains("<date>"))
+		subs["<date>"] = subs["<current date>"];
+	if(!subs.contains("<day>"))
+		subs["<day>"] = subs["<current day>"];
 
 	// Information about how the player started the game.
 	subs["<start planet>"] = startData.GetPlanet().DisplayName();
@@ -3022,7 +3054,7 @@ void PlayerInfo::AddPlayerSubstitutions(map<string, string> &subs) const
 	const Account &account = startData.GetAccounts();
 	subs["<start credits>"] = to_string(account.Credits());
 	subs["<start credit score>"] = to_string(account.CreditScore());
-	subs["<start debt>"] = to_string(account.TotalDebt(""));
+	subs["<start debt>"] = to_string(account.TotalDebt());
 }
 
 
@@ -4108,28 +4140,34 @@ void PlayerInfo::RegisterDerivedConditions()
 
 	// Read-only account conditions.
 	// Bound financial conditions to +/- 4.6 x 10^18 credits, within the range of a 64-bit int.
-	static constexpr int64_t limit = static_cast<int64_t>(1) << 62;
+	static constexpr int64_t LIMIT = static_cast<int64_t>(1) << 62;
 
 	conditions["net worth"].ProvideNamed([this](const ConditionEntry &ce) {
-		return min(limit, max(-limit, accounts.NetWorth())); });
+		return min(LIMIT, max(-LIMIT, accounts.NetWorth())); });
 	conditions["unpaid mortgages"].ProvideNamed([this](const ConditionEntry &ce) {
-		return min(limit, accounts.TotalDebt("Mortgage")); });
+		return min(LIMIT, accounts.TotalDebt(Mortgage::Type::MORTGAGE)); });
 	conditions["unpaid fines"].ProvideNamed([this](const ConditionEntry &ce) {
-		return min(limit, accounts.TotalDebt("Fine")); });
+		return min(LIMIT, accounts.TotalDebt(Mortgage::Type::FINE)); });
 	conditions["unpaid debts"].ProvideNamed([this](const ConditionEntry &ce) {
-		return min(limit, accounts.TotalDebt("Debt")); });
+		return min(LIMIT, accounts.TotalDebt(Mortgage::Type::DEBT)); });
+	conditions["unpaid death benefits"].ProvideNamed([this](const ConditionEntry &ce) {
+		return min(LIMIT, accounts.TotalDebt(Mortgage::Type::DEATH_BENEFITS)); });
+	conditions["unpaid crew bonuses"].ProvideNamed([this](const ConditionEntry &ce) {
+		return min(LIMIT, accounts.TotalDebt(Mortgage::Type::CREW_BONUSES)); });
 	conditions["unpaid salaries"].ProvideNamed([this](const ConditionEntry &ce) {
-		return min(limit, accounts.CrewSalariesOwed()); });
+		return min(LIMIT, accounts.CrewSalariesOwed()); });
 	conditions["unpaid maintenance"].ProvideNamed([this](const ConditionEntry &ce) {
-		return min(limit, accounts.MaintenanceDue()); });
+		return min(LIMIT, accounts.MaintenanceDue()); });
+	conditions["total debt"].ProvideNamed([this](const ConditionEntry &ce) {
+		return min(LIMIT, accounts.TotalDebt() + accounts.CrewSalariesOwed() + accounts.MaintenanceDue()); });
 	conditions["credit score"].ProvideNamed([this](const ConditionEntry &ce) {
 		return accounts.CreditScore(); });
 
 	// Read/write assets and debts.
 	conditions["credits"].ProvideNamed([this](const ConditionEntry &ce) -> int64_t {
-		return min(limit, accounts.Credits());
+		return min(LIMIT, accounts.Credits());
 	}, [this](ConditionEntry &ce, int64_t value) -> void {
-		accounts.SetCredits(clamp<int64_t>(value, 0, limit));
+		accounts.SetCredits(clamp<int64_t>(value, 0, LIMIT));
 	});
 	conditions["salary: "].ProvidePrefixed([this](const ConditionEntry &ce) -> int64_t {
 		const map<string, int64_t> &si = accounts.SalariesIncome();
@@ -4984,27 +5022,6 @@ void PlayerInfo::StepMissions(UI &ui)
 	// Check missions for status changes from landing.
 	string visitText;
 	int missionVisits = 0;
-	auto substitutions = map<string, string>{
-		{"<first>", firstName},
-		{"<last>", lastName},
-		{"<original first>", originalFirstName},
-		{"<original last>", originalLastName},
-	};
-	const Ship *flag = Flagship();
-	if(flag)
-	{
-		substitutions["<ship>"] = flag->GivenName();
-		substitutions["<model>"] = flag->DisplayModelName();
-		substitutions["<flagship>"] = flag->GivenName();
-		substitutions["<flagship model>"] = flag->DisplayModelName();
-	}
-	substitutions["<current system>"] = system->DisplayName();
-	if(planet)
-		substitutions["<current planet>"] = planet->DisplayName();
-	if(previousSystem)
-		substitutions["<previous system>"] = previousSystem->DisplayName();
-	if(previousPlanet)
-		substitutions["<previous planet>"] = previousPlanet->DisplayName();
 
 	auto mit = missions.begin();
 	while(mit != missions.end())
@@ -5032,7 +5049,7 @@ void PlayerInfo::StepMissions(UI &ui)
 			{
 				string text = mission.GetAction(Mission::VISIT).DialogText();
 				if(!text.empty())
-					visitText = Format::Replace(text, substitutions);
+					visitText = text;
 			}
 			++missionVisits;
 		}
@@ -5042,7 +5059,7 @@ void PlayerInfo::StepMissions(UI &ui)
 		if(missionVisits > 1)
 			visitText += "\n\t(You have " + Format::Number(missionVisits - 1) + " other unfinished "
 				+ ((missionVisits > 2) ? "missions" : "mission") + " at this location.)";
-		ui.Push(DialogPanel::Info(visitText));
+		ui.Push(DialogPanel::Info(Substitutor(this).Expand(visitText)));
 	}
 	// One mission's actions may influence another mission, so loop through one
 	// more time to see if any mission is now completed or failed due to a change

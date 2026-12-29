@@ -24,7 +24,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Date.h"
 #include "Depreciation.h"
 #include "EsUuid.h"
-#include "ExclusiveItem.h"
+#include "data_structures/ExclusiveItem.h"
 #include "GameEvent.h"
 #include "Minable.h"
 #include "Mission.h"
@@ -49,6 +49,7 @@ class RaidFleet;
 class Rectangle;
 class Ship;
 class ShipEvent;
+class Sprite;
 class StartConditions;
 class StellarObject;
 class System;
@@ -249,6 +250,9 @@ public:
 	const std::list<Mission> &AvailableJobs() const;
 	bool HasAvailableInflightMissions() const;
 
+	// Get the sprite assets that the player needs to remain loaded in.
+	std::set<const Sprite *> WorldAssets() const;
+
 	// For all active missions, cache information that can be requested often but does not change often,
 	// or needs to be calculated at least once.
 	// - Determine how many days left the player has for each mission with a deadline, for
@@ -313,7 +317,6 @@ public:
 	const ConditionsStore &Conditions() const;
 	// Maps defined names for gifted ships to UUIDs for the ship instances.
 	const std::map<std::string, EsUuid> &GiftedShips() const;
-	std::map<std::string, std::string> GetSubstitutions() const;
 	void AddPlayerSubstitutions(std::map<std::string, std::string> &subs) const;
 
 	// Get and set the "tribute" that the player receives from dominated planets.

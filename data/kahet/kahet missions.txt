@@ -2590,7 +2590,7 @@ mission "Ka'het: Patir Mystery 13.2"
 event "Patir returns"
 	system Patir
 		pos -38 553
-		haze _menu/haze-red
+		haze haze/haze-red
 	clear "ka'het: beyond Patir"
 
 
@@ -2736,7 +2736,7 @@ event "ssil vida changes"
 		government Remnant
 		attributes "ember waste"
 		belt 2000
-		haze _menu/haze-red
+		haze haze/haze-red
 		link Diespiter
 		link Prosa
 		link Statina

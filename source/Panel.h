@@ -28,6 +28,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <vector>
 
 class Command;
+class PlayerInfo;
 class Point;
 class Sprite;
 class TestContext;
@@ -146,7 +147,7 @@ protected:
 
 	// Display the given help message if it has not yet been shown
 	// (or if force is set to true). Return true if the message was displayed.
-	bool DoHelp(const std::string &name, bool force = false) const;
+	bool DoHelp(const std::string &name, const PlayerInfo &player, bool force = false) const;
 
 	const std::vector<std::shared_ptr<Panel>> &GetChildren();
 	// Add a child. Deferred until next frame.

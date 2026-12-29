@@ -61,6 +61,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "shader/StarField.h"
 #include "StartConditions.h"
 #include "StellarObjectSpriteData.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "TaskQueue.h"
 #include "test/Test.h"
@@ -146,7 +147,6 @@ shared_future<void> GameData::BeginLoad(TaskQueue &queue, const PlayerInfo &play
 {
 	if(preventUpload)
 		SpriteLoadManager::PreventSpriteUpload();
-	SpriteLoadManager::FindDeferredFolders();
 
 	// Initialize the list of "source" folders based on any active plugins.
 	LoadSources(queue);
@@ -216,14 +216,15 @@ void GameData::LoadCommands()
 		if(Files::Exists(Files::Config() / "keys.txt"))
 		{
 			// Migrate old settings to new.
-			Command::LoadSettings(Files::Config() / "keys.txt", "Migrated Profile");
-			// Save a copy of the old settings to the new location.
+			// The old keys.txt file stored commands by keycode instead of by scancode.
+			Command::LoadSettings(Files::Config() / "keys.txt", "Migrated Profile", false);
+			// Save a copy of the old settings with the new location and format.
 			SaveCommands();
 			// Don't delete the old file in case the user goes back to an older version.
 		}
-		// If this is a fresh install, then use the default settings.
+		// If this is a fresh install, then use one of the default profiles.
 		else
-			Command::LoadSettings(Files::Resources() / "controls" / "Old School.txt", "Default: Old School");
+			Command::LoadSettings(Files::Resources() / "controls" / "Modern (WASD).txt", "Default: Modern (WASD)");
 	}
 	else
 	{
@@ -862,7 +863,7 @@ void GameData::SetHaze(const Sprite *sprite, bool allowAnimation)
 
 string GameData::Tooltip(const string &label)
 {
-	return objects->Tooltip(label);
+	return Substitutor().Expand(objects->Tooltip(label));
 }
 
 
