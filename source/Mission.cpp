@@ -655,7 +655,8 @@ const string &Mission::Description() const
 
 string Mission::ReminderName(const PlayerInfo &player) const
 {
-	return Substitutor(ReminderSubstitutions(player)).Expand(reminderName.empty() ? displayName : reminderName);
+	Substitutor substitutor(ReminderSubstitutions(player), &player);
+	return substitutor.Expand(reminderName.empty() ? displayName : reminderName);
 }
 
 
@@ -665,7 +666,8 @@ string Mission::Reminder(const PlayerInfo &player) const
 	if(reminder.empty())
 		return "";
 
-	return Substitutor(ReminderSubstitutions(player)).Expand(reminder);
+	Substitutor substitutor(ReminderSubstitutions(player), &player);
+	return substitutor.Expand(reminder);
 }
 
 
