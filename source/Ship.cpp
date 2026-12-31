@@ -1082,8 +1082,17 @@ void Ship::FinishLoading(bool isNewInstance)
 		baseAttributes.AddLicenses(attributes);
 		addAttributes = false;
 	}
-	// Add the attributes of all your outfits to the ship's base attributes.
 	attributes = baseAttributes;
+	// Before adding attributes, apply the base repair and regeneration.
+	if(baseAttributes.Get("shield generation") || baseAttributes.Get("delayed shield generation"))
+	{
+		UpdateRepairOutfit(&attributes, 1, SHIELDS);
+	}
+	if(baseAttributes.Get("hull repair") || baseAttributes.Get("delayed hull repair"))
+	{
+		UpdateRepairOutfit(&attributes, 1, HULL);
+	}
+	// Add the attributes of all your outfits to the ship's base attributes.
 	vector<string> undefinedOutfits;
 	for(const auto &[outfit, count] : outfits)
 	{
@@ -1950,8 +1959,10 @@ void Ship::Place(Point position, Point velocity, Angle angle, bool isDeparting)
 	lastHitBy = nullptr;
 	levels.heat = IdleHeat();
 	ClearStatusEffects();
-	shieldDelay = 0;
-	hullDelay = 0;
+	for (auto &ro : repairOutfits)
+	{
+		ro.currentDelay = 0;
+	}
 	disabledRecoveryCounter = 0;
 	isInvisible = !HasSprite();
 	jettisoned.clear();
@@ -3508,8 +3519,10 @@ void Ship::Recharge(int rechargeType, bool hireCrew)
 	lastHitBy = nullptr;
 	levels.heat = IdleHeat();
 	ClearStatusEffects();
-	shieldDelay = 0;
-	hullDelay = 0;
+	for (auto &ro : repairOutfits)
+	{
+		ro.currentDelay = 0;
+	}
 	disabledRecoveryCounter = 0;
 }
 
@@ -4421,6 +4434,11 @@ int Ship::AddOutfit(const Outfit *outfit, int count)
 	// Otherwise, only the jump speed needs recalibrated.
 	else if(outfit->Get("jump speed") || outfit->Get("scram drive"))
 		navigation.RecalibrateJumpSpeed(*this);
+	// Update the repair outfits.
+	if(outfit->Get("shield generation"))
+		UpdateRepairOutfit(outfit, count, RepairType::SHIELDS);
+	if(outfit->Get("hull repair"))
+		UpdateRepairOutfit(outfit, count, RepairType::HULL);
 	return count;
 }
 
@@ -4944,11 +4962,21 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 
 	if(damage.Levels().shields > 0. && !isDisabled)
 	{
-		int disabledDelay = cache.depletedShieldDelay;
-		shieldDelay = max(shieldDelay, (levels.shields <= 0. && disabledDelay) ? disabledDelay : cache.shieldDelay);
+		for(auto &ro : repairOutfits)
+		{
+			if (ro.type == SHIELDS)
+				ro.currentDelay = max(ro.currentDelay,
+					(levels.shields <= 0. && ro.depletedDelay) ? ro.depletedDelay : ro.delay);
+		}
 	}
 	if(damage.Levels().hull > 0. && !isDisabled)
-		hullDelay = max(hullDelay, cache.repairDelay);
+	{
+		for(auto &ro : repairOutfits)
+		{
+			if (ro.type == HULL)
+				ro.currentDelay = max(ro.currentDelay, ro.delay);
+		}
+	}
 
 	if(damage.HitForce())
 		ApplyForce(damage.HitForce(), damage.GetWeapon().IsGravitational());
@@ -4962,7 +4990,12 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 	if(!wasDisabled && isDisabled)
 	{
 		type |= ShipEvent::DISABLE;
-		hullDelay = max(hullDelay, cache.disabledRepairDelay);
+
+		for(auto &ro : repairOutfits)
+		{
+			if (ro.type == HULL)
+				ro.currentDelay = max(ro.currentDelay, ro.depletedDelay ? ro.depletedDelay : ro.delay);
+		}
 	}
 	if(!wasDestroyed && IsDestroyed())
 	{
@@ -5280,18 +5313,52 @@ void Ship::DoGeneration()
 			cost.heat /= repair;
 		};
 
-		ResourceLevels repairCost = hullDelay ? cache.hullRepairWithDelayCost : cache.hullRepairCost;
-		double hullRemaining = (hullDelay ? cache.hullRepairRateWithDelay : cache.hullRepairRate)
-			* (1. + cache.cloakedRepairMult * Cloaking());
+
+		// Loop through the equipped regen outfits
+		double availableRepair = 0.;
+		double availableRegen = 0.;
+		ResourceLevels repairCost, regenCost;
+		for (auto &ro : repairOutfits)
+		{
+			if (ro.currentDelay > 0)
+			{
+				ro.currentDelay--;
+				continue;
+			}
+
+			if (ro.type == SHIELDS)
+			{
+				availableRepair += ro.value;
+				repairCost.energy += ro.cost.energy;
+				repairCost.fuel += ro.cost.fuel;
+				repairCost.heat += ro.cost.heat;
+			}
+			else
+			{
+				availableRegen += ro.value;
+				regenCost.energy += ro.cost.energy;
+				regenCost.fuel += ro.cost.fuel;
+				regenCost.heat += ro.cost.heat;
+			}
+		}
+		availableRepair *= 1. + attributes.Get("hull repair multiplier");
+		repairCost.energy *= 1. + attributes.Get("hull energy multiplier");
+		repairCost.fuel *= 1. + attributes.Get("hull fuel multiplier");
+		repairCost.heat *= 1. + attributes.Get("hull heat multiplier");
+
+		availableRegen *= 1. + attributes.Get("shield generation multiplier");
+		regenCost.energy *= 1. + attributes.Get("shield energy multiplier");
+		regenCost.fuel *= 1. + attributes.Get("shield fuel multiplier");
+		regenCost.heat *= 1. + attributes.Get("shield heat multiplier");
+
+		double hullRemaining = availableRepair * (1. + cache.cloakedRepairMult * Cloaking());
 		if(hullRemaining)
 		{
 			CostPerRepairUnit(repairCost, hullRemaining);
 			levels.DoRepair(levels.hull, hullRemaining, MaxHull(), repairCost);
 		}
 
-		ResourceLevels regenCost = shieldDelay ? cache.shieldRegenWithDelayCost : cache.shieldRegenCost;
-		double shieldsRemaining = (shieldDelay ? cache.shieldRegenRateWithDelay : cache.shieldRegenRate)
-			* (1. + cache.cloakedRegenMult * Cloaking());
+		double shieldsRemaining = availableRegen * (1. + cache.cloakedRegenMult * Cloaking());
 		if(shieldsRemaining)
 		{
 			CostPerRepairUnit(regenCost, shieldsRemaining);
@@ -5333,9 +5400,9 @@ void Ship::DoGeneration()
 					levels.DoRepair(ship->levels.hull, dockedHullRemaining, ship->MaxHull(), dockedRepairCost);
 				if(dockedShieldsRemaining)
 					levels.DoRepair(ship->levels.shields, dockedShieldsRemaining, ship->MaxShields(), dockedRegenCost);
-				if(!hullDelay && hullRemaining)
+				if(hullRemaining)
 					levels.DoRepair(ship->levels.hull, hullRemaining, ship->MaxHull(), repairCost);
-				if(!shieldDelay && shieldsRemaining)
+				if(shieldsRemaining)
 					levels.DoRepair(ship->levels.shields, shieldsRemaining, ship->MaxShields(), regenCost);
 			}
 			levels.heat += cache.dockedHeatGeneration;
@@ -5368,10 +5435,12 @@ void Ship::DoGeneration()
 					Transfer(ship->levels.energy, levels.energy, ship->MaxEnergy());
 			}
 		}
-		// Decrease the shield and hull delays by 1 now that shield generation
+		// Decrease all repair delays by 1 now that shield generation
 		// and hull repair have been skipped over.
-		shieldDelay = max(0, shieldDelay - 1);
-		hullDelay = max(0, hullDelay - 1);
+		for (auto &ro : repairOutfits)
+		{
+			ro.currentDelay = max(0, ro.currentDelay - 1);
+		}
 	}
 
 	// Let the ship repair itself when disabled due to low hull if it has the appropriate attribute.
@@ -5557,8 +5626,14 @@ void Ship::DoCloakDecision()
 			(Random::Real() <= cloakingShieldDelay) : cloakingShieldDelay;
 		cloakingHullDelay = (cloakingHullDelay < 1.) ?
 			(Random::Real() <= cloakingHullDelay) : cloakingHullDelay;
-		shieldDelay += cloakingShieldDelay;
-		hullDelay += cloakingHullDelay;
+		
+		for(auto &ro : repairOutfits)
+		{
+			if(ro.type == SHIELDS)
+				ro.currentDelay += cloakingShieldDelay;
+			else
+				ro.currentDelay += cloakingHullDelay;
+		}
 	}
 	else if(cloakingSpeed)
 	{
@@ -6378,4 +6453,53 @@ void Ship::Jettison(const shared_ptr<Flotsam> &toJettison)
 		}
 		++bayIndex;
 	}
+}
+
+void Ship::UpdateRepairOutfit(const Outfit *outfit, int count, RepairType type)
+{
+	double delta = count;
+
+	// Set the base cost and effect (before multipliers)
+	ResourceLevels cost = ResourceLevels();
+	if (type == RepairType :: SHIELDS)
+	{
+		delta *= outfit->Get("shield generation") + outfit->Get("delayed shield generation");
+		cost.energy = outfit->Get("shield energy") + outfit->Get("delayed shield energy");
+		cost.heat = outfit->Get("shield heat") + outfit->Get("delayed shield heat");
+		cost.fuel = outfit->Get("shield fuel") + outfit->Get("delayed shield fuel");
+	}
+	else
+	{
+		delta *= outfit->Get("hull repair") + outfit->Get("delayed hull repair");
+		cost.energy = outfit->Get("hull energy") + outfit->Get("delayed hull energy");
+		cost.heat = outfit->Get("hull heat") + outfit->Get("delayed hull heat");
+		cost.fuel = outfit->Get("hull fuel") + outfit->Get("delayed hull fuel");
+	}
+
+	auto i = begin(repairOutfits);
+	while(i != end(repairOutfits))
+	{
+		RepairOutfit &ro = (*i);
+		if(ro.outfit == outfit && ro.type == type)
+		{
+			// Found matching outfit, apply count, assume the count won't go
+			// negative overall because when would that ever happen?
+			ro.value += delta;
+			
+			if(ro.value == 0.)
+			{
+				repairOutfits.erase(i);
+			}
+
+			return;
+		}
+	}
+
+	// No match, add to end of list
+	int delay = ((type == RepairType::SHIELDS) ? outfit->Get("shield delay")
+		: outfit->Get("repair delay"));
+	int depletedDelay = ((type == RepairType::SHIELDS) ? outfit->Get("depleted shield delay")
+		: outfit->Get("depleted repair delay"));
+
+	repairOutfits.emplace_back(RepairOutfit(outfit, cost, type, delta, delay, depletedDelay));
 }

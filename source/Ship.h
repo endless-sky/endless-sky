@@ -176,6 +176,26 @@ public:
 		int delay = 0;
 	};
 
+	enum RepairType {
+		SHIELDS,
+		HULL
+	};
+
+	// An outfit that triggers repairs to shield or hull, possibly with corresponding delays
+	class RepairOutfit {
+	public:
+		RepairOutfit(const Outfit* outfit, ResourceLevels cost, RepairType type, double value, int delay, int depletedDelay)
+			: outfit(outfit), cost(cost), type(type), value(value), delay(delay),
+			depletedDelay(depletedDelay), currentDelay(0) {}
+		const Outfit* outfit;
+		ResourceLevels cost;
+		RepairType type;
+		double value;
+		int delay;
+		int depletedDelay;
+		int currentDelay;
+	};
+
 
 public:
 	// If a ship's velocity is below this value, the ship is considered stopped.
@@ -739,6 +759,9 @@ private:
 	void JettisonOutfit(const Outfit *outfit, int count, bool wasAppeasing = false, PlayerInfo *player = nullptr);
 	void Jettison(const std::shared_ptr<Flotsam> &toJettison);
 
+	// Helper function to update repair outfits.
+	void UpdateRepairOutfit(const Outfit *outfit, int count, RepairType type);
+
 
 private:
 	// Characteristics of the chassis:
@@ -831,11 +854,10 @@ private:
 	std::vector<EnginePoint> steeringEnginePoints;
 	Armament armament;
 
-	// Delays for shield generation and hull repair.
-	int shieldDelay = 0;
-	int hullDelay = 0;
 	// Timer for a disabled ship to repair itself.
 	int disabledRecoveryCounter = 0;
+	// Repair and generation outfits equipped (and their delays).
+	std::vector<RepairOutfit> repairOutfits;
 	// Timer for a disabled ship to self destruct. When the ship is disabled,
 	// this becomes a positive value and is decremented each frame until reaching
 	// 0 and triggering the self destruct.
