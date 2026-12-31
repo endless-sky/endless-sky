@@ -1088,7 +1088,7 @@ void Ship::FinishLoading(bool isNewInstance)
 	{
 		UpdateRepairOutfit(&attributes, 1, SHIELDS);
 	}
-	if(baseAttributes.Get("hull repair") || baseAttributes.Get("delayed hull repair"))
+	if(baseAttributes.Get("hull repair rate") || baseAttributes.Get("delayed hull repair rate"))
 	{
 		UpdateRepairOutfit(&attributes, 1, HULL);
 	}
@@ -1120,6 +1120,12 @@ void Ship::FinishLoading(bool isNewInstance)
 						"weapon \"" + outfit->TrueName() + "\" installed, but insufficient slots to use it.");
 			}
 		}
+
+		// Apply repair outfits
+		if(outfit->Get("shield generation") || outfit->Get("delayed shield generation"))
+			UpdateRepairOutfit(outfit, count, SHIELDS);
+		if(outfit->Get("hull repair rate") || outfit->Get("delayed hull repair rate"))
+			UpdateRepairOutfit(outfit, count, HULL);
 	}
 	if(!undefinedOutfits.empty())
 	{
@@ -4435,9 +4441,9 @@ int Ship::AddOutfit(const Outfit *outfit, int count)
 	else if(outfit->Get("jump speed") || outfit->Get("scram drive"))
 		navigation.RecalibrateJumpSpeed(*this);
 	// Update the repair outfits.
-	if(outfit->Get("shield generation"))
+	if(outfit->Get("shield generation") || outfit->Get("delayed shield generation"))
 		UpdateRepairOutfit(outfit, count, RepairType::SHIELDS);
-	if(outfit->Get("hull repair"))
+	if(outfit->Get("hull repair rate") || outfit->Get("delayed hull repair rate"))
 		UpdateRepairOutfit(outfit, count, RepairType::HULL);
 	return count;
 }
@@ -5284,7 +5290,7 @@ void Ship::StepDecorations(PlacementActivity state)
 	}
 }
 
-
+#include <iostream>
 
 // Generate energy, heat, etc. (This is called by Move().)
 void Ship::DoGeneration()
@@ -5345,11 +5351,15 @@ void Ship::DoGeneration()
 		repairCost.energy *= 1. + attributes.Get("hull energy multiplier");
 		repairCost.fuel *= 1. + attributes.Get("hull fuel multiplier");
 		repairCost.heat *= 1. + attributes.Get("hull heat multiplier");
+		std::cout << givenName << " available repair: " << availableRepair << endl;
 
 		availableRegen *= 1. + attributes.Get("shield generation multiplier");
 		regenCost.energy *= 1. + attributes.Get("shield energy multiplier");
 		regenCost.fuel *= 1. + attributes.Get("shield fuel multiplier");
 		regenCost.heat *= 1. + attributes.Get("shield heat multiplier");
+		std::cout << givenName << " available regen: " << availableRepair << endl;
+
+		std::cout << givenName << " has " << repairOutfits.size() << " repair outfits." << endl;
 
 		double hullRemaining = availableRepair * (1. + cache.cloakedRepairMult * Cloaking());
 		if(hullRemaining)
@@ -6470,7 +6480,7 @@ void Ship::UpdateRepairOutfit(const Outfit *outfit, int count, RepairType type)
 	}
 	else
 	{
-		delta *= outfit->Get("hull repair") + outfit->Get("delayed hull repair");
+		delta *= outfit->Get("hull repair rate") + outfit->Get("delayed hull repair rate");
 		cost.energy = outfit->Get("hull energy") + outfit->Get("delayed hull energy");
 		cost.heat = outfit->Get("hull heat") + outfit->Get("delayed hull heat");
 		cost.fuel = outfit->Get("hull fuel") + outfit->Get("delayed hull fuel");
@@ -6493,6 +6503,7 @@ void Ship::UpdateRepairOutfit(const Outfit *outfit, int count, RepairType type)
 
 			return;
 		}
+		i++;
 	}
 
 	// No match, add to end of list
