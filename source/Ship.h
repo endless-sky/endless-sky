@@ -180,13 +180,16 @@ public:
 	class RepairOutfit {
 	public:
 		RepairOutfit() = default;
-		RepairOutfit(ResourceLevels cost, double base, int count, int delay, int depletedDelay)
-			: cost(cost), base(base), count(count), delay(delay), depletedDelay(depletedDelay) {}
+		RepairOutfit(ResourceLevels cost, double base, int count, int hitDelay, int longDelay)
+			: cost(cost), base(base), count(count), hitDelay(hitDelay), longDelay(longDelay) {}
 		ResourceLevels cost;
 		double base = 0.;
 		int count = 0;
-		int delay = 0;
-		int depletedDelay = 0;
+		// The delays until the repair outfit activates.
+		// hitDelay is triggered when the ship takes damage, and longDelay when
+		// shields are depleted (shield gen) or the ship is disabled (hull repair)
+		int hitDelay = 0;
+		int longDelay = 0;
 		int currentDelay = 0;
 	};
 

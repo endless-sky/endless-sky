@@ -4990,12 +4990,12 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 	{
 		for(auto &ro : shieldRepairOutfits | views::values)
 			ro.currentDelay = max(ro.currentDelay,
-				(levels.shields <= 0. && ro.depletedDelay) ? ro.depletedDelay : ro.delay);
+				(levels.shields <= 0. && ro.longDelay) ? ro.longDelay : ro.hitDelay);
 	}
 	if(damage.Levels().hull > 0. && !isDisabled)
 	{
 		for(auto &ro : hullRepairOutfits | views::values)
-			ro.currentDelay = max(ro.currentDelay, ro.delay);
+			ro.currentDelay = max(ro.longDelay, ro.hitDelay);
 	}
 
 	if(damage.HitForce())
@@ -5012,7 +5012,7 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 		type |= ShipEvent::DISABLE;
 
 		for(auto &ro : hullRepairOutfits | views::values)
-			ro.currentDelay = max(ro.currentDelay, ro.depletedDelay ? ro.depletedDelay : ro.delay);
+			ro.currentDelay = max(ro.currentDelay, ro.longDelay ? ro.longDelay : ro.hitDelay);
 	}
 	if(!wasDestroyed && IsDestroyed())
 	{
