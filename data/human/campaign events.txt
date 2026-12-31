@@ -2135,7 +2135,7 @@ event "fw armistice"
 			"Pirate" -.3
 	government "Free Worlds"
 		"attitude toward"
-			Republic 0
+			"Republic" 0
 	system "Graffias"
 		government "Republic"
 	planet "Martini"
