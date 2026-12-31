@@ -237,7 +237,7 @@ namespace {
 		{"immovable", "Prevents being moved by external forces."},
 	};
 
-	const std::set<std::string> SHIELD_GEN_ATTRIBUTES = {
+	const set<string> SHIELD_GEN_ATTRIBUTES = {
 		"shield generation",
 		"shield energy",
 		"shield fuel",
@@ -248,7 +248,7 @@ namespace {
 		"delayed shield heat",
 	};
 
-	const std::set<std::string> HULL_GEN_ATTRIBUTES = {
+	const set<string> HULL_GEN_ATTRIBUTES = {
 		"hull repair rate",
 		"hull energy",
 		"hull fuel",
@@ -296,10 +296,14 @@ const map<string, string> &Outfit::BooleanAttributes()
 	return BOOLEAN_ATTRIBUTES;
 }
 
+
+
 const set<string> &Outfit::ShieldGenAttributes()
 {
 	return SHIELD_GEN_ATTRIBUTES;
 }
+
+
 
 const set<string> &Outfit::HullGenAttributes()
 {

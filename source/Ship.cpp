@@ -5317,6 +5317,8 @@ void Ship::StepDecorations(PlacementActivity state)
 	}
 }
 
+
+
 // Generate energy, heat, etc. (This is called by Move().)
 void Ship::DoGeneration()
 {
