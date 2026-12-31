@@ -1981,13 +1981,9 @@ void Ship::Place(Point position, Point velocity, Angle angle, bool isDeparting)
 	levels.heat = IdleHeat();
 	ClearStatusEffects();
 	for(auto &ro : shieldRepairOutfits | views::values)
-	{
 		ro.currentDelay = 0;
-	}
 	for(auto &ro : hullRepairOutfits | views::values)
-	{
 		ro.currentDelay = 0;
-	}
 	disabledRecoveryCounter = 0;
 	isInvisible = !HasSprite();
 	jettisoned.clear();
@@ -3545,13 +3541,9 @@ void Ship::Recharge(int rechargeType, bool hireCrew)
 	levels.heat = IdleHeat();
 	ClearStatusEffects();
 	for(auto &ro : shieldRepairOutfits | views::values)
-	{
 		ro.currentDelay = 0;
-	}
 	for(auto &ro : hullRepairOutfits | views::values)
-	{
 		ro.currentDelay = 0;
-	}
 	disabledRecoveryCounter = 0;
 }
 
@@ -4997,17 +4989,13 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 	if(damage.Levels().shields > 0. && !isDisabled)
 	{
 		for(auto &ro : shieldRepairOutfits | views::values)
-		{
 			ro.currentDelay = max(ro.currentDelay,
 				(levels.shields <= 0. && ro.depletedDelay) ? ro.depletedDelay : ro.delay);
-		}
 	}
 	if(damage.Levels().hull > 0. && !isDisabled)
 	{
 		for(auto &ro : hullRepairOutfits | views::values)
-		{
 			ro.currentDelay = max(ro.currentDelay, ro.delay);
-		}
 	}
 
 	if(damage.HitForce())
@@ -5024,9 +5012,7 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 		type |= ShipEvent::DISABLE;
 
 		for(auto &ro : hullRepairOutfits | views::values)
-		{
 			ro.currentDelay = max(ro.currentDelay, ro.depletedDelay ? ro.depletedDelay : ro.delay);
-		}
 	}
 	if(!wasDestroyed && IsDestroyed())
 	{
@@ -5475,13 +5461,9 @@ void Ship::DoGeneration()
 		// Decrease all repair delays by 1 now that shield generation
 		// and hull repair have been skipped over.
 		for(auto &ro : shieldRepairOutfits | views::values)
-		{
 			ro.currentDelay = max(0, ro.currentDelay - 1);
-		}
 		for(auto &ro : hullRepairOutfits | views::values)
-		{
 			ro.currentDelay = max(0, ro.currentDelay - 1);
-		}
 	}
 
 	// Let the ship repair itself when disabled due to low hull if it has the appropriate attribute.
