@@ -4902,24 +4902,14 @@ bool Ship::HasFuelForCloak() const
 
 bool Ship::CanRecoverHullWhileCloaked() const
 {
-	if(!locked && cache.cloakedRepairMult > -1.)
-	{
-		if(cache.cloakingHullDelay < 1. && cache.hullRepairRate > 0.)
-			return true;
-	}
-	return false;
+	return !locked && cache.cloakedRepairMult > -1. && cache.cloakingHullDelay < 1. && cache.hullRepairRate > 0.;
 }
 
 
 
 bool Ship::CanRecoverShieldsWhileCloaked() const
 {
-	if(!locked && cache.cloakedRegenMult > -1.)
-	{
-		if(cache.cloakingHullDelay < 1. && cache.shieldRegenRate > 0.)
-			return true;
-	}
-	return false;
+	return !locked && cache.cloakedRegenMult > -1. && cache.cloakingHullDelay < 1. && cache.shieldRegenRate > 0.;
 }
 
 
@@ -6493,7 +6483,7 @@ void Ship::UpdateHullRepairOutfit(const Outfit *outfit, bool erase)
 	auto it = hullRepairOutfits.find(outfit);
 	if(it == hullRepairOutfits.end() && !erase)
 	{
-		ResourceLevels cost = ResourceLevels();
+		ResourceLevels cost;
 		cost.energy = outfit->Get("hull energy");
 		cost.heat = outfit->Get("hull heat");
 		cost.fuel = outfit->Get("hull fuel");
