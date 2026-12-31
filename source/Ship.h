@@ -176,23 +176,6 @@ public:
 		int delay = 0;
 	};
 
-	// An outfit that triggers repairs to shield or hull, possibly with corresponding delays
-	class RepairOutfit {
-	public:
-		RepairOutfit() = default;
-		RepairOutfit(ResourceLevels cost, double base, int count, int hitDelay, int longDelay)
-			: cost(cost), base(base), count(count), hitDelay(hitDelay), longDelay(longDelay) {}
-		ResourceLevels cost;
-		double base = 0.;
-		int count = 0;
-		// The delays until the repair outfit activates.
-		// hitDelay is triggered when the ship takes damage, and longDelay when
-		// shields are depleted (shield gen) or the ship is disabled (hull repair)
-		int hitDelay = 0;
-		int longDelay = 0;
-		int currentDelay = 0;
-	};
-
 
 public:
 	// If a ship's velocity is below this value, the ship is considered stopped.
@@ -706,6 +689,30 @@ private:
 		int delay = 0;
 	};
 
+	// An outfit that triggers repairs to shield or hull, possibly with corresponding delays.
+	class RepairOutfit {
+	public:
+		RepairOutfit() = default;
+		RepairOutfit(double rate, const ResourceLevels &cost, int hitDelay, int longDelay)
+			: rate(rate), cost(cost), hitDelay(hitDelay), longDelay(longDelay) {}
+
+		void UpdateDelay(bool isLong);
+
+		// The rate at which this outfit repairs the ship, and the cost of those repairs.
+		double rate = 0.;
+		ResourceLevels cost;
+		// The delays until the repair outfit activates.
+		// hitDelay is triggered when the ship takes damage, and longDelay when
+		// shields are depleted (shield gen) or the ship is disabled (hull repair)
+		int hitDelay = 0;
+		int longDelay = 0;
+		// This is the amount of delay that this outfit presently has. It is decremented
+		// every frame that the ship tries to repair itself until reaching 0, at which
+		// point this outfit becomes eligible to contribute to repairs.
+		// All outfits of the same type share the same delay.
+		int currentDelay = 0;
+	};
+
 
 private:
 	// Various steps of Ship::Move:
@@ -757,8 +764,8 @@ private:
 	void Jettison(const std::shared_ptr<Flotsam> &toJettison);
 
 	// Helper functions to update repair outfits.
-	void UpdateShieldRepairOutfit(const Outfit *outfit, int count);
-	void UpdateHullRepairOutfit(const Outfit *outfit, int count);
+	void UpdateShieldRepairOutfit(const Outfit *outfit, bool erase = false);
+	void UpdateHullRepairOutfit(const Outfit *outfit, bool erase = false);
 
 
 private:
@@ -855,8 +862,8 @@ private:
 	// Timer for a disabled ship to repair itself.
 	int disabledRecoveryCounter = 0;
 	// Repair and generation outfits equipped (and their delays).
-	std::map<const Outfit*, RepairOutfit> shieldRepairOutfits;
-	std::map<const Outfit*, RepairOutfit> hullRepairOutfits;
+	std::map<const Outfit *, RepairOutfit> shieldRepairOutfits;
+	std::map<const Outfit *, RepairOutfit> hullRepairOutfits;
 	// Timer for a disabled ship to self destruct. When the ship is disabled,
 	// this becomes a positive value and is decremented each frame until reaching
 	// 0 and triggering the self destruct.

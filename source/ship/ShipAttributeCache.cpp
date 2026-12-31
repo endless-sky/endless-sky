@@ -110,9 +110,6 @@ void ShipAttributeCache::HeatAndCooling(const Outfit &attributes)
 
 void ShipAttributeCache::HullRepair(const Outfit &attributes)
 {
-	repairDelay = attributes.Get("repair delay");
-	disabledRepairDelay = attributes.Get("disabled repair delay");
-
 	hullRepairMult = 1. + attributes.Get("hull repair multiplier");
 	hullCostMult.energy = 1. + attributes.Get("hull energy multiplier");
 	hullCostMult.heat = 1. + attributes.Get("hull heat multiplier");
@@ -130,9 +127,6 @@ void ShipAttributeCache::HullRepair(const Outfit &attributes)
 
 void ShipAttributeCache::ShieldRegen(const Outfit &attributes)
 {
-	shieldDelay = attributes.Get("shield delay");
-	depletedShieldDelay = attributes.Get("depleted shield delay");
-
 	shieldRegenMult = 1. + attributes.Get("shield generation multiplier");
 	shieldCostMult.energy = 1. + attributes.Get("shield energy multiplier");
 	shieldCostMult.heat = 1. + attributes.Get("shield heat multiplier");

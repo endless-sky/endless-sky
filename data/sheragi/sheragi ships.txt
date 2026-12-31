@@ -182,7 +182,7 @@ ship "Black Diamond"
 		"outfit space" 152
 		"weapon capacity" 35
 		"engine capacity" 38
-		"delayed hull repair rate" 1
+		"hull repair rate" 1
 		"repair delay" 60
 		weapon
 			"blast radius" 24

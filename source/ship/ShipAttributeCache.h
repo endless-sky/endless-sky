@@ -87,19 +87,15 @@ private:
 	double coolingEnergy = 0.;
 	double coolingInefficiency = 1.;
 
-	int repairDelay = 0;
-	int disabledRepairDelay = 0;
+	double hullRepairRate = 0.;
 	double hullRepairMult = 0.;
 	ResourceLevels hullCostMult;
-	double hullRepairRate = 0.;
 	double dockedHullRepairRate = 0.;
 	ResourceLevels dockedHullRepairCost;
 
-	int shieldDelay = 0;
+	double shieldRegenRate = 0.;
 	double shieldRegenMult = 0.;
 	ResourceLevels shieldCostMult;
-	int depletedShieldDelay = 0;
-	double shieldRegenRate = 0.;
 	double dockedShieldRegenRate = 0.;
 	ResourceLevels dockedShieldRegenCost;
 

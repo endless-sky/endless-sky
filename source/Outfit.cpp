@@ -48,18 +48,12 @@ namespace {
 		{"shield energy", std::nullopt},
 		{"shield fuel", std::nullopt},
 		{"shield heat", std::nullopt},
-		{"delayed shield energy", std::nullopt},
-		{"delayed shield fuel", std::nullopt},
-		{"delayed shield heat", std::nullopt},
 		{"docked shield energy", std::nullopt},
 		{"docked shield fuel", std::nullopt},
 		{"docked shield heat", std::nullopt},
 		{"hull energy", std::nullopt},
 		{"hull fuel", std::nullopt},
 		{"hull heat", std::nullopt},
-		{"delayed hull energy", std::nullopt},
-		{"delayed hull fuel", std::nullopt},
-		{"delayed hull heat", std::nullopt},
 		{"docked hull energy", std::nullopt},
 		{"docked hull fuel", std::nullopt},
 		{"docked hull heat", std::nullopt},
@@ -237,15 +231,12 @@ namespace {
 		{"immovable", "Prevents being moved by external forces."},
 	};
 
+	// Ship has special caching behavior for outfits with shield or hull repair attributes.
 	const set<string> SHIELD_GEN_ATTRIBUTES = {
 		"shield generation",
 		"shield energy",
 		"shield fuel",
 		"shield heat",
-		"delayed shield generation",
-		"delayed shield energy",
-		"delayed shield fuel",
-		"delayed shield heat",
 	};
 
 	const set<string> HULL_GEN_ATTRIBUTES = {
@@ -253,13 +244,11 @@ namespace {
 		"hull energy",
 		"hull fuel",
 		"hull heat",
-		"delayed hull repair rate",
-		"delayed hull energy",
-		"delayed hull fuel",
-		"delayed hull heat",
 	};
 
-	const map<string, string> DELAY_GEN_MAP {
+	// A mapping of deprecated attributes to the attribute they should be read as.
+	// These are 1:1 mappings.
+	const map<string, string> DEPRECATED {
 		{"delayed shield generation", "shield generation"},
 		{"delayed shield energy", "shield energy"},
 		{"delayed shield fuel", "shield fuel"},
@@ -630,16 +619,14 @@ void Outfit::Load(const DataNode &node, const ConditionsStore *playerConditions)
 		Set("uninstallable", 1.);
 	}
 
-
-	// Convert delayed hull and shield regen/repair back to the basic model.
-	for(auto &it : DELAY_GEN_MAP)
+	// Convert any 1:1 deprecated attributes.
+	for(const auto &[from, to] : DEPRECATED)
 	{
-		if(attributes.Get(it.first))
+		if(attributes.Get(from))
 		{
-			attributes[it.second] += attributes.Get(it.first);
-			attributes.Erase(it.first.c_str());
-			node.PrintTrace("Deprecated use of \"" + it.first + "\" instead of "
-				+ it.second + " with an outfit-specific delay.");
+			attributes[to] += attributes[from];
+			attributes.Erase(from.c_str());
+			node.PrintTrace("Deprecated use of \"" + from + "\" instead of \"" + to + "\".");
 		}
 	}
 }

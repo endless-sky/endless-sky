@@ -220,9 +220,7 @@ void ShipInfoDisplay::UpdateAttributes(const Ship &ship, const PlayerInfo &playe
 	attributeLabels.emplace_back();
 	attributeValues.emplace_back();
 	attributesHeight += 10;
-	double shieldRegen = (attributes.Get("shield generation")
-		+ attributes.Get("delayed shield generation"))
-		* (1. + attributes.Get("shield generation multiplier"));
+	double shieldRegen = attributes.Get("shield generation") * (1. + attributes.Get("shield generation multiplier"));
 	bool hasShieldRegen = shieldRegen > 0. && !locked;
 	if(hasShieldRegen)
 	{
@@ -236,9 +234,7 @@ void ShipInfoDisplay::UpdateAttributes(const Ship &ship, const PlayerInfo &playe
 		attributeValues.emplace_back(Format::Number(ship.MaxShields()));
 	}
 	attributesHeight += 20;
-	double hullRepair = (attributes.Get("hull repair rate")
-		+ attributes.Get("delayed hull repair rate"))
-		* (1. + attributes.Get("hull repair multiplier"));
+	double hullRepair = attributes.Get("hull repair rate") * (1. + attributes.Get("hull repair multiplier"));
 	bool hasHullRepair = hullRepair > 0. && !locked;
 	if(hasHullRepair)
 	{
@@ -518,20 +514,16 @@ void ShipInfoDisplay::UpdateAttributes(const Ship &ship, const PlayerInfo &playe
 
 	// Add energy and heat when doing shield and hull repair to the table.
 	attributesHeight += 20;
-	double shieldEnergy = (hasShieldRegen) ? (attributes.Get("shield energy")
-		+ attributes.Get("delayed shield energy"))
+	double shieldEnergy = hasShieldRegen ? attributes.Get("shield energy")
 		* (1. + attributes.Get("shield energy multiplier")) : 0.;
-	double hullEnergy = (hasHullRepair) ? (attributes.Get("hull energy")
-		+ attributes.Get("delayed hull energy"))
+	double hullEnergy = hasHullRepair ? attributes.Get("hull energy")
 		* (1. + attributes.Get("hull energy multiplier")) : 0.;
 	tableLabels.emplace_back((shieldEnergy && hullEnergy) ? "shields / hull:" :
 		hullEnergy ? "repairing hull:" : "charging shields:");
 	energyTable.emplace_back(Format::Number(-60. * (shieldEnergy + hullEnergy)));
-	double shieldHeat = (hasShieldRegen) ? (attributes.Get("shield heat")
-		+ attributes.Get("delayed shield heat"))
+	double shieldHeat = hasShieldRegen ? attributes.Get("shield heat")
 		* (1. + attributes.Get("shield heat multiplier")) : 0.;
-	double hullHeat = (hasHullRepair) ? (attributes.Get("hull heat")
-		+ attributes.Get("delayed hull heat"))
+	double hullHeat = hasHullRepair ? attributes.Get("hull heat")
 		* (1. + attributes.Get("hull heat multiplier")) : 0.;
 	heatTable.emplace_back(Format::Number(60. * (shieldHeat + hullHeat)));
 
