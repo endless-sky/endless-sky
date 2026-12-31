@@ -6474,11 +6474,11 @@ void Ship::Jettison(const shared_ptr<Flotsam> &toJettison)
 
 void Ship::UpdateShieldRepairOutfit(const Outfit *outfit, int count)
 {
-	double base = outfit->Get("shield generation") + outfit->Get("delayed shield generation");
+	double base = outfit->Get("shield generation");
 	ResourceLevels cost;
-	cost.energy = outfit->Get("shield energy") + outfit->Get("delayed shield energy");
-	cost.heat = outfit->Get("shield heat") + outfit->Get("delayed shield heat");
-	cost.fuel = outfit->Get("shield fuel") + outfit->Get("delayed shield fuel");
+	cost.energy = outfit->Get("shield energy");
+	cost.heat = outfit->Get("shield heat");
+	cost.fuel = outfit->Get("shield fuel");
 
 	auto it = shieldRepairOutfits.find(outfit);
 	if(it == shieldRepairOutfits.end())
@@ -6503,11 +6503,11 @@ void Ship::UpdateShieldRepairOutfit(const Outfit *outfit, int count)
 
 void Ship::UpdateHullRepairOutfit(const Outfit *outfit, int count)
 {
-	double base = outfit->Get("hull repair rate") + outfit->Get("delayed hull repair rate");
+	double base = outfit->Get("hull repair rate");
 	ResourceLevels cost = ResourceLevels();
-	cost.energy = outfit->Get("hull energy") + outfit->Get("delayed hull energy");
-	cost.heat = outfit->Get("hull heat") + outfit->Get("delayed hull heat");
-	cost.fuel = outfit->Get("hull fuel") + outfit->Get("delayed hull fuel");
+	cost.energy = outfit->Get("hull energy");
+	cost.heat = outfit->Get("hull heat");
+	cost.fuel = outfit->Get("hull fuel");
 
 	auto it = hullRepairOutfits.find(outfit);
 	if(it == hullRepairOutfits.end())
