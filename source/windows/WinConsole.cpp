@@ -21,6 +21,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <cstdio>
 
+using namespace std;
+
 
 
 void WinConsole::Init()

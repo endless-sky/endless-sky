@@ -25,6 +25,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <cstring>
 
+using namespace std;
+
 namespace {
 	bool hasOpenGL3Support = true;
 	OpenGL::FeatureSupport fboSupport = OpenGL::FeatureSupport::NONE;

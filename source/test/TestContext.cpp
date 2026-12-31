@@ -17,6 +17,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 class Test;
 
+using namespace std;
+
 
 
 // Constructor to be used when running an actual test.

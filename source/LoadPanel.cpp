@@ -546,7 +546,7 @@ void LoadPanel::UpdateLists()
 optional<filesystem::path> LoadPanel::SnapshotPathBase() const
 {
 	if(!selectedPilot || selectedPilot->Files().empty() || selectedPilot->Files().front().first.size() < 4)
-		return nullopt;
+		return std::nullopt;
 
 	return Files::Saves() / selectedPilot->Files().front().first;
 }

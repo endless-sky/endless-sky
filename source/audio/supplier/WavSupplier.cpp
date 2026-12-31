@@ -67,7 +67,7 @@ vector<AudioSupplier::sample_t> WavSupplier::NextDataChunk()
 		}
 		const vector<sample_t> &input = is3x ? sound.Buffer3x() : sound.Buffer();
 		size_t readChunk = min(input.size() - currentSample, samples.size() - currentSampleCount);
-		std::copy_n(input.begin() + currentSample, readChunk, samples.begin() + currentSampleCount);
+		copy_n(input.begin() + currentSample, readChunk, samples.begin() + currentSampleCount);
 		currentSampleCount += readChunk;
 		currentSample = (currentSample + readChunk) % input.size();
 	} while(currentSampleCount < samples.size() && isLooping);

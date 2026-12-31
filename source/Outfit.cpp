@@ -487,7 +487,7 @@ void Outfit::Load(const DataNode &node, const ConditionsStore *playerConditions)
 			// Add any new licenses that were specified "inline".
 			if(hasValue)
 			{
-				for(auto it = ++std::begin(child.Tokens()); it != std::end(child.Tokens()); ++it)
+				for(auto it = ++child.Tokens().begin(); it != child.Tokens().end(); ++it)
 					AddLicense(*it);
 			}
 			// Add any new licenses that were specified as an indented list.

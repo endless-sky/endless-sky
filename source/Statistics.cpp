@@ -70,7 +70,7 @@ void Statistics::Save() const
 
 
 
-void Statistics::AddPlayTime(std::chrono::nanoseconds timeVal, bool updatePlayer, bool isIdle)
+void Statistics::AddPlayTime(chrono::nanoseconds timeVal, bool updatePlayer, bool isIdle)
 {
 	if(isIdle)
 		idleTime += timeVal.count() * .000000001;
