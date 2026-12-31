@@ -347,13 +347,13 @@ tip "cloaking shields:"
 	`Shields consumed per second while cloaked.`
 
 tip "cloaking shield delay:"
-	`This ship is unable to regenerate shields whilst cloaked, instead its shield regeneration will suffer a delay that will grow the longer it is cloaked`
+	`This ship is unable to regenerate shields while cloaked. Upon disabling the cloak, all shield generation is delayed proportional to how long the cloak was active for.`
 
 tip "cloaking hull:"
 	`Hull consumed per second while cloaked.`
 
 tip "cloaking repair delay:"
-	`This ship is unable to regenerate hull whilst cloaked, instead its hull regeneration will suffer a delay that will grow the longer it is cloaked.`
+	`This ship is unable to repair its hull while cloaked. Upon disabling the cloak, all hull repairs are delayed proportional to how long the cloak was active for.`
 
 tip "cloak hull protection:"
 	`Protection provided against weapons that do hull damage when the cloak is active. Increases by the given factor how much hull damage a ship can withstand before it loses as much energy as an unprotected ship.`
@@ -512,9 +512,6 @@ tip "hull energy:"
 tip "docked hull energy:"
 	`Energy consumed per second when repairing the hull of docked fighters.`
 
-tip "delayed hull energy:"
-	`Additional energy consumed per second when repairing the hull after the repair delay period.`
-
 tip "hull energy multiplier:"
 	`Modifies the energy consumed when repairing the hull by the given factor.`
 
@@ -524,9 +521,6 @@ tip "hull fuel:"
 tip "docked hull fuel:"
 	`Fuel consumed per second when repairing the hull of docked fighters.`
 
-tip "delayed hull fuel:"
-	`Additional fuel consumed per second when repairing the hull after the repair delay period.`
-
 tip "hull fuel multiplier:"
 	`Modifies the fuel consumed when repairing the hull by the given factor.`
 
@@ -535,9 +529,6 @@ tip "hull heat:"
 
 tip "docked hull heat:"
 	`Heat produced per second when repairing the hull of docked fighters.`
-
-tip "delayed hull heat:"
-	`Additional heat produced per second when repairing the hull after the repair delay period.`
 
 tip "hull heat multiplier:"
 	`Modifies the heat produced when repairing the hull by the given factor.`
@@ -551,14 +542,11 @@ tip "hull repair rate:"
 tip "docked hull repair rate:"
 	`Amount of hull strength that can be repaired per second, applied only to docked fighters. Repairs usually consume energy and may generate heat as well.`
 
-tip "delayed hull repair rate:"
-	`Additional hull strength that can be repaired per second after the repair delay period.`
-
 tip "repair delay:"
-	`The number of seconds it takes for additional hull repairs to begin after taking hull damage.`
+	`The number of seconds it takes for hull repairs from this outfit to begin after taking hull damage.`
 
 tip "disabled repair delay:"
-	`The number of seconds it takes for hull repairs to begin after being disabled.`
+	`The number of seconds it takes for hull repairs from this outfit to begin after being disabled.`
 	
 tip "disabled recovery time:"
 	`The number of seconds it takes for a disabled ship to repair itself.`
@@ -831,9 +819,6 @@ tip "shield energy:"
 tip "docked shield energy:"
 	`Energy consumed per second when recharging shields of docked fighters.`
 
-tip "delayed shield energy:"
-	`Additional energy consumed per second when recharging shields after the shield delay period.`
-
 tip "shield energy multiplier:"
 	`Modifies the energy consumed when recharging shields by the given factor.`
 
@@ -842,9 +827,6 @@ tip "shield fuel:"
 
 tip "docked shield fuel:"
 	`Fuel consumed per second when recharging shields of docked fighters.`
-
-tip "delayed shield fuel:"
-	`Additional fuel consumed per second when recharging shields after the shield delay period.`
 
 tip "shield fuel multiplier:"
 	`Modifies the fuel consumed when recharging shields by the given factor.`
@@ -855,9 +837,6 @@ tip "shield heat:"
 tip "docked shield heat:"
 	`Heat produced per second when recharging shields of docked fighters.`
 
-tip "delayed shield heat:"
-	`Additional heat produced per second when recharging shields after the shield delay period.`
-
 tip "shield heat multiplier:"
 	`Modifies the heat produced when recharging shields by the given factor.`
 
@@ -866,9 +845,6 @@ tip "shield generation:"
 
 tip "docked shield generation:"
 	`Shield points recharged per second, applied only to docked fighters. Recharging shields usually consumes energy, and may also produce heat.`
-
-tip "delayed shield generation:"
-	`Additional shield points recharged per second after the shield delay period.`
 
 tip "shield generation multiplier:"
 	`Modifies the amount of shield points recharged per second by the given factor.`
@@ -892,10 +868,10 @@ tip "shield multiplier:"
 	`Modifies the ship's total shield strength by the given factor.`
 
 tip "shield delay:"
-	`The number of seconds it takes for additional shield generation to begin after taking shield damage.`
+	`The number of seconds it takes for shield generation from this outfit to begin after taking shield damage.`
 
 tip "depleted shield delay:"
-	`The number of seconds it takes for additional shield generation to begin after your shields have been depleted.`
+	`The number of seconds it takes for shield generation from this outfit to begin after your shields have been depleted.`
 
 tip "shield protection:"
 	`Protection provided against shield damage. Increases by the given factor how much shield damage a ship can withstand before it loses as much shields as an unprotected ship.`

@@ -45,9 +45,6 @@ class Weapon;
 // or the sprite or sound to be used for an engine flare.
 class Outfit {
 public:
-	// These are all the possible category strings for outfits.
-	static const std::vector<std::string> CATEGORIES;
-
 	static constexpr double DEFAULT_HYPERDRIVE_COST = 100.;
 	static constexpr double DEFAULT_SCRAM_DRIVE_COST = 150.;
 	static constexpr double DEFAULT_JUMP_DRIVE_COST = 200.;
@@ -56,6 +53,10 @@ public:
 public:
 	// Get the list of boolean attributes.
 	static const std::map<std::string, std::string> &BooleanAttributes();
+
+	// Get the lists of attributes related to shield and hull generation.
+	static const std::set<std::string> &ShieldGenAttributes();
+	static const std::set<std::string> &HullGenAttributes();
 
 	// Get the limit to how low an attribute is allowed to go on a ship when installing outfits.
 	// An empty optional means that there is no lower limit.

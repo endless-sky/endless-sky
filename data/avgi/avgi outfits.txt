@@ -169,9 +169,9 @@ outfit "Diffuse Deflector"
 	"mass" 48
 	"outfit space" -48
 	"energy capacity" 14400
-	"delayed shield generation" 0.6
-	"delayed shield energy" 1.8
-	"delayed shield heat" 4.8
+	"shield generation" 0.6
+	"shield energy" 1.8
+	"shield heat" 4.8
 	"shield delay" 3
 	description "The Avgi never developed shields indigenously, instead being first introduced to the technology by lost explorers from the Deep. Directly copying the technique used in human shields proved unappealing to Avgi scientists, in part due to the totally alien principles involved, so instead they attempted to tap into the shield effect via enormous superconducting magnets, for them a much more mature technology commonly used in efficient energy storage."
 	description "	Unfortunately, for its size, you would expect this shield generator to be far more powerful than it actually is. While it is nearly as large as the heaviest human shield generators, it is only about half as strong, while also consuming far more power. Much of this power ends up being shed as waste heat instead of being used to efficiently regenerate a shield, resulting in a generator that can be generously described as anemic."
@@ -186,9 +186,9 @@ outfit "Specular Deflector"
 	"mass" 72
 	"outfit space" -72
 	"energy capacity" 25920
-	"delayed shield generation" 1.2
-	"delayed shield energy" 3.6
-	"delayed shield heat" 9.6
+	"shield generation" 1.2
+	"shield energy" 3.6
+	"shield heat" 9.6
 	"shield delay" 3
 	description "The largest shield generator manufactured by the Avgi is impressive, if only because of how far the Avgi have pushed their fledgling understanding of shielding principles. While their engineering ingenuity is admirable, there is a limit to how far you can take an incomplete picture of the base physics behind shields, and this generator approaches it."
 	description "	The limited success of the Avgi shield replication attempts are mitigated somewhat by the fact that the enormous superconducting coils in their shield generators store a similarly enormous amount of energy, making them effectively superconducting magnetic energy storage devices that slowly regenerate shields as a bonus."

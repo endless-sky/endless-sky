@@ -48,18 +48,12 @@ namespace {
 		{"shield energy", std::nullopt},
 		{"shield fuel", std::nullopt},
 		{"shield heat", std::nullopt},
-		{"delayed shield energy", std::nullopt},
-		{"delayed shield fuel", std::nullopt},
-		{"delayed shield heat", std::nullopt},
 		{"docked shield energy", std::nullopt},
 		{"docked shield fuel", std::nullopt},
 		{"docked shield heat", std::nullopt},
 		{"hull energy", std::nullopt},
 		{"hull fuel", std::nullopt},
 		{"hull heat", std::nullopt},
-		{"delayed hull energy", std::nullopt},
-		{"delayed hull fuel", std::nullopt},
-		{"delayed hull heat", std::nullopt},
 		{"docked hull energy", std::nullopt},
 		{"docked hull fuel", std::nullopt},
 		{"docked hull heat", std::nullopt},
@@ -237,6 +231,34 @@ namespace {
 		{"immovable", "Prevents being moved by external forces."},
 	};
 
+	// Ship has special caching behavior for outfits with shield or hull repair attributes.
+	const set<string> SHIELD_GEN_ATTRIBUTES = {
+		"shield generation",
+		"shield energy",
+		"shield fuel",
+		"shield heat",
+	};
+
+	const set<string> HULL_GEN_ATTRIBUTES = {
+		"hull repair rate",
+		"hull energy",
+		"hull fuel",
+		"hull heat",
+	};
+
+	// A mapping of deprecated attributes to the attribute they should be read as.
+	// These are 1:1 mappings.
+	const map<string, string> DEPRECATED {
+		{"delayed shield generation", "shield generation"},
+		{"delayed shield energy", "shield energy"},
+		{"delayed shield fuel", "shield fuel"},
+		{"delayed shield heat", "shield heat"},
+		{"delayed hull repair rate", "hull repair rate"},
+		{"delayed hull energy", "hull energy"},
+		{"delayed hull fuel", "hull fuel"},
+		{"delayed hull heat", "hull heat"},
+	};
+
 	void AddFlareSprites(vector<pair<Drawable, int>> &thisFlares, const pair<Drawable, int> &it, int count)
 	{
 		auto oit = ranges::find_if(thisFlares,
@@ -272,6 +294,20 @@ namespace {
 const map<string, string> &Outfit::BooleanAttributes()
 {
 	return BOOLEAN_ATTRIBUTES;
+}
+
+
+
+const set<string> &Outfit::ShieldGenAttributes()
+{
+	return SHIELD_GEN_ATTRIBUTES;
+}
+
+
+
+const set<string> &Outfit::HullGenAttributes()
+{
+	return HULL_GEN_ATTRIBUTES;
 }
 
 
@@ -581,6 +617,17 @@ void Outfit::Load(const DataNode &node, const ConditionsStore *playerConditions)
 		attributes.Erase("installable");
 		node.PrintTrace(R"(Deprecated use of "installable" instead of "uninstallable":)");
 		Set("uninstallable", 1.);
+	}
+
+	// Convert any 1:1 deprecated attributes.
+	for(const auto &[from, to] : DEPRECATED)
+	{
+		if(attributes.Get(from))
+		{
+			attributes[to] += attributes[from];
+			attributes.Erase(from.c_str());
+			node.PrintTrace("Deprecated use of \"" + from + "\" instead of \"" + to + "\".");
+		}
 	}
 }
 
