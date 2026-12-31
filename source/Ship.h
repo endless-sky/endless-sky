@@ -184,10 +184,10 @@ public:
 	// An outfit that triggers repairs to shield or hull, possibly with corresponding delays
 	class RepairOutfit {
 	public:
-		RepairOutfit(const Outfit* outfit, ResourceLevels cost, RepairType type, double value, int delay, int depletedDelay)
+		RepairOutfit(const Outfit *outfit, ResourceLevels cost, RepairType type, double value, int delay, int depletedDelay)
 			: outfit(outfit), cost(cost), type(type), value(value), delay(delay),
 			depletedDelay(depletedDelay), currentDelay(0) {}
-		const Outfit* outfit;
+		const Outfit *outfit;
 		ResourceLevels cost;
 		RepairType type;
 		double value;

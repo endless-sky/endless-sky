@@ -1959,7 +1959,7 @@ void Ship::Place(Point position, Point velocity, Angle angle, bool isDeparting)
 	lastHitBy = nullptr;
 	levels.heat = IdleHeat();
 	ClearStatusEffects();
-	for (auto &ro : repairOutfits)
+	for(auto &ro : repairOutfits)
 	{
 		ro.currentDelay = 0;
 	}
@@ -3519,7 +3519,7 @@ void Ship::Recharge(int rechargeType, bool hireCrew)
 	lastHitBy = nullptr;
 	levels.heat = IdleHeat();
 	ClearStatusEffects();
-	for (auto &ro : repairOutfits)
+	for(auto &ro : repairOutfits)
 	{
 		ro.currentDelay = 0;
 	}
@@ -4964,7 +4964,7 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 	{
 		for(auto &ro : repairOutfits)
 		{
-			if (ro.type == SHIELDS)
+			if(ro.type == SHIELDS)
 				ro.currentDelay = max(ro.currentDelay,
 					(levels.shields <= 0. && ro.depletedDelay) ? ro.depletedDelay : ro.delay);
 		}
@@ -4973,7 +4973,7 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 	{
 		for(auto &ro : repairOutfits)
 		{
-			if (ro.type == HULL)
+			if(ro.type == HULL)
 				ro.currentDelay = max(ro.currentDelay, ro.delay);
 		}
 	}
@@ -4993,7 +4993,7 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 
 		for(auto &ro : repairOutfits)
 		{
-			if (ro.type == HULL)
+			if(ro.type == HULL)
 				ro.currentDelay = max(ro.currentDelay, ro.depletedDelay ? ro.depletedDelay : ro.delay);
 		}
 	}
@@ -5318,15 +5318,15 @@ void Ship::DoGeneration()
 		double availableRepair = 0.;
 		double availableRegen = 0.;
 		ResourceLevels repairCost, regenCost;
-		for (auto &ro : repairOutfits)
+		for(auto &ro : repairOutfits)
 		{
-			if (ro.currentDelay > 0)
+			if(ro.currentDelay > 0)
 			{
 				ro.currentDelay--;
 				continue;
 			}
 
-			if (ro.type == SHIELDS)
+			if(ro.type == SHIELDS)
 			{
 				availableRepair += ro.value;
 				repairCost.energy += ro.cost.energy;
@@ -5437,7 +5437,7 @@ void Ship::DoGeneration()
 		}
 		// Decrease all repair delays by 1 now that shield generation
 		// and hull repair have been skipped over.
-		for (auto &ro : repairOutfits)
+		for(auto &ro : repairOutfits)
 		{
 			ro.currentDelay = max(0, ro.currentDelay - 1);
 		}
@@ -5626,7 +5626,7 @@ void Ship::DoCloakDecision()
 			(Random::Real() <= cloakingShieldDelay) : cloakingShieldDelay;
 		cloakingHullDelay = (cloakingHullDelay < 1.) ?
 			(Random::Real() <= cloakingHullDelay) : cloakingHullDelay;
-		
+
 		for(auto &ro : repairOutfits)
 		{
 			if(ro.type == SHIELDS)
@@ -6461,7 +6461,7 @@ void Ship::UpdateRepairOutfit(const Outfit *outfit, int count, RepairType type)
 
 	// Set the base cost and effect (before multipliers)
 	ResourceLevels cost = ResourceLevels();
-	if (type == RepairType :: SHIELDS)
+	if(type == RepairType :: SHIELDS)
 	{
 		delta *= outfit->Get("shield generation") + outfit->Get("delayed shield generation");
 		cost.energy = outfit->Get("shield energy") + outfit->Get("delayed shield energy");
@@ -6485,7 +6485,7 @@ void Ship::UpdateRepairOutfit(const Outfit *outfit, int count, RepairType type)
 			// Found matching outfit, apply count, assume the count won't go
 			// negative overall because when would that ever happen?
 			ro.value += delta;
-			
+
 			if(ro.value == 0.)
 			{
 				repairOutfits.erase(i);
