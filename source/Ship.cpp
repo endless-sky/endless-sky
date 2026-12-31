@@ -5364,15 +5364,15 @@ void Ship::DoGeneration()
 			repairCost.heat += ro.cost.heat * ro.count;
 		}
 
-		availableRepair *= 1. + attributes.Get("hull repair multiplier");
-		repairCost.energy *= 1. + attributes.Get("hull energy multiplier");
-		repairCost.fuel *= 1. + attributes.Get("hull fuel multiplier");
-		repairCost.heat *= 1. + attributes.Get("hull heat multiplier");
+		availableRepair *= cache.hullRepairMult;
+		repairCost.energy *= cache.hullCostMult.energy;
+		repairCost.fuel *= cache.hullCostMult.fuel;
+		repairCost.heat *= cache.hullCostMult.heat;
 
-		availableRegen *= 1. + attributes.Get("shield generation multiplier");
-		regenCost.energy *= 1. + attributes.Get("shield energy multiplier");
-		regenCost.fuel *= 1. + attributes.Get("shield fuel multiplier");
-		regenCost.heat *= 1. + attributes.Get("shield heat multiplier");
+		availableRegen *= cache.shieldRegenMult;
+		regenCost.energy *= cache.shieldCostMult.energy;
+		regenCost.fuel *= cache.shieldCostMult.fuel;
+		regenCost.heat *= cache.shieldCostMult.heat;
 
 		double hullRemaining = availableRepair * (1. + cache.cloakedRepairMult * Cloaking());
 		if(hullRemaining)

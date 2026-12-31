@@ -113,17 +113,17 @@ void ShipAttributeCache::HullRepair(const Outfit &attributes)
 	repairDelay = attributes.Get("repair delay");
 	disabledRepairDelay = attributes.Get("disabled repair delay");
 
-	double repairMult = 1. + attributes.Get("hull repair multiplier");
-	double energyMult = 1. + attributes.Get("hull energy multiplier");
-	double heatMult = 1. + attributes.Get("hull heat multiplier");
-	double fuelMult = 1. + attributes.Get("hull fuel multiplier");
+	hullRepairMult = 1. + attributes.Get("hull repair multiplier");
+	hullCostMult.energy = 1. + attributes.Get("hull energy multiplier");
+	hullCostMult.heat = 1. + attributes.Get("hull heat multiplier");
+	hullCostMult.fuel = 1. + attributes.Get("hull fuel multiplier");
 
-	hullRepairRate = attributes.Get("hull repair rate") * repairMult;
+	hullRepairRate = attributes.Get("hull repair rate") * hullRepairMult;
 
-	dockedHullRepairRate = attributes.Get("docked hull repair rate") * repairMult;
-	dockedHullRepairCost.energy = attributes.Get("docked hull energy") * energyMult;
-	dockedHullRepairCost.heat = attributes.Get("docked hull heat") * heatMult;
-	dockedHullRepairCost.fuel = attributes.Get("docked hull fuel") * fuelMult;
+	dockedHullRepairRate = attributes.Get("docked hull repair rate") * hullRepairMult;
+	dockedHullRepairCost.energy = attributes.Get("docked hull energy") * hullCostMult.energy;
+	dockedHullRepairCost.heat = attributes.Get("docked hull heat") * hullCostMult.heat;
+	dockedHullRepairCost.fuel = attributes.Get("docked hull fuel") * hullCostMult.fuel;
 }
 
 
@@ -133,17 +133,17 @@ void ShipAttributeCache::ShieldRegen(const Outfit &attributes)
 	shieldDelay = attributes.Get("shield delay");
 	depletedShieldDelay = attributes.Get("depleted shield delay");
 
-	double regenMult = 1. + attributes.Get("shield generation multiplier");
-	double energyMult = 1. + attributes.Get("shield energy multiplier");
-	double heatMult = 1. + attributes.Get("shield heat multiplier");
-	double fuelMult = 1. + attributes.Get("shield fuel multiplier");
+	shieldRegenMult = 1. + attributes.Get("shield generation multiplier");
+	shieldCostMult.energy = 1. + attributes.Get("shield energy multiplier");
+	shieldCostMult.heat = 1. + attributes.Get("shield heat multiplier");
+	shieldCostMult.fuel = 1. + attributes.Get("shield fuel multiplier");
 
-	shieldRegenRate = attributes.Get("shield generation") * regenMult;
+	shieldRegenRate = attributes.Get("shield generation") * shieldRegenMult;
 
-	dockedShieldRegenRate = attributes.Get("docked shield generation") * regenMult;
-	dockedShieldRegenCost.energy = attributes.Get("docked shield energy") * energyMult;
-	dockedShieldRegenCost.heat = attributes.Get("docked shield heat") * heatMult;
-	dockedShieldRegenCost.fuel = attributes.Get("docked shield fuel") * fuelMult;
+	dockedShieldRegenRate = attributes.Get("docked shield generation") * shieldRegenMult;
+	dockedShieldRegenCost.energy = attributes.Get("docked shield energy") * shieldCostMult.energy;
+	dockedShieldRegenCost.heat = attributes.Get("docked shield heat") * shieldCostMult.heat;
+	dockedShieldRegenCost.fuel = attributes.Get("docked shield fuel") * shieldCostMult.fuel;
 }
 
 
