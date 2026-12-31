@@ -178,7 +178,8 @@ public:
 
 	// An outfit that triggers repairs to shield or hull, possibly with corresponding delays
 	class RepairOutfit {
-	private:
+	public:
+		RepairOutfit() {}
 		RepairOutfit(ResourceLevels cost, double base, int count, int delay, int depletedDelay)
 			: cost(cost), base(base), count(count), delay(delay), depletedDelay(depletedDelay) {}
 		ResourceLevels cost;
