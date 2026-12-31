@@ -237,6 +237,28 @@ namespace {
 		{"immovable", "Prevents being moved by external forces."},
 	};
 
+	const std::set<std::string> SHIELD_GEN_ATTRIBUTES = {
+		"shield generation",
+		"shield energy",
+		"shield fuel",
+		"shield heat",
+		"delayed shield generation",
+		"delayed shield energy",
+		"delayed shield fuel",
+		"delayed shield heat",
+	};
+
+	const std::set<std::string> HULL_GEN_ATTRIBUTES = {
+		"hull repair rate",
+		"hull energy",
+		"hull fuel",
+		"hull heat",
+		"delayed hull repair rate",
+		"delayed hull energy",
+		"delayed hull fuel",
+		"delayed hull heat",
+	};
+
 	void AddFlareSprites(vector<pair<Drawable, int>> &thisFlares, const pair<Drawable, int> &it, int count)
 	{
 		auto oit = ranges::find_if(thisFlares,
@@ -272,6 +294,16 @@ namespace {
 const map<string, string> &Outfit::BooleanAttributes()
 {
 	return BOOLEAN_ATTRIBUTES;
+}
+
+const set<string> &Outfit::ShieldGenAttributes()
+{
+	return SHIELD_GEN_ATTRIBUTES;
+}
+
+const set<string> &Outfit::HullGenAttributes()
+{
+	return HULL_GEN_ATTRIBUTES;
 }
 
 

@@ -1084,14 +1084,14 @@ void Ship::FinishLoading(bool isNewInstance)
 	}
 	attributes = baseAttributes;
 	// Before adding attributes, apply the base repair and regeneration.
-	if(baseAttributes.Get("shield generation") || baseAttributes.Get("delayed shield generation"))
-	{
-		UpdateRepairOutfit(&attributes, 1, SHIELDS);
-	}
-	if(baseAttributes.Get("hull repair rate") || baseAttributes.Get("delayed hull repair rate"))
-	{
-		UpdateRepairOutfit(&attributes, 1, HULL);
-	}
+	for(auto &str : Outfit::ShieldGenAttributes())
+		if (baseAttributes.Get(str))
+			UpdateRepairOutfit(&attributes, 1, SHIELDS);
+	
+	for(auto &str : Outfit::HullGenAttributes())
+		if (baseAttributes.Get(str))
+			UpdateRepairOutfit(&attributes, 1, HULL);
+
 	// Add the attributes of all your outfits to the ship's base attributes.
 	vector<string> undefinedOutfits;
 	for(const auto &[outfit, count] : outfits)
@@ -1122,10 +1122,13 @@ void Ship::FinishLoading(bool isNewInstance)
 		}
 
 		// Apply repair outfits
-		if(outfit->Get("shield generation") || outfit->Get("delayed shield generation"))
-			UpdateRepairOutfit(outfit, count, SHIELDS);
-		if(outfit->Get("hull repair rate") || outfit->Get("delayed hull repair rate"))
-			UpdateRepairOutfit(outfit, count, HULL);
+		for(auto &str : Outfit::ShieldGenAttributes())
+			if (outfit->Get(str))
+				UpdateRepairOutfit(outfit, count, SHIELDS);
+
+		for(auto &str : Outfit::HullGenAttributes())
+			if (outfit->Get(str))
+				UpdateRepairOutfit(outfit, count, HULL);
 	}
 	if(!undefinedOutfits.empty())
 	{
@@ -4441,10 +4444,13 @@ int Ship::AddOutfit(const Outfit *outfit, int count)
 	else if(outfit->Get("jump speed") || outfit->Get("scram drive"))
 		navigation.RecalibrateJumpSpeed(*this);
 	// Update the repair outfits.
-	if(outfit->Get("shield generation") || outfit->Get("delayed shield generation"))
-		UpdateRepairOutfit(outfit, count, RepairType::SHIELDS);
-	if(outfit->Get("hull repair rate") || outfit->Get("delayed hull repair rate"))
-		UpdateRepairOutfit(outfit, count, RepairType::HULL);
+	for(auto &str : Outfit::ShieldGenAttributes())
+		if (outfit->Get(str))
+			UpdateRepairOutfit(outfit, count, SHIELDS);
+
+	for(auto &str : Outfit::HullGenAttributes())
+		if (outfit->Get(str))
+			UpdateRepairOutfit(outfit, count, HULL);
 	return count;
 }
 
