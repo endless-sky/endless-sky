@@ -90,18 +90,12 @@ private:
 	int repairDelay = 0;
 	int disabledRepairDelay = 0;
 	double hullRepairRate = 0.;
-	ResourceLevels hullRepairCost;
-	double hullRepairRateWithDelay = 0.;
-	ResourceLevels hullRepairWithDelayCost;
 	double dockedHullRepairRate = 0.;
 	ResourceLevels dockedHullRepairCost;
 
 	int shieldDelay = 0;
 	int depletedShieldDelay = 0;
 	double shieldRegenRate = 0.;
-	ResourceLevels shieldRegenCost;
-	double shieldRegenRateWithDelay = 0.;
-	ResourceLevels shieldRegenWithDelayCost;
 	double dockedShieldRegenRate = 0.;
 	ResourceLevels dockedShieldRegenCost;
 

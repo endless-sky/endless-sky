@@ -4886,8 +4886,6 @@ bool Ship::CanRecoverHullWhileCloaked() const
 	{
 		if(cache.hullRepairRate > 0.)
 			return true;
-		if(cache.cloakingHullDelay < 1. && cache.hullRepairRateWithDelay > 0.)
-			return true;
 	}
 	return false;
 }
@@ -4899,8 +4897,6 @@ bool Ship::CanRecoverShieldsWhileCloaked() const
 	if(!locked && cache.cloakedRegenMult > -1.)
 	{
 		if(cache.shieldRegenRate > 0.)
-			return true;
-		if(cache.cloakingShieldDelay < 1. && cache.shieldRegenRateWithDelay > 0.)
 			return true;
 	}
 	return false;
