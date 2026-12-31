@@ -5458,12 +5458,6 @@ void Ship::DoGeneration()
 					Transfer(ship->levels.energy, levels.energy, ship->MaxEnergy());
 			}
 		}
-		// Decrease all repair delays by 1 now that shield generation
-		// and hull repair have been skipped over.
-		for(auto &ro : shieldRepairOutfits | views::values)
-			ro.currentDelay = max(0, ro.currentDelay - 1);
-		for(auto &ro : hullRepairOutfits | views::values)
-			ro.currentDelay = max(0, ro.currentDelay - 1);
 	}
 
 	// Let the ship repair itself when disabled due to low hull if it has the appropriate attribute.
