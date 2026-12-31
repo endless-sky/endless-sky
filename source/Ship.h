@@ -176,24 +176,17 @@ public:
 		int delay = 0;
 	};
 
-	enum RepairType {
-		SHIELDS,
-		HULL
-	};
-
 	// An outfit that triggers repairs to shield or hull, possibly with corresponding delays
 	class RepairOutfit {
-	public:
-		RepairOutfit(const Outfit *outfit, ResourceLevels cost, RepairType type, double value, int delay, int depletedDelay)
-			: outfit(outfit), cost(cost), type(type), value(value), delay(delay),
-			depletedDelay(depletedDelay), currentDelay(0) {}
-		const Outfit *outfit;
+	private:
+		RepairOutfit(ResourceLevels cost, double base, int count, int delay, int depletedDelay)
+			: cost(cost), base(base), count(count), delay(delay), depletedDelay(depletedDelay) {}
 		ResourceLevels cost;
-		RepairType type;
-		double value;
+		double base;
+		int count;
 		int delay;
 		int depletedDelay;
-		int currentDelay;
+		int currentDelay = 0;
 	};
 
 
@@ -759,8 +752,9 @@ private:
 	void JettisonOutfit(const Outfit *outfit, int count, bool wasAppeasing = false, PlayerInfo *player = nullptr);
 	void Jettison(const std::shared_ptr<Flotsam> &toJettison);
 
-	// Helper function to update repair outfits.
-	void UpdateRepairOutfit(const Outfit *outfit, int count, RepairType type);
+	// Helper functions to update repair outfits.
+	void UpdateShieldRepairOutfit(const Outfit *outfit, int count);
+	void UpdateHullRepairOutfit(const Outfit *outfit, int count);
 
 
 private:
@@ -857,7 +851,8 @@ private:
 	// Timer for a disabled ship to repair itself.
 	int disabledRecoveryCounter = 0;
 	// Repair and generation outfits equipped (and their delays).
-	std::vector<RepairOutfit> repairOutfits;
+	std::map<const Outfit*, RepairOutfit> shieldRepairOutfits;
+	std::map<const Outfit*, RepairOutfit> hullRepairOutfits;
 	// Timer for a disabled ship to self destruct. When the ship is disabled,
 	// this becomes a positive value and is decremented each frame until reaching
 	// 0 and triggering the self destruct.
