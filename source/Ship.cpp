@@ -1980,13 +1980,13 @@ void Ship::Place(Point position, Point velocity, Angle angle, bool isDeparting)
 	lastHitBy = nullptr;
 	levels.heat = IdleHeat();
 	ClearStatusEffects();
-	for(auto &it : shieldRepairOutfits)
+	for(auto &ro : shieldRepairOutfits | views::values)
 	{
-		it.second.currentDelay = 0;
+		ro.currentDelay = 0;
 	}
-	for(auto &it : hullRepairOutfits)
+	for(auto &ro : hullRepairOutfits | views::values)
 	{
-		it.second.currentDelay = 0;
+		ro.currentDelay = 0;
 	}
 	disabledRecoveryCounter = 0;
 	isInvisible = !HasSprite();
@@ -3544,13 +3544,13 @@ void Ship::Recharge(int rechargeType, bool hireCrew)
 	lastHitBy = nullptr;
 	levels.heat = IdleHeat();
 	ClearStatusEffects();
-	for(auto &it : shieldRepairOutfits)
+	for(auto &ro : shieldRepairOutfits | views::values)
 	{
-		it.second.currentDelay = 0;
+		ro.currentDelay = 0;
 	}
-	for(auto &it : hullRepairOutfits)
+	for(auto &ro : hullRepairOutfits | views::values)
 	{
-		it.second.currentDelay = 0;
+		ro.currentDelay = 0;
 	}
 	disabledRecoveryCounter = 0;
 }
@@ -4996,18 +4996,17 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 
 	if(damage.Levels().shields > 0. && !isDisabled)
 	{
-		for(auto &it : shieldRepairOutfits)
+		for(auto &ro : shieldRepairOutfits | views::values)
 		{
-			auto &ro = it.second;
 			ro.currentDelay = max(ro.currentDelay,
 				(levels.shields <= 0. && ro.depletedDelay) ? ro.depletedDelay : ro.delay);
 		}
 	}
 	if(damage.Levels().hull > 0. && !isDisabled)
 	{
-		for(auto &it : hullRepairOutfits)
+		for(auto &ro : hullRepairOutfits | views::values)
 		{
-			it.second.currentDelay = max(it.second.currentDelay, it.second.delay);
+			ro.currentDelay = max(ro.currentDelay, ro.delay);
 		}
 	}
 
@@ -5024,9 +5023,8 @@ int Ship::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool 
 	{
 		type |= ShipEvent::DISABLE;
 
-		for(auto &it : hullRepairOutfits)
+		for(auto &ro : hullRepairOutfits | views::values)
 		{
-			auto &ro = it.second;
 			ro.currentDelay = max(ro.currentDelay, ro.depletedDelay ? ro.depletedDelay : ro.delay);
 		}
 	}
@@ -5352,9 +5350,8 @@ void Ship::DoGeneration()
 		double availableRepair = 0.;
 		ResourceLevels regenCost;
 		ResourceLevels repairCost;
-		for(auto &it : shieldRepairOutfits)
+		for(auto &ro : shieldRepairOutfits | views::values)
 		{
-			auto &ro = it.second;
 			if(ro.currentDelay > 0)
 			{
 				--ro.currentDelay;
@@ -5367,9 +5364,8 @@ void Ship::DoGeneration()
 			regenCost.heat += ro.cost.heat * ro.count;
 		}
 
-		for(auto &it : hullRepairOutfits)
+		for(auto &ro : hullRepairOutfits | views::values)
 		{
-			auto &ro = it.second;
 			if(ro.currentDelay > 0)
 			{
 				--ro.currentDelay;
@@ -5478,13 +5474,13 @@ void Ship::DoGeneration()
 		}
 		// Decrease all repair delays by 1 now that shield generation
 		// and hull repair have been skipped over.
-		for(auto &it : shieldRepairOutfits)
+		for(auto &ro : shieldRepairOutfits | views::values)
 		{
-			it.second.currentDelay = max(0, it.second.currentDelay - 1);
+			ro.currentDelay = max(0, ro.currentDelay - 1);
 		}
-		for(auto &it : hullRepairOutfits)
+		for(auto &ro : hullRepairOutfits | views::values)
 		{
-			it.second.currentDelay = max(0, it.second.currentDelay - 1);
+			ro.currentDelay = max(0, ro.currentDelay - 1);
 		}
 	}
 
@@ -5672,11 +5668,11 @@ void Ship::DoCloakDecision()
 		cloakingHullDelay = (cloakingHullDelay < 1.) ?
 			(Random::Real() <= cloakingHullDelay) : cloakingHullDelay;
 
-		for(auto &it : shieldRepairOutfits)
-			it.second.currentDelay += cloakingShieldDelay;
+		for(auto &ro : shieldRepairOutfits | views::values)
+			ro.currentDelay += cloakingShieldDelay;
 
-		for(auto &it : hullRepairOutfits)
-			it.second.currentDelay += cloakingHullDelay;
+		for(auto &ro : hullRepairOutfits | views::values)
+			ro.currentDelay += cloakingHullDelay;
 	}
 	else if(cloakingSpeed)
 	{
