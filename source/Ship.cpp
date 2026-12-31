@@ -1084,13 +1084,19 @@ void Ship::FinishLoading(bool isNewInstance)
 	}
 	attributes = baseAttributes;
 	// Before adding attributes, apply the base repair and regeneration.
-	for(auto &str : Outfit::ShieldGenAttributes())
-		if(baseAttributes.Get(str))
+	for(const string &attr : Outfit::ShieldGenAttributes())
+		if(baseAttributes.Get(attr))
+		{
 			UpdateShieldRepairOutfit(&attributes, 1);
-
-	for(auto &str : Outfit::HullGenAttributes())
-		if(baseAttributes.Get(str))
+			break;
+		}
+	
+	for(const string &attr : Outfit::HullGenAttributes())
+		if(baseAttributes.Get(attr))
+		{
 			UpdateHullRepairOutfit(&attributes, 1);
+			break;
+		}
 
 	// Add the attributes of all your outfits to the ship's base attributes.
 	vector<string> undefinedOutfits;
@@ -1121,14 +1127,20 @@ void Ship::FinishLoading(bool isNewInstance)
 			}
 		}
 
-		// Apply repair outfits
-		for(auto &str : Outfit::ShieldGenAttributes())
-			if(outfit->Get(str))
-				UpdateShieldRepairOutfit(outfit, count);
-
-		for(auto &str : Outfit::HullGenAttributes())
-			if(outfit->Get(str))
-				UpdateHullRepairOutfit(outfit, count);
+		// Apply repair outfits.
+	for(const string &attr : Outfit::ShieldGenAttributes())
+		if(outfit->Get(attr))
+		{
+			UpdateShieldRepairOutfit(outfit, 1);
+			break;
+		}
+	
+	for(const string &attr : Outfit::HullGenAttributes())
+		if(outfit->Get(attr))
+		{
+			UpdateHullRepairOutfit(outfit, 1);
+			break;
+		}
 	}
 	if(!undefinedOutfits.empty())
 	{
@@ -4452,13 +4464,19 @@ int Ship::AddOutfit(const Outfit *outfit, int count)
 	else if(outfit->Get("jump speed") || outfit->Get("scram drive"))
 		navigation.RecalibrateJumpSpeed(*this);
 	// Update the repair outfits.
-	for(auto &str : Outfit::ShieldGenAttributes())
-		if(outfit->Get(str))
-			UpdateShieldRepairOutfit(outfit, count);
-
-	for(auto &str : Outfit::HullGenAttributes())
-		if(outfit->Get(str))
-			UpdateHullRepairOutfit(outfit, count);
+	for(const string &attr : Outfit::ShieldGenAttributes())
+		if(outfit->Get(attr))
+		{
+			UpdateShieldRepairOutfit(outfit, 1);
+			break;
+		}
+	
+	for(const string &attr : Outfit::HullGenAttributes())
+		if(outfit->Get(attr))
+		{
+			UpdateHullRepairOutfit(outfit, 1);
+			break;
+		}
 	return count;
 }
 
@@ -6483,14 +6501,13 @@ void Ship::Jettison(const shared_ptr<Flotsam> &toJettison)
 void Ship::UpdateShieldRepairOutfit(const Outfit *outfit, int count)
 {
 	double base = outfit->Get("shield generation") + outfit->Get("delayed shield generation");
-	ResourceLevels cost = ResourceLevels();
+	ResourceLevels cost;
 	cost.energy = outfit->Get("shield energy") + outfit->Get("delayed shield energy");
 	cost.heat = outfit->Get("shield heat") + outfit->Get("delayed shield heat");
 	cost.fuel = outfit->Get("shield fuel") + outfit->Get("delayed shield fuel");
 
-	auto pos = shieldRepairOutfits.find(outfit);
-
-	if(pos == shieldRepairOutfits.end())
+	auto it = shieldRepairOutfits.find(outfit);
+	if(it == shieldRepairOutfits.end())
 	{
 		shieldRepairOutfits[outfit] =
 			RepairOutfit(cost, base, count, outfit->Get("shield delay"), outfit->Get("depleted shield delay"));
@@ -6518,9 +6535,8 @@ void Ship::UpdateHullRepairOutfit(const Outfit *outfit, int count)
 	cost.heat = outfit->Get("hull heat") + outfit->Get("delayed hull heat");
 	cost.fuel = outfit->Get("hull fuel") + outfit->Get("delayed hull fuel");
 
-	auto pos = hullRepairOutfits.find(outfit);
-
-	if(pos == hullRepairOutfits.end())
+	auto it = hullRepairOutfits.find(outfit);
+	if(it == hullRepairOutfits.end())
 	{
 		hullRepairOutfits[outfit] =
 			RepairOutfit(cost, base, count, outfit->Get("repair delay"), outfit->Get("disabled repair delay"));
