@@ -378,8 +378,7 @@ void Ship::RepairOutfit::UpdateDelay(bool isLong)
 {
 	// If an outfit has a hit delay but no long delay defined, then the
 	// hit delay is used even if a long delay was requested.
-	isLong &= longDelay;
-	currentDelay = max(currentDelay, isLong ? longDelay : hitDelay);
+	currentDelay = max(currentDelay, isLong && longDelay ? longDelay : hitDelay);
 }
 
 
