@@ -1090,7 +1090,7 @@ void Ship::FinishLoading(bool isNewInstance)
 			UpdateShieldRepairOutfit(&attributes, 1);
 			break;
 		}
-	
+
 	for(const string &attr : Outfit::HullGenAttributes())
 		if(baseAttributes.Get(attr))
 		{
@@ -1134,7 +1134,7 @@ void Ship::FinishLoading(bool isNewInstance)
 			UpdateShieldRepairOutfit(outfit, 1);
 			break;
 		}
-	
+
 	for(const string &attr : Outfit::HullGenAttributes())
 		if(outfit->Get(attr))
 		{
@@ -4470,7 +4470,7 @@ int Ship::AddOutfit(const Outfit *outfit, int count)
 			UpdateShieldRepairOutfit(outfit, 1);
 			break;
 		}
-	
+
 	for(const string &attr : Outfit::HullGenAttributes())
 		if(outfit->Get(attr))
 		{
