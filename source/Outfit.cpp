@@ -259,6 +259,17 @@ namespace {
 		"delayed hull heat",
 	};
 
+	const map<string, string> DELAY_GEN_MAP {
+		{"delayed shield generation", "shield generation"},
+		{"delayed shield energy", "shield energy"},
+		{"delayed shield fuel", "shield fuel"},
+		{"delayed shield heat", "shield heat"},
+		{"delayed hull repair rate", "hull repair rate"},
+		{"delayed hull energy", "hull energy"},
+		{"delayed hull fuel", "hull fuel"},
+		{"delayed hull heat", "hull heat"},
+	};
+
 	void AddFlareSprites(vector<pair<Drawable, int>> &thisFlares, const pair<Drawable, int> &it, int count)
 	{
 		auto oit = ranges::find_if(thisFlares,
@@ -494,22 +505,6 @@ void Outfit::Load(const DataNode &node, const ConditionsStore *playerConditions)
 			for(const DataNode &grand : child)
 				AddLicense(grand.Token(0));
 		}
-		else if(key == "delayed shield generation")
-			Set("shield generation", child.Value(1));
-		else if(key == "delayed shield energy")
-			Set("shield energy", child.Value(1));
-		else if(key == "delayed shield fuel")
-			Set("shield fuel", child.Value(1));
-		else if(key == "delayed shield heat")
-			Set("shield heat", child.Value(1));
-		else if(key == "delayed hull repair rate")
-			Set("hull repair rate", child.Value(1));
-		else if(key == "delayed hull energy")
-			Set("hull energy", child.Value(1));
-		else if(key == "delayed hull fuel")
-			Set("hull fuel", child.Value(1));
-		else if(key == "delayed hull heat")
-			Set("hull heat", child.Value(1));
 		else if(BOOLEAN_ATTRIBUTES.contains(key))
 			Set(key, 1.);
 		else if(hasValue)
@@ -633,6 +628,19 @@ void Outfit::Load(const DataNode &node, const ConditionsStore *playerConditions)
 		attributes.Erase("installable");
 		node.PrintTrace(R"(Deprecated use of "installable" instead of "uninstallable":)");
 		Set("uninstallable", 1.);
+	}
+
+
+	// Convert delayed hull and shield regen/repair back to the basic model.
+	for (auto &it : DELAY_GEN_MAP)
+	{
+		if(attributes.Get(it.first))
+		{
+			attributes[it.second] += attributes.Get(it.first);
+			attributes.Erase(it.first.c_str());
+			node.PrintTrace("Deprecated use of \"" + it.first + "\" instead of "
+				+ it.second + " with an outfit-specific delay.");
+		}
 	}
 }
 
