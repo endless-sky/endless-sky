@@ -45,9 +45,6 @@ class Weapon;
 // or the sprite or sound to be used for an engine flare.
 class Outfit {
 public:
-	// These are all the possible category strings for outfits.
-	static const std::vector<std::string> CATEGORIES;
-
 	static constexpr double DEFAULT_HYPERDRIVE_COST = 100.;
 	static constexpr double DEFAULT_SCRAM_DRIVE_COST = 150.;
 	static constexpr double DEFAULT_JUMP_DRIVE_COST = 200.;
