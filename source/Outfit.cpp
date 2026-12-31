@@ -632,7 +632,7 @@ void Outfit::Load(const DataNode &node, const ConditionsStore *playerConditions)
 
 
 	// Convert delayed hull and shield regen/repair back to the basic model.
-	for (auto &it : DELAY_GEN_MAP)
+	for(auto &it : DELAY_GEN_MAP)
 	{
 		if(attributes.Get(it.first))
 		{
