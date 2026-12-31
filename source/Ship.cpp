@@ -1085,11 +1085,11 @@ void Ship::FinishLoading(bool isNewInstance)
 	attributes = baseAttributes;
 	// Before adding attributes, apply the base repair and regeneration.
 	for(auto &str : Outfit::ShieldGenAttributes())
-		if (baseAttributes.Get(str))
+		if(baseAttributes.Get(str))
 			UpdateShieldRepairOutfit(&attributes, 1);
-	
+
 	for(auto &str : Outfit::HullGenAttributes())
-		if (baseAttributes.Get(str))
+		if(baseAttributes.Get(str))
 			UpdateHullRepairOutfit(&attributes, 1);
 
 	// Add the attributes of all your outfits to the ship's base attributes.
@@ -1123,11 +1123,11 @@ void Ship::FinishLoading(bool isNewInstance)
 
 		// Apply repair outfits
 		for(auto &str : Outfit::ShieldGenAttributes())
-			if (outfit->Get(str))
+			if(outfit->Get(str))
 				UpdateShieldRepairOutfit(outfit, count);
 
 		for(auto &str : Outfit::HullGenAttributes())
-			if (outfit->Get(str))
+			if(outfit->Get(str))
 				UpdateHullRepairOutfit(outfit, count);
 	}
 	if(!undefinedOutfits.empty())
@@ -4453,11 +4453,11 @@ int Ship::AddOutfit(const Outfit *outfit, int count)
 		navigation.RecalibrateJumpSpeed(*this);
 	// Update the repair outfits.
 	for(auto &str : Outfit::ShieldGenAttributes())
-		if (outfit->Get(str))
+		if(outfit->Get(str))
 			UpdateShieldRepairOutfit(outfit, count);
 
 	for(auto &str : Outfit::HullGenAttributes())
-		if (outfit->Get(str))
+		if(outfit->Get(str))
 			UpdateHullRepairOutfit(outfit, count);
 	return count;
 }
@@ -5331,7 +5331,7 @@ void Ship::DoGeneration()
 		};
 
 
-		// Loop through the equipped regen/repair outfits
+		// Loop through the equipped regen/repair outfits.
 		double availableRegen = 0.;
 		double availableRepair = 0.;
 		ResourceLevels regenCost;
@@ -5341,7 +5341,7 @@ void Ship::DoGeneration()
 			auto &ro = it.second;
 			if(ro.currentDelay > 0)
 			{
-				ro.currentDelay--;
+				--ro.currentDelay;
 				continue;
 			}
 
@@ -5356,7 +5356,7 @@ void Ship::DoGeneration()
 			auto &ro = it.second;
 			if(ro.currentDelay > 0)
 			{
-				ro.currentDelay--;
+				--ro.currentDelay;
 				continue;
 			}
 
