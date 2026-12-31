@@ -220,69 +220,31 @@ void ShipInfoDisplay::UpdateAttributes(const Ship &ship, const PlayerInfo &playe
 	attributeLabels.emplace_back();
 	attributeValues.emplace_back();
 	attributesHeight += 10;
-
-	// Shields
-	double shieldRegen = attributes.Get("shield generation")
-		* (1. + attributes.Get("shield generation multiplier"));
-	double delayedShieldRegen = attributes.Get("delayed shield generation")
+	double shieldRegen = (attributes.Get("shield generation")
+		+ attributes.Get("delayed shield generation"))
 		* (1. + attributes.Get("shield generation multiplier"));
 	bool hasShieldRegen = shieldRegen > 0. && !locked;
-	bool hasDelayedShieldRegen = delayedShieldRegen > 0. && !locked;
 	if(hasShieldRegen)
 	{
 		attributeLabels.emplace_back("shields (charge):");
-		if(hasDelayedShieldRegen)
-		{
-			attributeValues.emplace_back(Format::Number(ship.MaxShields())
-				+ " (" + Format::Number(60. * shieldRegen) + "-"
-				+ Format::Number(60. * (delayedShieldRegen + shieldRegen)) + "/s)");
-		}
-		else
-		{
-			attributeValues.emplace_back(Format::Number(ship.MaxShields())
-				+ " (" + Format::Number(60. * shieldRegen) + "/s)");
-		}
-	}
-	else if(hasDelayedShieldRegen)
-	{
-		attributeLabels.emplace_back("shields (delayed charge):");
 		attributeValues.emplace_back(Format::Number(ship.MaxShields())
-			+ " (" + Format::Number(60. * delayedShieldRegen) + "/s)");
+			+ " (" + Format::Number(60. * shieldRegen) + "/s)");
 	}
 	else
 	{
 		attributeLabels.emplace_back("shields:");
 		attributeValues.emplace_back(Format::Number(ship.MaxShields()));
 	}
-
-	// Hull
 	attributesHeight += 20;
-	double hullRepair = attributes.Get("hull repair rate")
-		* (1. + attributes.Get("hull repair multiplier"));
-	double delayedHullRepair = attributes.Get("delayed hull repair rate")
+	double hullRepair = (attributes.Get("hull repair rate")
+		+ attributes.Get("delayed hull repair rate"))
 		* (1. + attributes.Get("hull repair multiplier"));
 	bool hasHullRepair = hullRepair > 0. && !locked;
-	bool hasDelayedHullRepair = delayedHullRepair > 0. && !locked;
 	if(hasHullRepair)
 	{
 		attributeLabels.emplace_back("hull (repair):");
-		if(hasDelayedHullRepair)
-		{
-			attributeValues.emplace_back(Format::Number(ship.MaxHull())
-				+ " (" + Format::Number(60. * hullRepair) + "-"
-				+ Format::Number(60. * (hullRepair + delayedHullRepair)) + "/s)");
-		}
-		else
-		{
-			attributeValues.emplace_back(Format::Number(ship.MaxHull())
-				+ " (" + Format::Number(60. * hullRepair) + "/s)");
-		}
-	}
-	else if(hasDelayedHullRepair)
-	{
-		attributeLabels.emplace_back("hull (delayed repair):");
 		attributeValues.emplace_back(Format::Number(ship.MaxHull())
-			+ " (" + Format::Number(60. * delayedHullRepair) + "/s)");
+			+ " (" + Format::Number(60. * hullRepair) + "/s)");
 	}
 	else
 	{
