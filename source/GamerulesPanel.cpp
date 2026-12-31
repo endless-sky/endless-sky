@@ -408,6 +408,7 @@ void GamerulesPanel::DrawGamerules()
 		"Miscellaneous",
 		Gamerules::LOCK_GAMERULES,
 		Gamerules::UNIVERSAL_AMMO_RESTOCKING,
+		Gamerules::BASE_COMBAT_WIDTH,
 	};
 
 	bool isCategory = true;
