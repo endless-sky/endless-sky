@@ -84,7 +84,7 @@ TradingPanel::~TradingPanel()
 
 void TradingPanel::Step()
 {
-	DoHelp("trading");
+	DoHelp("trading", player);
 }
 
 
@@ -92,7 +92,7 @@ void TradingPanel::Step()
 void TradingPanel::Draw()
 {
 	Information info;
-	const Interface *tradeUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "trade (small screen)" : "trade");
+	const Interface *tradeUi = GameData::Interfaces().Get("trade");
 	Rectangle box = tradeUi->GetBox("content");
 	int minX = box.Left();
 	int firstY = box.Top();
@@ -222,7 +222,7 @@ bool TradingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, 
 {
 	bool shift = mod & KMOD_SHIFT;
 	if(command.Has(Command::HELP))
-		DoHelp("trading", true);
+		DoHelp("trading", player, true);
 	else if(key == SDLK_UP)
 		player.SetMapColoring(max(0, player.MapColoring() - 1));
 	else if(key == SDLK_DOWN)
@@ -235,10 +235,8 @@ bool TradingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, 
 		Buy(1000000000);
 	else if(key == 'e' || (key == 's' && shift))
 	{
-		for(const auto &it : player.Cargo().Commodities())
+		for(const auto &[commodity, amount] : player.Cargo().Commodities())
 		{
-			const string &commodity = it.first;
-			const int64_t &amount = it.second;
 			int64_t price = system.Trade(commodity);
 			if(!price || !amount)
 				continue;
@@ -286,7 +284,7 @@ bool TradingPanel::Click(int x, int y, MouseButton button, int clicks)
 	if(button != MouseButton::LEFT)
 		return false;
 
-	const Interface *tradeUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "trade (small screen)" : "trade");
+	const Interface *tradeUi = GameData::Interfaces().Get("trade");
 	Rectangle box = tradeUi->GetBox("content");
 	int minX = box.Left();
 	int firstY = box.Top();
@@ -313,7 +311,7 @@ bool TradingPanel::Click(int x, int y, MouseButton button, int clicks)
 
 bool TradingPanel::Hover(int x, int y)
 {
-	const Interface *tradeUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "trade (small screen)" : "trade");
+	const Interface *tradeUi = GameData::Interfaces().Get("trade");
 	Rectangle box = tradeUi->GetBox("content");
 	int minX = box.Left();
 	int firstY = box.Top();
@@ -420,7 +418,7 @@ string TradingPanel::OutfitSalesMessage(bool sellMinables) const
 	out << " for " << Format::CreditString(profit) << '?' << endl;
 
 	// Sort by decreasing value.
-	sort(outfitValue.begin(), outfitValue.end(), [](const OutfitInfo &left, const OutfitInfo &right)
+	ranges::sort(outfitValue, [](const OutfitInfo &left, const OutfitInfo &right)
 	{
 		return right.value < left.value;
 	});

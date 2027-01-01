@@ -26,6 +26,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Ship.h"
 #include "image/Sprite.h"
 #include "image/SpriteSet.h"
+#include "text/Substitutor.h"
 #include "System.h"
 
 #include <algorithm>
@@ -36,7 +37,7 @@ using namespace std;
 
 namespace {
 	// A default string to return if somehow the current state does not exist in the state map.
-	static const string ILLEGAL = "(ILLEGAL STATE)";
+	const string ILLEGAL = "(ILLEGAL STATE)";
 }
 
 
@@ -233,11 +234,10 @@ const ConditionAssignments &StartConditions::GetConditions() const noexcept
 
 void StartConditions::InstantiateShips(const PlayerInfo &player, vector<shared_ptr<Ship>> &playerShips) const noexcept
 {
-	map<string, string> subs;
-	player.AddPlayerSubstitutions(subs);
+	Substitutor substitutor(&player);
 	const Phrase *phrase = GameData::Phrases().Get("civilian");
 	auto nameFunc = [phrase](const shared_ptr<Ship> &) -> string { return phrase->Get(); };
-	ships.Instantiate(playerShips, nameFunc, &subs);
+	ships.Instantiate(playerShips, nameFunc, &substitutor);
 	for(const shared_ptr<Ship> &ship : playerShips)
 	{
 		ship->SetSystem(system);
@@ -402,13 +402,13 @@ bool StartConditions::LoadStateChild(const DataNode &child, StartInfo &info, boo
 			info.dateString = value;
 	// Format credits and debt where applicable.
 	else if(key == "credits" && hasValue)
-		if(child.IsNumber(value))
-			info.credits = Format::AbbreviatedNumber(child.Value(value));
+		if(DataNode::IsNumber(value))
+			info.credits = Format::AbbreviatedNumber(DataNode::Value(value));
 		else
 			info.credits = value;
 	else if(key == "debt" && hasValue)
-		if(child.IsNumber(value))
-			info.debt = Format::AbbreviatedNumber(child.Value(value));
+		if(DataNode::IsNumber(value))
+			info.debt = Format::AbbreviatedNumber(DataNode::Value(value));
 		else
 			info.debt = value;
 	else

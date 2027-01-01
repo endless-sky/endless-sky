@@ -24,7 +24,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 using namespace std;
 
 namespace {
-
 	// The main task queue used by the worker threads.
 	queue<TaskQueue::Task> tasks;
 	mutex asyncMutex;
@@ -33,7 +32,7 @@ namespace {
 
 	// Worker threads for executing tasks.
 	struct WorkerThreads {
-		WorkerThreads(uint64_t threadCount = 0) noexcept
+		explicit WorkerThreads(uint64_t threadCount = 0) noexcept
 		{
 			if(!threadCount)
 				threadCount = max(4u, thread::hardware_concurrency());
@@ -74,7 +73,7 @@ void TaskQueue::SetWorkerThreadCount(uint64_t count)
 TaskQueue::~TaskQueue()
 {
 	// Make sure every task that belongs to this queue is finished.
-	Wait();
+	WaitForAsyncTasks();
 }
 
 
@@ -103,11 +102,18 @@ shared_future<void> TaskQueue::Run(function<void()> asyncTask, function<void()> 
 
 
 
-// Process any tasks to be scheduled to be executed on the main thread.
-void TaskQueue::ProcessSyncTasks()
+void TaskQueue::WaitForAsyncTasks() const
+{
+	while(!IsDone())
+		this_thread::yield();
+}
+
+
+
+void TaskQueue::ProcessSyncTasks(bool all)
 {
 	unique_lock<mutex> lock(syncMutex);
-	for(int i = 0; !syncTasks.empty() && i < MAX_SYNC_TASKS; ++i)
+	for(int i = 0; !syncTasks.empty() && (all || i < MAX_SYNC_TASKS); ++i)
 	{
 		// Extract the one item we should work on right now.
 		auto task = std::move(syncTasks.front());
@@ -121,11 +127,10 @@ void TaskQueue::ProcessSyncTasks()
 
 
 
-// Waits for all of this queue's task to finish. Ignores any sync tasks to be processed.
-void TaskQueue::Wait()
+void TaskQueue::FinishAllTasks()
 {
-	while(!IsDone())
-		this_thread::yield();
+	WaitForAsyncTasks();
+	ProcessSyncTasks(true);
 }
 
 
@@ -178,7 +183,7 @@ void TaskQueue::ThreadLoop() noexcept
 			// in the main thread.
 			if(task.sync)
 			{
-				unique_lock<mutex> lock(task.queue->syncMutex);
+				unique_lock<mutex> taskLock(task.queue->syncMutex);
 				task.queue->syncTasks.push(std::move(task.sync));
 			}
 

@@ -15,13 +15,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "Message.h"
 
-#include "Command.h"
 #include "DataNode.h"
 #include "DataWriter.h"
-#include "text/Format.h"
 #include "GameData.h"
 #include "Phrase.h"
-#include "TextReplacements.h"
+#include "text/Substitutor.h"
 
 #include <cassert>
 
@@ -36,14 +34,14 @@ void Message::Category::Load(const DataNode &node)
 	name = node.Token(1);
 	isLoaded = true;
 
-	auto setColor = [](const DataNode &node, ExclusiveItem<Color> &color) noexcept -> void {
-		if(node.Size() >= 4)
+	auto setColor = [](const DataNode &n, ExclusiveItem<Color> &color) noexcept -> void {
+		if(n.Size() >= 4)
 			color = ExclusiveItem<Color>{{
-				static_cast<float>(node.Value(1)),
-				static_cast<float>(node.Value(2)),
-				static_cast<float>(node.Value(3))}};
+				static_cast<float>(n.Value(1)),
+				static_cast<float>(n.Value(2)),
+				static_cast<float>(n.Value(3))}};
 		else
-			color = ExclusiveItem<Color>{GameData::Colors().Get(node.Token(1))};
+			color = ExclusiveItem<Color>{GameData::Colors().Get(n.Token(1))};
 	};
 
 	for(const auto &child : node)
@@ -234,7 +232,7 @@ const string &Message::TrueName() const
 
 
 
-void Message::SetTrueName(const std::string &name)
+void Message::SetTrueName(const string &name)
 {
 	this->name = name;
 }
@@ -250,23 +248,15 @@ bool Message::IsPhrase() const
 
 string Message::Text() const
 {
-	if(isPhrase)
-		return GameData::Phrases().Get(text)->Get();
-
-	map<string, string> subs;
-	GameData::GetTextReplacements().Substitutions(subs);
-	for(const auto &[key, value] : subs)
-		subs[key] = Phrase::ExpandPhrases(value);
-	Format::Expand(subs);
-	return Command::ReplaceNamesWithKeys(Format::Replace(Phrase::ExpandPhrases(text), subs));
+	return Substitutor().Expand(isPhrase ? GameData::Phrases().Get(text)->Get() : text);
 }
 
 
 
-string Message::Text(const map<string, string> &subs) const
+string Message::Text(const Substitutor &substitutor) const
 {
 	assert(!isPhrase && "Cannot apply custom substitutions to a global phrase");
-	return Command::ReplaceNamesWithKeys(Format::Replace(Phrase::ExpandPhrases(text), subs));
+	return substitutor.Expand(text);
 }
 
 

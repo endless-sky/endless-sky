@@ -23,6 +23,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "image/SpriteSet.h"
 
 #include <algorithm>
+#include <ranges>
 
 using namespace std;
 
@@ -72,6 +73,8 @@ void Weapon::Load(const DataNode &node)
 			isFused = true;
 		else if(key == "no ship collisions")
 			canCollideShips = false;
+		else if(key == "no disabled ship collisions")
+			canCollideDisabled = false;
 		else if(key == "no asteroid collisions")
 			canCollideAsteroids = false;
 		else if(key == "no minable collisions")
@@ -156,6 +159,16 @@ void Weapon::Load(const DataNode &node)
 		{
 			int count = (child.Size() >= 3) ? child.Value(2) : 1;
 			dieEffects[GameData::Effects().Get(child.Token(1))] += count;
+		}
+		else if(key == "kill effect")
+		{
+			int count = (child.Size() >= 3) ? child.Value(2) : 1;
+			killEffects[GameData::Effects().Get(child.Token(1))] += count;
+		}
+		else if(key == "kill final effect")
+		{
+			int count = (child.Size() >= 3) ? child.Value(2) : 1;
+			killFinalEffects[GameData::Effects().Get(child.Token(1))] += count;
 		}
 		else if(key == "submunition")
 		{
@@ -428,7 +441,7 @@ void Weapon::Load(const DataNode &node)
 	if(homing && !tracking && !opticalTracking && !infraredTracking && !radarTracking)
 	{
 		tracking = 1.;
-		node.PrintTrace("Deprecated use of \"homing\" without use of \"[optical|infrared|radar] tracking.\"");
+		node.PrintTrace(R"(Deprecated use of "homing" without use of "[optical|infrared|radar] tracking.")");
 	}
 
 	// Convert the "live effect" counts from occurrences per projectile lifetime
@@ -554,6 +567,20 @@ const map<const Effect *, int> &Weapon::DieEffects() const
 
 
 
+const map<const Effect *, int> &Weapon::KillEffects() const
+{
+	return killEffects;
+}
+
+
+
+const map<const Effect *, int> &Weapon::KillFinalEffects() const
+{
+	return killFinalEffects;
+}
+
+
+
 const vector<Weapon::Submunition> &Weapon::Submunitions() const
 {
 	return submunitions;
@@ -646,4 +673,49 @@ pair<Distribution::Type, bool> Weapon::InaccuracyDistribution() const
 double Weapon::Inaccuracy() const
 {
 	return inaccuracy;
+}
+
+
+
+const set<const Sprite *> &Weapon::WorldAssets() const
+{
+	if(assets.empty())
+	{
+		assets.insert(hardpointSprite.GetSprite());
+		assets.insert(icon);
+		const set<const Sprite *> &projectileAssets = ProjectileAssets();
+		assets.insert(projectileAssets.begin(), projectileAssets.end());
+	}
+	return assets;
+}
+
+
+
+const set<const Sprite *> &Weapon::ProjectileAssets() const
+{
+	if(projectileAssets.empty())
+	{
+		if(projectileSprite.GetSprite())
+			projectileAssets.insert(projectileSprite.GetSprite());
+		for(const Effect *effect : fireEffects | views::keys)
+			projectileAssets.insert(effect->GetSprite());
+		for(const Effect *effect : liveEffects | views::keys)
+			projectileAssets.insert(effect->GetSprite());
+		for(const Effect *effect : hitEffects | views::keys)
+			projectileAssets.insert(effect->GetSprite());
+		for(const Effect *effect : targetEffects | views::keys)
+			projectileAssets.insert(effect->GetSprite());
+		for(const Effect *effect : dieEffects | views::keys)
+			projectileAssets.insert(effect->GetSprite());
+		for(const Effect *effect : killEffects | views::keys)
+			projectileAssets.insert(effect->GetSprite());
+		for(const Effect *effect : killFinalEffects | views::keys)
+			projectileAssets.insert(effect->GetSprite());
+		for(const Submunition &submunition : submunitions)
+		{
+			set<const Sprite *> submunitionAssets = submunition.weapon->ProjectileAssets();
+			projectileAssets.insert(submunitionAssets.begin(), submunitionAssets.end());
+		}
+	}
+	return projectileAssets;
 }

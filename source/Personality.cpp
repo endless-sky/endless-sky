@@ -134,6 +134,13 @@ Personality::Personality() noexcept
 
 
 
+Personality::Personality(const DataNode &node)
+{
+	Load(node);
+}
+
+
+
 void Personality::Load(const DataNode &node)
 {
 	bool add = (node.Token(0) == "add");
@@ -171,9 +178,9 @@ void Personality::Save(DataWriter &out) const
 	{
 		if(confusion)
 			confusion->Save(out);
-		for(const auto &it : TOKEN)
-			if(flags.test(it.second))
-				out.Write(it.first);
+		for(const auto &[name, flag] : TOKEN)
+			if(flags.test(flag))
+				out.Write(name);
 	}
 	out.EndChild();
 }

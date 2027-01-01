@@ -25,11 +25,13 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "pi.h"
 #include "Projectile.h"
 #include "Random.h"
+#include "image/SpriteSet.h"
 #include "Visual.h"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <ranges>
 #include <vector>
 
 using namespace std;
@@ -252,14 +254,14 @@ bool Minable::Move(vector<Visual> &visuals, list<shared_ptr<Flotsam>> &flotsam)
 	{
 		// This object has been destroyed. Create explosions and flotsam.
 		double scale = .1 * Radius();
-		for(const auto &it : explosions)
+		for(const auto &[effect, count] : explosions)
 		{
-			for(int i = 0; i < it.second; ++i)
+			for(int i = 0; i < count; ++i)
 			{
 				// Add a random velocity.
 				Point dp = (Random::Real() * scale) * Angle::Random().Unit();
 
-				visuals.emplace_back(*it.first, position + 2. * dp, velocity + dp, angle);
+				visuals.emplace_back(*effect, position + 2. * dp, velocity + dp, angle);
 			}
 		}
 		for(const Payload &it : payload)
@@ -320,6 +322,31 @@ double Minable::MaxHeat() const
 
 
 
+const set<const Sprite *> &Minable::WorldAssets() const
+{
+	if(assets.empty())
+	{
+		assets.insert(GetSprite());
+		assets.insert(GameData::Effects().Get("corrosion spark")->GetSprite());
+		assets.insert(GameData::Effects().Get("burning spark")->GetSprite());
+		for(const Payload &payload : payload)
+		{
+			if(payload.outfit->FlotsamSprite())
+				assets.insert(payload.outfit->FlotsamSprite());
+			else
+				assets.insert(SpriteSet::Get("effect/box"));
+		}
+		assets.insert(GameData::Effects().Get("flotsam death")->GetSprite());
+		for(const LiveEffect &effect : liveEffects)
+			assets.insert(effect.effect->GetSprite());
+		for(const Effect *effect : explosions | views::keys)
+			assets.insert(effect->GetSprite());
+	}
+	return assets;
+}
+
+
+
 int Minable::DoTakeDamage(const DamageDealt &damage, const Government *hitBy, bool wasDisabled,
 	bool wasDestroyed)
 {
@@ -337,7 +364,7 @@ const vector<Minable::Payload> &Minable::GetPayload() const
 
 
 
-// Get the expected value of the flotsams this minable will create when destroyed.
+// Get the expected value of the flotsam this minable will create when destroyed.
 int64_t Minable::GetExpectedValue() const
 {
 	return expectedValue;

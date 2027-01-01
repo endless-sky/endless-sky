@@ -331,6 +331,10 @@ bool GameWindow::Init(bool headless)
 	UpdateWindowRounding();
 #endif
 
+	const char *glVendor = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
+	const char *glRenderer = reinterpret_cast<const char *>(glGetString(GL_RENDERER));
+	Logger::Log(string("Game window created successfully. Renderer: ") + glVendor + ' ' + glRenderer
+		+ ". OpenGL: " + glVersion + ". GLSL: " + glslVersion + '.', Logger::Level::INFO);
 	return true;
 }
 
@@ -392,6 +396,7 @@ void GameWindow::AdjustViewport(bool noResizeEvent)
 	// Find out the drawable dimensions. If this is a high-DPI display, this
 	// may be larger than the window.
 	SDL_GL_GetDrawableSize(mainWindow, &drawWidth, &drawHeight);
+	Screen::SetHighDPI(drawWidth > windowWidth || drawHeight > windowHeight);
 
 	// Set the viewport to go off the edge of the window, if necessary, to get
 	// everything pixel-aligned.
@@ -419,7 +424,7 @@ bool GameWindow::SetVSync(Preferences::VSync state)
 #else
 	const int originalState = SDL_GL_GetSwapInterval();
 #endif
-	int interval = 1;
+	int interval;
 	switch(state)
 	{
 		case Preferences::VSync::ADAPTIVE:
@@ -511,7 +516,11 @@ void GameWindow::ToggleFullscreen()
 	// no need to adjust the viewport here.
 	if(IsFullscreen())
 	{
+#ifdef ES_USE_SDL3
+		SDL_SetWindowFullscreen(mainWindow, false);
+#else
 		SDL_SetWindowFullscreen(mainWindow, 0);
+#endif
 		SDL_SetWindowSize(mainWindow, width, height);
 	}
 	else

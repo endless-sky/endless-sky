@@ -84,14 +84,6 @@ void MapSalesPanel::Step()
 
 	++step;
 	loadingCircle.Step();
-	// Load any and deferred thumbnails that appear in the sales.
-	// This is done here instead of in the constructor because the constructor
-	// does not have access to the UI stack.
-	if(!hasLoadedThumbnails)
-	{
-		hasLoadedThumbnails = true;
-		LoadCatalogThumbnails();
-	}
 }
 
 
@@ -121,7 +113,7 @@ bool MapSalesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 {
 	UI::UISound sound = UI::UISound::NONE;
 	if(command.Has(Command::HELP))
-		DoHelp("map advanced shops", true);
+		DoHelp("map advanced shops", player, true);
 	else if(key == SDLK_PAGEUP || key == SDLK_PAGEDOWN)
 	{
 		scroll += static_cast<double>((Screen::Height() - 100) * ((key == SDLK_PAGEUP) - (key == SDLK_PAGEDOWN)));
@@ -165,8 +157,7 @@ bool MapSalesPanel::Click(int x, int y, MouseButton button, int clicks)
 	if(x < Screen::Left() + WIDTH)
 	{
 		const Point point(x, y);
-		const auto zone = find_if(zones.begin(), zones.end(),
-			[&](const ClickZone<int> zone){ return zone.Contains(point); });
+		const auto zone = ranges::find_if(zones, [&](const ClickZone<int> &z){ return z.Contains(point); });
 
 		if(zone == zones.end())
 		{
@@ -334,11 +325,11 @@ void MapSalesPanel::DrawInfo() const
 		const ItemInfoDisplay &selectedInfo = SelectedInfo();
 		const ItemInfoDisplay &compareInfo = CompareInfo();
 		int height = max<int>(selectedInfo.AttributesHeight(), box->Height());
-		int width = selectedInfo.PanelWidth();
+		int width = ItemInfoDisplay::PanelWidth();
 		if(compare >= 0)
 		{
 			height = max(height, compareInfo.AttributesHeight());
-			width += box->Width() + compareInfo.PanelWidth();
+			width += box->Width() + ItemInfoDisplay::PanelWidth();
 		}
 
 		const Color &back = *GameData::Colors().Get("map side panel background");
@@ -360,7 +351,7 @@ void MapSalesPanel::DrawInfo() const
 		if(compare >= 0)
 		{
 			compareInfo.DrawAttributes(topLeft);
-			topLeft.X() += compareInfo.PanelWidth() + box->Width();
+			topLeft.X() += ItemInfoDisplay::PanelWidth() + box->Width();
 
 			SpriteShader::Draw(box, topLeft + Point(-50., 100.));
 			DrawSprite(topLeft + Point(-95., 5.), SelectedSprite(), true, SelectedSpriteSwizzle());
@@ -501,7 +492,7 @@ void MapSalesPanel::ScrollTo(int index)
 
 
 
-void MapSalesPanel::ClickCategory(const string &name)
+void MapSalesPanel::ClickCategory(const string &name) const
 {
 	bool isHidden = collapsed.contains(name);
 	if(SDL_GetModState() & KMOD_SHIFT)

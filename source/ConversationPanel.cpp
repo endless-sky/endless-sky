@@ -15,11 +15,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ConversationPanel.h"
 
-#include "text/Alignment.h"
 #include "audio/Audio.h"
 #include "BoardingPanel.h"
 #include "text/Clipboard.h"
-#include "Color.h"
 #include "Command.h"
 #include "Conversation.h"
 #include "text/DisplayText.h"
@@ -28,7 +26,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "shader/FillShader.h"
 #include "text/Font.h"
 #include "text/FontSet.h"
-#include "text/Format.h"
 #include "GameData.h"
 #include "Government.h"
 #include "MapDetailPanel.h"
@@ -42,9 +39,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "image/SpriteLoadManager.h"
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"
+#include "text/Substitutor.h"
 #include "UI.h"
 
-#include <array>
 #include <iterator>
 #include <ranges>
 
@@ -52,9 +49,9 @@ using namespace std;
 
 namespace {
 	// Width of the conversation text.
-	const int WIDTH = 540;
+	constexpr int WIDTH = 540;
 	// Margin on either side of the text.
-	const int MARGIN = 20;
+	constexpr int MARGIN = 20;
 }
 
 
@@ -66,21 +63,7 @@ ConversationPanel::ConversationPanel(PlayerInfo &player, const Conversation &con
 	scroll(0.), system(system), ship(ship)
 {
 	Audio::Pause();
-	// These substitutions need to be applied on the fly as each paragraph of
-	// text is prepared for display. Some substitutions already in the map
-	// should not be overwritten.
-	static const array<string, 3> subsToSave = {"<system>", "<date>", "<day>"};
-	map<string, string> savedSubs;
-	for(const auto &sub : subsToSave)
-	{
-		const auto it = subs.find(sub);
-		if(it != subs.end() && !it->second.empty())
-			savedSubs.emplace(*it);
-	}
-	player.AddPlayerSubstitutions(subs);
-	// Restore substitutions that need to be preserved.
-	for(auto &it : savedSubs)
-		subs[it.first].swap(it.second);
+
 	if(ship)
 	{
 		subs["<ship>"] = ship->GivenName();
@@ -91,6 +74,10 @@ ConversationPanel::ConversationPanel(PlayerInfo &player, const Conversation &con
 	// from recording partial results.
 	if(useTransactions)
 		player.StartTransaction();
+
+	// Start loading any scenes in the conversation.
+	for(const Sprite *scene : conversation.Scenes())
+		SpriteLoadManager::LoadDeferred(scene);
 
 	// Begin at the start of the conversation.
 	Goto(0);
@@ -108,21 +95,6 @@ ConversationPanel::~ConversationPanel()
 void ConversationPanel::SetCallback(function<void(int)> fun)
 {
 	callback = std::move(fun);
-}
-
-
-
-void ConversationPanel::Step()
-{
-	// Load any and deferred scenes that may appear in the conversation.
-	// This is done here instead of in the constructor because the constructor
-	// does not have access to the UI stack.
-	if(!hasLoadedScenes)
-	{
-		hasLoadedScenes = true;
-		for(const Sprite *scene : conversation.Scenes())
-			SpriteLoadManager::LoadDeferred(GetUI().AsyncQueue(), scene);
-	}
 }
 
 
@@ -221,11 +193,9 @@ void ConversationPanel::Draw()
 	{
 		string label = "0:";
 		int index = 0;
-		for(const auto &it : choices)
+		for(const auto &paragraph : choices | views::keys)
 		{
 			++label[0];
-
-			const auto &paragraph = it.first;
 
 			Point center = point + paragraph.Center();
 			Point size(WIDTH, paragraph.Height());
@@ -296,7 +266,7 @@ bool ConversationPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comm
 		// Names must contain characters valid for use in file names. They also can't include '~', as that is
 		// reserved by the game for differentiating between main saves and snapshot saves.
 		size_t maxSaveLength = Files::MaxFilenameLength(Files::Saves());
-		auto NameCharFilter = [](char32_t ch) -> bool { return Files::IsValidCharacter(ch) && ch != '~'; };
+		auto NameCharFilter = [](char ch) -> bool { return Files::IsValidCharacter(ch) && ch != '~'; };
 		if(Clipboard::KeyDown(name, key, mod, maxSaveLength, NameCharFilter))
 		{
 			// Input handled by Clipboard.
@@ -322,12 +292,9 @@ bool ConversationPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comm
 		else if((key == SDLK_RETURN || key == SDLK_KP_ENTER) && !firstName.empty() && !lastName.empty())
 		{
 			// Display the name the player entered.
-			string name = "\t\tName: " + firstName + " " + lastName + ".\n";
-			text.emplace_back(name);
+			text.emplace_back("\t\tName: " + firstName + " " + lastName + ".\n");
 
 			player.SetName(firstName, lastName);
-			subs["<first>"] = player.FirstName();
-			subs["<last>"] = player.LastName();
 
 			Goto(node + 1);
 		}
@@ -403,12 +370,7 @@ bool ConversationPanel::Hover(int x, int y)
 // The player just selected the given choice.
 void ConversationPanel::Goto(int index, int selectedChoice)
 {
-	const ConditionsStore &conditions = player.Conditions();
-	Format::ConditionGetter getter = [&conditions](const string &str, size_t start, size_t length) -> int64_t
-	{
-		return conditions.Get(str.substr(start, length));
-	};
-
+	Substitutor substitutor(subs, &player);
 	if(index)
 	{
 		// Add the chosen option to the text.
@@ -457,8 +419,7 @@ void ConversationPanel::Goto(int index, int selectedChoice)
 		{
 			// This is an ordinary conversation node which should be displayed.
 			// Perform any necessary text replacement, and add the text to the display.
-			string altered = Format::ExpandConditions(Format::Replace(conversation.Text(node), subs), getter);
-			text.emplace_back(altered, conversation.Scene(node), text.empty());
+			text.emplace_back(substitutor.Expand(conversation.Text(node)), conversation.Scene(node), text.empty());
 		}
 		else
 		{
@@ -472,22 +433,17 @@ void ConversationPanel::Goto(int index, int selectedChoice)
 	// Display whatever choices are being offered to the player.
 	for(int i = 0; i < conversation.Choices(node); ++i)
 		if(conversation.ShouldDisplayNode(node, i))
-		{
-			string altered = Format::ExpandConditions(Format::Replace(conversation.Text(node, i), subs), getter);
-			choices.emplace_back(Paragraph(altered), i);
-		}
+			choices.emplace_back(Paragraph(substitutor.Expand(conversation.Text(node, i))), i);
 	// This is a safeguard in case of logic errors, to ensure we don't set the player name.
 	if(choices.empty() && conversation.Choices(node) != 0)
-	{
 		node = Endpoint::DECLINE;
-	}
 	this->choice = 0;
 }
 
 
 
 // Exit this panel and do whatever needs to happen next.
-void ConversationPanel::Exit()
+void ConversationPanel::Exit() const
 {
 	// Finish the PlayerInfo transaction so any changes get saved again.
 	if(useTransactions)
@@ -529,10 +485,10 @@ void ConversationPanel::ClickName(int side)
 
 
 // The player just clicked on a conversation choice.
-void ConversationPanel::ClickChoice(int index)
+void ConversationPanel::ClickChoice(int choice)
 {
-	if(conversation.ChoiceIsActive(node, MapChoice(index)))
-		Goto(conversation.NextNodeForChoice(node, MapChoice(index)), index);
+	if(conversation.ChoiceIsActive(node, MapChoice(choice)))
+		Goto(conversation.NextNodeForChoice(node, MapChoice(choice)), choice);
 	else
 		UI::PlaySound(UI::UISound::FAILURE);
 }

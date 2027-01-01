@@ -48,17 +48,27 @@ namespace {
 		{"shield energy", std::nullopt},
 		{"shield fuel", std::nullopt},
 		{"shield heat", std::nullopt},
+		{"docked shield energy", std::nullopt},
+		{"docked shield fuel", std::nullopt},
+		{"docked shield heat", std::nullopt},
 		{"hull energy", std::nullopt},
 		{"hull fuel", std::nullopt},
 		{"hull heat", std::nullopt},
+		{"docked hull energy", std::nullopt},
+		{"docked hull fuel", std::nullopt},
+		{"docked hull heat", std::nullopt},
 		{"hull threshold", std::nullopt},
 		{"energy generation", std::nullopt},
+		{"docked energy generation", std::nullopt},
+		{"docked energy heat", std::nullopt},
 		{"energy consumption", std::nullopt},
 		{"fuel generation", std::nullopt},
+		{"docked fuel generation", std::nullopt},
 		{"fuel consumption", std::nullopt},
 		{"fuel energy", std::nullopt},
 		{"fuel heat", std::nullopt},
 		{"heat generation", std::nullopt},
+		{"docked heat generation", std::nullopt},
 		{"flotsam chance", std::nullopt},
 
 		{"thrusting shields", std::nullopt},
@@ -99,6 +109,19 @@ namespace {
 		{"reverse thrusting burn", std::nullopt},
 		{"reverse thrusting disruption", std::nullopt},
 		{"reverse thrusting slowing", std::nullopt},
+
+		{"inertialess flight shields", std::nullopt},
+		{"inertialess flight hull", std::nullopt},
+		{"inertialess flight energy", std::nullopt},
+		{"inertialess flight fuel", std::nullopt},
+		{"inertialess flight heat", std::nullopt},
+		{"inertialess flight discharge", std::nullopt},
+		{"inertialess flight corrosion", std::nullopt},
+		{"inertialess flight ion", std::nullopt},
+		{"inertialess flight leakage", std::nullopt},
+		{"inertialess flight burn", std::nullopt},
+		{"inertialess flight disruption", std::nullopt},
+		{"inertialess flight slowing", std::nullopt},
 
 		{"afterburner shields", std::nullopt},
 		{"afterburner hull", std::nullopt},
@@ -186,9 +209,59 @@ namespace {
 		{"turret turn multiplier", -1. * ATTRIBUTE_PRECISION},
 	};
 
+	const map<string, string> BOOLEAN_ATTRIBUTES = {
+		{"unplunderable", "Cannot be plundered while installed."},
+		{"uninstallable", "This is not an installable item."},
+		{"hyperdrive", "Allows you to make hyperjumps."},
+		{"jump drive", "Lets you jump to any nearby system."},
+		{"minable", "This item is mined from asteroids."},
+		{"map minables", "This map reveals minables."},
+		{"atrocity", "This outfit is considered an atrocity."},
+		{"unique", "This item is unique."},
+		{"cloaked afterburner", "You may use afterburners while cloaked."},
+		{"cloaked boarding", "You may board while cloaked."},
+		{"cloaked communication", "You may make hails while cloaked."},
+		{"cloaked deployment", "You may deploy from bays while cloaked."},
+		{"cloaked pickup", "You may pick up flotsam while cloaked."},
+		{"cloaked scanning", "You may scan other ships while cloaked."},
+		{"can jettison", "Can be jettisoned while installed."},
+		{"unremovable", "Can't be removed once installed."},
+		{"nondepreciable", "Doesn't lose value with age."},
+		{"instant braking", "Allows you to stop instantaneously."},
+		{"immovable", "Prevents being moved by external forces."},
+	};
+
+	// Ship has special caching behavior for outfits with shield or hull repair attributes.
+	const set<string> SHIELD_GEN_ATTRIBUTES = {
+		"shield generation",
+		"shield energy",
+		"shield fuel",
+		"shield heat",
+	};
+
+	const set<string> HULL_GEN_ATTRIBUTES = {
+		"hull repair rate",
+		"hull energy",
+		"hull fuel",
+		"hull heat",
+	};
+
+	// A mapping of deprecated attributes to the attribute they should be read as.
+	// These are 1:1 mappings.
+	const map<string, string> DEPRECATED {
+		{"delayed shield generation", "shield generation"},
+		{"delayed shield energy", "shield energy"},
+		{"delayed shield fuel", "shield fuel"},
+		{"delayed shield heat", "shield heat"},
+		{"delayed hull repair rate", "hull repair rate"},
+		{"delayed hull energy", "hull energy"},
+		{"delayed hull fuel", "hull fuel"},
+		{"delayed hull heat", "hull heat"},
+	};
+
 	void AddFlareSprites(vector<pair<Drawable, int>> &thisFlares, const pair<Drawable, int> &it, int count)
 	{
-		auto oit = find_if(thisFlares.begin(), thisFlares.end(),
+		auto oit = ranges::find_if(thisFlares,
 			[&it](const pair<Drawable, int> &flare)
 			{
 				return (it.first.GetSprite() == flare.first.GetSprite()
@@ -218,13 +291,33 @@ namespace {
 
 
 
+const map<string, string> &Outfit::BooleanAttributes()
+{
+	return BOOLEAN_ATTRIBUTES;
+}
+
+
+
+const set<string> &Outfit::ShieldGenAttributes()
+{
+	return SHIELD_GEN_ATTRIBUTES;
+}
+
+
+
+const set<string> &Outfit::HullGenAttributes()
+{
+	return HULL_GEN_ATTRIBUTES;
+}
+
+
+
 optional<double> Outfit::LowerLimit(const string &attribute, bool isAutomaton)
 {
 	optional<int64_t> precise = LowerLimitPrecise(attribute, isAutomaton);
 	if(precise.has_value())
 		return static_cast<double>(precise.value()) / ATTRIBUTE_PRECISION;
-	// No minimum override means a minimum of 0.
-	return 0.;
+	return std::nullopt;
 }
 
 
@@ -357,6 +450,10 @@ void Outfit::Load(const DataNode &node, const ConditionsStore *playerConditions)
 			++cargoScanSounds[Audio::Get(child.Token(1))];
 		else if(key == "outfit scan sound" && hasValue)
 			++outfitScanSounds[Audio::Get(child.Token(1))];
+		else if(key == "ship explosion effect" && hasValue)
+			shipExplosions[GameData::Effects().Get(child.Token(1))] += child.Size() >= 3 ? child.Value(2) : 1.;
+		else if(key == "ship final explosion effect" && hasValue)
+			shipFinalExplosions[GameData::Effects().Get(child.Token(1))] += child.Size() >= 3 ? child.Value(2) : 1.;
 		else if(key == "flotsam sprite" && hasValue)
 			flotsamSprite = SpriteSet::Get(child.Token(1));
 		else if(key == "thumbnail" && hasValue)
@@ -380,7 +477,7 @@ void Outfit::Load(const DataNode &node, const ConditionsStore *playerConditions)
 		else if(key == "linked" && hasValue)
 			linkedOutfits.insert(GameData::Outfits().Get(child.Token(1)));
 		else if(key == "description" && hasValue)
-			description.Load(child, playerConditions);
+			description.LoadSingle(child, playerConditions);
 		else if(key == "cost" && hasValue)
 			cost = child.Value(1);
 		else if(key == "mass" && hasValue)
@@ -397,6 +494,8 @@ void Outfit::Load(const DataNode &node, const ConditionsStore *playerConditions)
 			for(const DataNode &grand : child)
 				AddLicense(grand.Token(0));
 		}
+		else if(BOOLEAN_ATTRIBUTES.contains(key))
+			Set(key, 1.);
 		else if(hasValue)
 		{
 			double value = child.Value(1);
@@ -511,6 +610,25 @@ void Outfit::Load(const DataNode &node, const ConditionsStore *playerConditions)
 	};
 	convertScan("outfit");
 	convertScan("cargo");
+
+	// Convert instances of installable to uninstallable, if any exist.
+	if(attributes.Get("installable"))
+	{
+		attributes.Erase("installable");
+		node.PrintTrace(R"(Deprecated use of "installable" instead of "uninstallable":)");
+		Set("uninstallable", 1.);
+	}
+
+	// Convert any 1:1 deprecated attributes.
+	for(const auto &[from, to] : DEPRECATED)
+	{
+		if(attributes.Get(from))
+		{
+			attributes[to] += attributes[from];
+			attributes.Erase(from.c_str());
+			node.PrintTrace("Deprecated use of \"" + from + "\" instead of \"" + to + "\".");
+		}
+	}
 }
 
 
@@ -686,12 +804,12 @@ pair<int, vector<string>> Outfit::CanAddWithReasons(const Outfit &other, int cou
 			if(value + otherValue * count < minimum)
 				count = (value - minimum) / -otherValue;
 			if(!count)
-				reasons.push_back(name);
+				reasons.emplace_back(name);
 		}
 		// Even if we know that this outfit can't be added/removed, we still check each
 		// attribute to determine if multiple attributes could be the reason why that is.
 		else if(value + otherValue * (isAdding ? 1 : -1) < minimum)
-			reasons.push_back(name);
+			reasons.emplace_back(name);
 	}
 
 	return make_pair(count, reasons);
@@ -727,6 +845,8 @@ void Outfit::Add(const Outfit &other, int count)
 	MergeMaps(jumpOutSounds, other.jumpOutSounds, count);
 	MergeMaps(cargoScanSounds, other.cargoScanSounds, count);
 	MergeMaps(outfitScanSounds, other.outfitScanSounds, count);
+	MergeMaps(shipExplosions, other.shipExplosions, count);
+	MergeMaps(shipFinalExplosions, other.shipFinalExplosions, count);
 }
 
 
@@ -893,6 +1013,20 @@ const map<const Sound *, int> &Outfit::OutfitScanSounds() const
 
 
 
+const map<const Effect *, int> &Outfit::ShipExplosions() const
+{
+	return shipExplosions;
+}
+
+
+
+const map<const Effect *, int> &Outfit::ShipFinalExplosions() const
+{
+	return shipFinalExplosions;
+}
+
+
+
 // Get the sprite this outfit uses when dumped into space.
 const Sprite *Outfit::FlotsamSprite() const
 {
@@ -904,7 +1038,7 @@ const Sprite *Outfit::FlotsamSprite() const
 // Add the license with the given name to the licenses required by this outfit, if it is not already present.
 void Outfit::AddLicense(const string &name)
 {
-	const auto it = find(licenses.begin(), licenses.end(), name);
+	const auto it = ranges::find(licenses, name);
 	if(it == licenses.end())
 		licenses.push_back(name);
 }

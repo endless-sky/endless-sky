@@ -25,7 +25,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DamageDealt.h"
 #include "DamageProfile.h"
 #include "Effect.h"
-#include "FighterHitHelper.h"
 #include "shader/FillShader.h"
 #include "Fleet.h"
 #include "Flotsam.h"
@@ -36,6 +35,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Gamerules.h"
 #include "Government.h"
 #include "Hazard.h"
+#include "HitHelper.h"
 #include "Interface.h"
 #include "Logger.h"
 #include "MapPanel.h"
@@ -66,6 +66,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "shader/SpriteShader.h"
 #include "shader/StarField.h"
 #include "StellarObject.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "SystemEntry.h"
 #include "test/Test.h"
@@ -77,6 +78,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 #include <string>
 
 using namespace std;
@@ -191,13 +193,13 @@ namespace {
 		return *GameData::Colors().Get("minable target pointer unselected");
 	}
 
-	const double MAX_FUEL_DISPLAY = 3000.;
+	constexpr double MAX_FUEL_DISPLAY = 3000.;
 }
 
 
 
 Engine::Engine(PlayerInfo &player)
-	: player(player), ai(player, ships, asteroids.Minables(), flotsam),
+	: player(player), ai(player, ships, asteroids.Minables(), flotsam, shipCollisions),
 	ammoDisplay(player), minimap(player), shipCollisions(256u, 32u, CollisionType::SHIP)
 {
 	zoom.base = Preferences::ViewZoom();
@@ -206,22 +208,20 @@ Engine::Engine(PlayerInfo &player)
 	if(!player.IsLoaded() || !player.GetSystem())
 		return;
 
-	// Preload any landscapes and objects for this system.
-	for(const StellarObject &object : player.GetSystem()->Objects())
-	{
-		if(!object.HasSprite())
-			continue;
-		SpriteLoadManager::LoadDeferred(queue, object.GetSprite());
-		if(object.HasValidPlanet())
-			SpriteLoadManager::LoadDeferred(queue, object.GetPlanet()->Landscape());
-	}
-	queue.Wait();
-	queue.ProcessSyncTasks();
+	// Load any objects for this system so that the player doesn't see any
+	// unloaded objects behind the planet panel. Use the Engine's TaskQueue
+	// for this so that the load is blocking.
+	for(const Sprite *sprite : player.GetSystem()->WorldAssets(true))
+		SpriteLoadManager::LoadDeferred(queue, sprite);
+	queue.FinishAllTasks();
+	// Asynchronously preload any other assets the player needs.
+	for(const Sprite *sprite : player.WorldAssets())
+		SpriteLoadManager::LoadDeferred(sprite);
 
 	// Figure out what planet the player is landed on, if any.
-	const StellarObject *object = player.GetStellarObject();
-	if(object)
-		camera.SnapTo(object->Position());
+	const StellarObject *playerObject = player.GetStellarObject();
+	if(playerObject)
+		camera.SnapTo(playerObject->Position());
 
 	// Now we know the player's current position. Draw the planets.
 	draw[currentCalcBuffer].Clear(step, zoom);
@@ -257,7 +257,14 @@ Engine::~Engine()
 {
 	// Wait for any outstanding task to finish to avoid race conditions when
 	// destroying the engine.
-	queue.Wait();
+	queue.WaitForAsyncTasks();
+}
+
+
+
+void Engine::SetUI(UI *ui)
+{
+	this->ui = ui;
 }
 
 
@@ -290,17 +297,24 @@ void Engine::Place()
 	const Planet *planet = player.GetPlanet();
 	Point planetPos;
 	double planetRadius = 0.;
-	const StellarObject *object = player.GetStellarObject();
-	if(object)
+	const StellarObject *playerObject = player.GetStellarObject();
+	if(playerObject)
 	{
-		planetPos = object->Position();
-		planetRadius = object->Radius();
+		planetPos = playerObject->Position();
+		planetRadius = playerObject->Radius();
 	}
 
 	// Give each non-carried, special ship we just added a random heading and position.
 	// (While carried by a parent, ships will not be present in `Engine::ships`.)
 	for(const shared_ptr<Ship> &ship : ships)
 	{
+		// Skip over ships that have already been placed by NPC or Fleet.
+		if(ship->IsPlaced())
+		{
+			// Unmark this ship as placed, as subsequent placements should still be randomized.
+			ship->SetIsPlaced(false);
+			continue;
+		}
 		Point pos;
 		Angle angle = Angle::Random();
 		// Any ships in the same system as the player should be either
@@ -352,7 +366,7 @@ void Engine::Place()
 
 	if(flagship)
 		camera.SnapTo(flagship->Center());
-	else if(object)
+	else if(playerObject)
 		camera.SnapTo(planetPos);
 	else
 		camera.SnapTo(camera.Center());
@@ -368,75 +382,92 @@ void Engine::Place()
 void Engine::Place(const list<NPC> &npcs, const shared_ptr<Ship> &flagship)
 {
 	for(const NPC &npc : npcs)
+		Place(npc, flagship);
+}
+
+
+
+void Engine::Place(const NPC &npc, const shared_ptr<Ship> &flagship)
+{
+	if(!npc.ShouldSpawn())
+		return;
+
+	map<string, map<Ship *, int>> carriers;
+	for(const shared_ptr<Ship> &ship : npc.Ships())
 	{
-		if(!npc.ShouldSpawn())
+		// Skip ships that have been destroyed.
+		if(ship->IsDestroyed() || ship->IsDisabled())
 			continue;
 
-		map<string, map<Ship *, int>> carriers;
-		for(const shared_ptr<Ship> &ship : npc.Ships())
+		// Redo the loading up of fighters.
+		if(ship->HasBays())
 		{
-			// Skip ships that have been destroyed.
-			if(ship->IsDestroyed() || ship->IsDisabled())
-				continue;
-
-			// Redo the loading up of fighters.
-			if(ship->HasBays())
+			ship->UnloadBays();
+			for(const auto &cat : GameData::GetCategory(CategoryType::BAY))
 			{
-				ship->UnloadBays();
-				for(const auto &cat : GameData::GetCategory(CategoryType::BAY))
-				{
-					const string &bayType = cat.Name();
-					int baysTotal = ship->BaysTotal(bayType);
-					if(baysTotal)
-						carriers[bayType][&*ship] = baysTotal;
-				}
+				const string &bayType = cat.Name();
+				int baysTotal = ship->BaysTotal(bayType);
+				if(baysTotal)
+					carriers[bayType][&*ship] = baysTotal;
 			}
-		}
-
-		shared_ptr<Ship> npcFlagship;
-		for(const shared_ptr<Ship> &ship : npc.Ships())
-		{
-			// Skip ships that have been destroyed.
-			if(ship->IsDestroyed())
-				continue;
-
-			// Avoid the exploit where the player can wear down an NPC's
-			// crew by attrition over the course of many days.
-			ship->AddCrew(max(0, ship->RequiredCrew() - ship->Crew()));
-			if(!ship->IsDisabled())
-				ship->Recharge();
-
-			if(ship->CanBeCarried())
-			{
-				bool docked = false;
-				const string &bayType = ship->Attributes().Category();
-				for(auto &it : carriers[bayType])
-					if(it.second && it.first->Carry(ship))
-					{
-						--it.second;
-						docked = true;
-						break;
-					}
-				if(docked)
-					continue;
-			}
-
-			ships.push_back(ship);
-			// The first (alive) ship in an NPC block
-			// serves as the flagship of the group.
-			if(!npcFlagship)
-				npcFlagship = ship;
-
-			// Only the flagship of an NPC considers the
-			// player: the rest of the NPC track it.
-			if(npcFlagship && ship != npcFlagship)
-				ship->SetParent(npcFlagship);
-			else if(!ship->GetPersonality().IsUninterested())
-				ship->SetParent(flagship);
-			else
-				ship->SetParent(nullptr);
 		}
 	}
+
+	shared_ptr<Ship> npcFlagship;
+	for(const shared_ptr<Ship> &ship : npc.Ships())
+	{
+		// Skip ships that have been destroyed.
+		if(ship->IsDestroyed())
+			continue;
+
+		// Avoid the exploit where the player can wear down an NPC's
+		// crew by attrition over the course of many days.
+		ship->AddCrew(max(0, ship->RequiredCrew() - ship->Crew()));
+		if(!ship->IsDisabled() && !ship->IsSkipRecharging())
+			ship->Recharge();
+		// Ships that skipped recharging due to being placed that way
+		// can still recharge on subsequent placements.
+		ship->SetSkipRecharging(false);
+
+		if(ship->CanBeCarried())
+		{
+			bool docked = false;
+			const string &bayType = ship->Attributes().Category();
+			for(auto &[carrier, count] : carriers[bayType])
+				if(count && carrier->Carry(ship))
+				{
+					--count;
+					docked = true;
+					break;
+				}
+			if(docked)
+				continue;
+		}
+
+		ships.push_back(ship);
+		// The first (alive) ship in an NPC block
+		// serves as the flagship of the group.
+		if(!npcFlagship)
+			npcFlagship = ship;
+
+		// Only the flagship of an NPC considers the
+		// player: the rest of the NPC track it.
+		if(npcFlagship && ship != npcFlagship)
+			ship->SetParent(npcFlagship);
+		else if(!ship->GetPersonality().IsUninterested())
+			ship->SetParent(flagship);
+		else
+			ship->SetParent(nullptr);
+	}
+}
+
+
+
+void Engine::CheckNpcSpawns()
+{
+	const shared_ptr<Ship> &flagshipPtr = player.FlagshipPtr();
+	for(const NPC *npc : player.UpdateMissionNPCs())
+		Place(*npc, flagshipPtr);
 }
 
 
@@ -444,7 +475,7 @@ void Engine::Place(const list<NPC> &npcs, const shared_ptr<Ship> &flagship)
 // Wait for the previous calculations (if any) to be done.
 void Engine::Wait()
 {
-	queue.Wait();
+	queue.WaitForAsyncTasks();
 	currentDrawBuffer = currentCalcBuffer;
 }
 
@@ -456,22 +487,17 @@ void Engine::Step(bool isActive)
 	events.swap(eventQueue);
 	eventQueue.clear();
 
-	// Process any outstanding sprites that need to be uploaded to the GPU.
-	queue.ProcessSyncTasks();
-	asyncQueue.ProcessSyncTasks();
-
 	// A recently triggered event may have caused new objects to appear in the current system.
 	// Ensure that they are loaded.
 	if(SpriteLoadManager::RecheckStellarObjects())
-		for(const StellarObject &object : player.GetSystem()->Objects())
-			if(object.HasSprite())
-				SpriteLoadManager::LoadDeferred(asyncQueue, object.GetSprite());
+		for(const Sprite *sprite : player.GetSystem()->WorldAssets())
+			SpriteLoadManager::LoadDeferred(sprite);
 
 	// The calculation thread was paused by MainPanel before calling this function, so it is safe to access things.
 	const shared_ptr<Ship> flagship = player.FlagshipPtr();
-	const StellarObject *object = player.GetStellarObject();
-	if(object)
-		camera.SnapTo(object->Position());
+	const StellarObject *playerObject = player.GetStellarObject();
+	if(playerObject)
+		camera.SnapTo(playerObject->Position());
 	else if(flagship)
 	{
 		if(isActive && !timePaused)
@@ -523,11 +549,11 @@ void Engine::Step(bool isActive)
 		double zoomTarget = Preferences::ViewZoom();
 		if(zoom.base != zoomTarget)
 		{
-			static const double ZOOM_SPEED = .05;
+			static constexpr double ZOOM_SPEED = .05;
 
 			// Define zoom speed bounds to prevent asymptotic behavior.
-			static const double MAX_SPEED = .05;
-			static const double MIN_SPEED = .002;
+			static constexpr double MAX_SPEED = .05;
+			static constexpr double MIN_SPEED = .002;
 
 			double zoomRatio = max(MIN_SPEED, min(MAX_SPEED, abs(log2(zoom.base) - log2(zoomTarget)) * ZOOM_SPEED));
 			if(zoom.base < zoomTarget)
@@ -557,7 +583,8 @@ void Engine::Step(bool isActive)
 			color);
 	};
 	auto HighlightShip = [this, flagship, CreateOutline](const shared_ptr<Ship> &ship) -> void {
-		if(ship->GetSystem() != player.GetSystem() || ship->IsDestroyed() || ship->Cloaking() == 1. || ship == flagship)
+		if(ship->GetSystem() != player.GetSystem() || ship->IsParked() || ship->IsDestroyed() || ship->Cloaking() == 1.
+				|| ship == flagship)
 			return;
 
 		const Color &color = GetTargetOutlineColor(RadarType(*ship, wasActive ? uiStep : 0));
@@ -615,8 +642,8 @@ void Engine::Step(bool isActive)
 		// Otherwise, the player must still be within jump range of the next system.
 		travelPlanIsValid |= flagship->JumpNavigation().CanJump(flagship->GetSystem(), system);
 		// Other steps of the travel plan may have been invalidated as a result of the system no longer being visible.
-		travelPlanIsValid &= all_of(player.TravelPlan().begin(), player.TravelPlan().end(),
-				[this](const System *system) -> bool { return player.HasSeen(*system); });
+		travelPlanIsValid &= ranges::all_of(player.TravelPlan(),
+			[this](const System *s) -> bool { return player.HasSeen(*s); });
 		if(!travelPlanIsValid)
 		{
 			if(flagship->GetTargetSystem() == player.TravelPlan().back())
@@ -679,7 +706,7 @@ void Engine::Step(bool isActive)
 				Point pos = projectile.Position() - camera.Center();
 				if(projectile.MissileStrength() && projectile.GetGovernment()->IsEnemy()
 						&& (pos.Length() < max(Screen::Width(), Screen::Height()) * .5 / zoom))
-					missileLabels.emplace_back(AlertLabel(pos, projectile, flagship, zoom));
+					missileLabels.emplace_back(pos, projectile, flagship, zoom);
 			}
 		// Create overlays for flagship turrets with blindspots.
 		if(flagship && Preferences::GetTurretOverlays() != Preferences::TurretOverlays::OFF)
@@ -698,9 +725,9 @@ void Engine::Step(bool isActive)
 #endif
 						(flagship->Position() - camera.Center()
 							+ flagship->Zoom() * flagship->Facing().Rotate(hardpoint.GetPoint()))
-							* static_cast<double>(zoom),
+							* zoom,
 						(flagship->Facing() + hardpoint.GetAngle()).Unit(),
-						flagship->Zoom() * static_cast<double>(zoom),
+						flagship->Zoom() * zoom,
 						isBlind
 #ifdef __APPLE__
 					}
@@ -732,7 +759,7 @@ void Engine::Step(bool isActive)
 	if(flagship)
 	{
 		// Have an alarm label flash up when enemy ships are in the system.
-		bool nukeAlert = any_of(projectiles.begin(), projectiles.end(),
+		bool nukeAlert = ranges::any_of(projectiles,
 			[](const Projectile &projectile) -> bool {
 				return projectile.GetWeapon().TriggersNukeAlert() && projectile.GetGovernment()->IsEnemy();
 			});
@@ -776,10 +803,10 @@ void Engine::Step(bool isActive)
 	info.SetString("credits",
 		Format::CreditString(player.Accounts().Credits()));
 	bool isJumping = flagship && (flagship->Commands().Has(Command::JUMP) || flagship->IsEnteringHyperspace());
-	if(object)
+	if(playerObject)
 	{
 		info.SetString("navigation mode", "Landed on:");
-		info.SetString("destination", object->DisplayName());
+		info.SetString("destination", playerObject->DisplayName());
 	}
 	else if(flagship && flagship->GetTargetStellar() && !isJumping)
 	{
@@ -791,12 +818,12 @@ void Engine::Step(bool isActive)
 		const string &name = object->DisplayName();
 		info.SetString("destination", name);
 
-		targets.push_back({
+		targets.emplace_back(
 			object->Position() - camera.Center(),
 			object->Facing(),
 			object->Radius(),
 			GetPlanetTargetPointerColor(*object->GetPlanet()),
-			5});
+			5);
 	}
 	else if(flagship && flagship->GetTargetSystem())
 	{
@@ -884,12 +911,12 @@ void Engine::Step(bool isActive)
 			// The target area will be a square, with sides proportional to the average
 			// of the width and the height of the sprite.
 			double size = (target->Width() + target->Height()) * .35;
-			targets.push_back({
+			targets.emplace_back(
 				target->Position() - camera.Center(),
 				Angle(45.) + target->Facing(),
 				size,
 				GetShipTargetPointerColor(targetType),
-				4});
+				4);
 
 			targetVector = target->Position() - camera.Center();
 
@@ -958,31 +985,32 @@ void Engine::Step(bool isActive)
 				info.SetString("target gun", to_string(gunRange) + " ");
 			}
 			const bool mobilityScan = hasManeuver || hasVelocity || hasAcceleration;
+			double slownessModifier = target->SlownessModifier();
 			if((hasCrew && hasManeuver && scrutable)
 				|| (hasAcceleration && scrutable)
 				|| (mobilityScan && hasCrew && target->IsYours()))
 			{
 				info.SetCondition("turn while combined");
-				int turnRate = round(60 * target->TrueTurnRate());
+				int turnRate = round(60 * target->TurnRate() * slownessModifier);
 				info.SetString("target turnrate", to_string(turnRate) + " ");
 			}
 			else if((hasCrew && hasManeuver && scrutable)
 				|| (hasManeuver && target->IsYours() && !hasTactical && !hasCrew))
 			{
 				info.SetCondition("turn while not combined");
-				int turnRate = round(60 * target->TrueTurnRate());
+				int turnRate = round(60 * target->TurnRate() * slownessModifier);
 				info.SetString("target turnrate", to_string(turnRate) + " ");
 			}
 			if(hasAcceleration && (scrutable || target->IsYours()))
 			{
 				info.SetCondition("target velocity display");
-				int presentSpeed = round(60 * target->CurrentSpeed());
+				int presentSpeed = round(60 * target->Velocity().Length());
 				info.SetString("target velocity", to_string(presentSpeed) + " ");
 			}
 			if(hasVelocity && (scrutable || target->IsYours()))
 			{
 				info.SetCondition("target acceleration display");
-				int presentAcceleration = 3600 * target->TrueAcceleration();
+				int presentAcceleration = 3600 * target->Acceleration() * slownessModifier;
 				info.SetString("target acceleration", to_string(presentAcceleration) + " ");
 			}
 		}
@@ -1051,19 +1079,19 @@ void Engine::Step(bool isActive)
 	}
 
 	// Draw crosshairs on all the selected ships.
-	for(const weak_ptr<Ship> &selected : player.SelectedEscorts())
+	for(const weak_ptr<Ship> &escort : player.SelectedEscorts())
 	{
-		shared_ptr<Ship> ship = selected.lock();
+		shared_ptr<Ship> ship = escort.lock();
 		if(ship && ship != target && !ship->IsParked() && ship->GetSystem() == player.GetSystem()
 				&& !ship->IsDestroyed() && ship->Zoom() > 0.)
 		{
 			double size = (ship->Width() + ship->Height()) * .35;
-			targets.push_back({
+			targets.emplace_back(
 				ship->Position() - camera.Center(),
 				Angle(45.) + ship->Facing(),
 				size,
 				*GameData::Colors().Get("ship target pointer player"),
-				4});
+				4);
 		}
 	}
 
@@ -1081,7 +1109,7 @@ void Engine::Step(bool isActive)
 			{
 				bool inRange = player.CanScan(minable) & ScanType::ASTEROID;
 
-				// Autocatalog asteroid: Record that the player knows this type of asteroid is available here.
+				// Auto-catalog asteroid: Record that the player knows this type of asteroid is available here.
 				if(shouldCatalogAsteroids && !asteroidsScanned.contains(minable->DisplayName()))
 				{
 					scanComplete = false;
@@ -1096,13 +1124,13 @@ void Engine::Step(bool isActive)
 				if(!shouldShowAsteroidOverlay || !inRange || flagship->GetTargetAsteroid() == minable)
 					continue;
 
-				targets.push_back({
+				targets.emplace_back(
 					minable->Position() - camera.Center(),
 					minable->Facing(),
 					.8 * minable->Radius(),
 					GetMinablePointerColor(false),
 					3
-				});
+				);
 			}
 			if(shouldCatalogAsteroids && scanComplete)
 				isAsteroidCatalogComplete = true;
@@ -1110,13 +1138,13 @@ void Engine::Step(bool isActive)
 	}
 	const auto targetAsteroidPtr = flagship ? flagship->GetTargetAsteroid() : nullptr;
 	if(targetAsteroidPtr && !flagship->IsHyperspacing())
-		targets.push_back({
+		targets.emplace_back(
 			targetAsteroidPtr->Position() - camera.Center(),
 			targetAsteroidPtr->Facing(),
 			.8 * targetAsteroidPtr->Radius(),
 			GetMinablePointerColor(true),
 			3
-		});
+		);
 }
 
 
@@ -1421,6 +1449,13 @@ void Engine::SelectGroup(int group, bool hasShift, bool hasControl)
 
 
 
+void Engine::QueueCommand(const Command &queue)
+{
+	queued |= queue;
+}
+
+
+
 // Break targeting on all projectiles between the player and the given
 // government; gov projectiles stop targeting the player and player's
 // projectiles stop targeting gov.
@@ -1475,10 +1510,11 @@ void Engine::EnterSystem()
 
 	doEnter = true;
 	doEnterLabels = true;
-	player.AdvanceDate();
+	player.AdvanceDate(ui);
 	const Date &today = player.GetDate();
 
 	const System *system = flagship->GetSystem();
+	SystemEntry entry = player.GetSystemEntry();
 	Audio::PlayMusic(system->MusicName());
 	GameData::SetHaze(system->Haze(), false);
 
@@ -1487,36 +1523,30 @@ void Engine::EnterSystem()
 		"." : ". No inhabited planets detected."),
 		GameData::MessageCategories().Get("daily")});
 
-	// Preload landscapes and determine if the player used a wormhole.
-	// (It is allowed for a wormhole's exit point to have no sprite.)
+	// Determine if the player used a wormhole. (It is allowed for a wormhole's exit point to have no sprite.)
 	const StellarObject *usedWormhole = nullptr;
 	for(const StellarObject &object : system->Objects())
 	{
-		if(object.HasSprite())
-			SpriteLoadManager::LoadDeferred(asyncQueue, object.GetSprite());
 		if(object.HasValidPlanet())
 		{
-			SpriteLoadManager::LoadDeferred(asyncQueue, object.GetPlanet()->Landscape(true));
+			object.GetPlanet()->RandomizeLandscape();
 			if(object.GetPlanet()->IsWormhole() && !usedWormhole
 					&& flagship->Position().Distance(object.Position()) < 1.)
 				usedWormhole = &object;
 		}
 	}
+	// Load in any assets that the player needs.
+	for(const Sprite *sprite : player.WorldAssets())
+		SpriteLoadManager::LoadDeferred(sprite);
 	// Cull images that haven't been seen in a while.
-	SpriteLoadManager::CullOldImages(asyncQueue);
+	SpriteLoadManager::CullOldImages();
 
 	// Advance the positions of every StellarObject and update politics.
 	// Remove expired bribes, clearance, and grace periods from past fines.
 	GameData::SetDate(today);
 	GameData::StepEconomy();
 	// SetDate() clears any bribes from yesterday, so restore any auto-clearance.
-	for(const Mission &mission : player.Missions())
-		if(mission.ClearanceMessage() == "auto")
-		{
-			mission.Destination()->Bribe(mission.HasFullClearance());
-			for(const Planet *planet : mission.Stopovers())
-				planet->Bribe(mission.HasFullClearance());
-		}
+	player.ApplyClearance();
 
 	if(usedWormhole)
 	{
@@ -1549,21 +1579,51 @@ void Engine::EnterSystem()
 
 	// Clear any active weather events
 	activeWeather.clear();
-	// Place five seconds worth of fleets and weather events. Check for
-	// undefined fleets by not trying to create anything with no
-	// government set.
-	double fleetMultiplier = GameData::GetGamerules().FleetMultiplier();
+
+	// Determine whether take off protection is active, and which government
+	// should be compared against if it is. Take off protection prevents
+	// hostile fleets from being pre-spawned when the player takes off from
+	// a planet.
+	const Gamerules &rules = GameData::GetGamerules();
+	bool hasTakeOffProtection = false;
+	protectionTime = 0;
+	protectionGov = nullptr;
+	if(entry == SystemEntry::TAKE_OFF)
+		switch(rules.GetTakeOffProtection())
+		{
+			case Gamerules::TakeOffProtection::OFF:
+				break;
+			case Gamerules::TakeOffProtection::LOOSE:
+				hasTakeOffProtection = true;
+				protectionTime = rules.TakeOffProtectionDuration();
+				protectionGov = system->GetGovernment();
+				break;
+			case Gamerules::TakeOffProtection::STRICT:
+				hasTakeOffProtection = true;
+				protectionTime = rules.TakeOffProtectionDuration();
+				protectionGov = GameData::PlayerGovernment();
+				break;
+		}
+
+	// Place five seconds worth of fleets and weather events.
+	double fleetMultiplier = rules.FleetMultiplier();
 	for(int i = 0; i < 5; ++i)
 	{
 		if(fleetMultiplier)
 			for(const auto &fleet : system->Fleets())
-				if(fleet.Get()->GetGovernment() && Random::Int(fleet.Period() / fleetMultiplier) < 60
-						&& fleet.CanTrigger())
+			{
+				const Government *gov = fleet.Get()->GetGovernment();
+				if(!gov || !fleet.CanTrigger())
+					continue;
+				if(protectionGov && gov->IsEnemy(protectionGov))
+					continue;
+				if(Random::Int(fleet.Period() / fleetMultiplier) < 60)
 					fleet.Get()->Place(*system, newShips);
+			}
 
 		auto CreateWeather = [this](const RandomEvent<Hazard> &hazard, Point origin)
 		{
-			if(hazard.Get()->IsValid() && Random::Int(hazard.Period()) < 60 && hazard.CanTrigger())
+			if(hazard.Get()->IsValid() && hazard.CanTrigger() && Random::Int(hazard.Period()) < 60)
 			{
 				const Hazard *weather = hazard.Get();
 				int hazardLifetime = weather->RandomDuration();
@@ -1579,9 +1639,8 @@ void Engine::EnterSystem()
 				CreateWeather(hazard, stellar.Position());
 	}
 
-	const Gamerules &rules = GameData::GetGamerules();
-	double rollChance = rules.RaidFleetRollChance();
-	if(rollChance && Random::Real() < rollChance)
+	// Take off protection prevents raid fleets from being spawned on take off.
+	if(!hasTakeOffProtection && Random::Real() < rules.RaidFleetRollChance())
 	{
 		int spawnAttempts = rules.RaidFleetSpawnAttempts();
 		for(const auto &raidFleet : system->RaidFleets())
@@ -1618,7 +1677,6 @@ void Engine::EnterSystem()
 	// so that there is a seamless transition between systems, and entry by taking off
 	// from a planet is also excluded as to prevent the background from snapping to a
 	// different position relative to what it was when the player landed.
-	SystemEntry entry = player.GetSystemEntry();
 	if(entry == SystemEntry::WORMHOLE || entry == SystemEntry::JUMP)
 		GameData::SetBackgroundPosition(camera.Center());
 
@@ -1658,7 +1716,10 @@ void Engine::CalculateStep()
 	if(timePaused)
 	{
 		// Only process player commands and handle mouse clicks.
-		ai.MovePlayer(*player.Flagship(), activeCommands);
+		Ship &flag = *player.Flagship();
+		Command command;
+		ai.MovePlayer(flag, activeCommands, command);
+		flag.SetCommands(command);
 		activeCommands.Clear();
 		HandleMouseClicks();
 	}
@@ -1670,7 +1731,7 @@ void Engine::CalculateStep()
 	if(flagship && !timePaused)
 	{
 		if(flagship->IsHyperspacing())
-			hyperspacePercentage = flagship->GetHyperspacePercentage() / 100.;
+			hyperspacePercentage = flagship->GetHyperspaceFraction();
 		else
 			hyperspacePercentage = 0.;
 		newCamera.MoveTo(flagship->Center(), hyperspacePercentage);
@@ -1699,29 +1760,49 @@ void Engine::CalculateStep()
 		draw[currentCalcBuffer].Add(*it);
 	// Draw the ships. Skip the flagship, then draw it on top of all the others.
 	bool showFlagship = false;
+	auto PlayThrustSounds = [](const Ship *ship, bool usePosition) -> void {
+		// TODO: It'd be nice if the throttle changed the volume of the engine sound, but
+		//  sound volume is currently only tied to the sound category.
+		if((ship->IsThrusting() || ship->InertialessThrottle()) && !ship->EnginePoints().empty())
+		{
+			for(const auto &sound : ship->Attributes().FlareSounds() | views::keys)
+			{
+				if(usePosition)
+					Audio::Play(sound, ship->Position(), SoundCategory::ENGINE);
+				else
+					Audio::Play(sound, SoundCategory::ENGINE);
+			}
+		}
+		else if(ship->IsReversing() && !ship->ReverseEnginePoints().empty())
+		{
+			for(const auto &sound : ship->Attributes().ReverseFlareSounds() | views::keys)
+			{
+				if(usePosition)
+					Audio::Play(sound, ship->Position(), SoundCategory::ENGINE);
+				else
+					Audio::Play(sound, SoundCategory::ENGINE);
+			}
+		}
+		if(ship->IsSteering() && !ship->SteeringEnginePoints().empty())
+		{
+			for(const auto &sound : ship->Attributes().SteeringFlareSounds() | views::keys)
+			{
+				if(usePosition)
+					Audio::Play(sound, ship->Position(), SoundCategory::ENGINE);
+				else
+					Audio::Play(sound, SoundCategory::ENGINE);
+			}
+		}
+	};
+
 	for(const shared_ptr<Ship> &ship : ships)
 		if(ship->GetSystem() == playerSystem && ship->HasSprite())
 		{
 			if(ship.get() != flagship)
 			{
 				ship->Draw(draw[currentCalcBuffer], visuals);
-				if(timePaused)
-					continue;
-				if(ship->IsThrusting() && !ship->EnginePoints().empty())
-				{
-					for(const auto &it : ship->Attributes().FlareSounds())
-						Audio::Play(it.first, ship->Position(), SoundCategory::ENGINE);
-				}
-				else if(ship->IsReversing() && !ship->ReverseEnginePoints().empty())
-				{
-					for(const auto &it : ship->Attributes().ReverseFlareSounds())
-						Audio::Play(it.first, ship->Position(), SoundCategory::ENGINE);
-				}
-				if(ship->IsSteering() && !ship->SteeringEnginePoints().empty())
-				{
-					for(const auto &it : ship->Attributes().SteeringFlareSounds())
-						Audio::Play(it.first, ship->Position(), SoundCategory::ENGINE);
-				}
+				if(!timePaused)
+					PlayThrustSounds(ship.get(), true);
 			}
 			else
 				showFlagship = true;
@@ -1730,23 +1811,7 @@ void Engine::CalculateStep()
 	if(flagship && showFlagship)
 		flagship->Draw(draw[currentCalcBuffer], visuals);
 	if(!timePaused && flagship && showFlagship)
-	{
-		if(flagship->IsThrusting() && !flagship->EnginePoints().empty())
-		{
-			for(const auto &it : flagship->Attributes().FlareSounds())
-				Audio::Play(it.first, SoundCategory::ENGINE);
-		}
-		else if(flagship->IsReversing() && !flagship->ReverseEnginePoints().empty())
-		{
-			for(const auto &it : flagship->Attributes().ReverseFlareSounds())
-				Audio::Play(it.first, SoundCategory::ENGINE);
-		}
-		if(flagship->IsSteering() && !flagship->SteeringEnginePoints().empty())
-		{
-			for(const auto &it : flagship->Attributes().SteeringFlareSounds())
-				Audio::Play(it.first, SoundCategory::ENGINE);
-		}
-	}
+		PlayThrustSounds(flagship, false);
 	// Draw the projectiles.
 	for(const Projectile &projectile : projectiles)
 		batchDraw[currentCalcBuffer].Add(projectile, projectile.Clip());
@@ -1816,12 +1881,22 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
 		else if(jumpSounds.empty())
 			Audio::Play(Audio::Get(isJumping ? "jump drive" : "hyperdrive"), SoundCategory::JUMP);
 		else
-			for(const auto &sound : jumpSounds)
-				Audio::Play(sound.first, SoundCategory::JUMP);
+			for(const auto &sound : jumpSounds | views::keys)
+				Audio::Play(sound, SoundCategory::JUMP);
 		// Begin loading the sprites in the next system.
-		for(const StellarObject &object : flagship->GetTargetSystem()->Objects())
-			if(object.HasSprite())
-				SpriteLoadManager::LoadDeferred(asyncQueue, object.GetSprite());
+		for(const Sprite *sprite : flagship->GetTargetSystem()->WorldAssets())
+			SpriteLoadManager::LoadDeferred(sprite);
+	}
+	else if(flagship && flagship->IsLanding() && flagship->GetTargetStellar())
+	{
+		const Wormhole *wormhole = flagship->GetTargetStellar()->GetPlanet()->GetWormhole();
+		if(wormhole)
+		{
+			// Begin loading the sprites in the next system if the player is in the process of landing on a wormhole.
+			const System &targetSystem = wormhole->WormholeDestination(*playerSystem);
+			for(const Sprite *sprite : targetSystem.WorldAssets())
+				SpriteLoadManager::LoadDeferred(sprite);
+		}
 	}
 	// Check if the flagship just entered a new system.
 	if(flagship && playerSystem != flagship->GetSystem())
@@ -1979,8 +2054,8 @@ void Engine::MoveShip(const shared_ptr<Ship> &ship)
 			else if(jumpSounds.empty())
 				Audio::Play(Audio::Get(isJump ? "jump out" : "hyperdrive out"), position, SoundCategory::JUMP);
 			else
-				for(const auto &sound : jumpSounds)
-					Audio::Play(sound.first, position, SoundCategory::JUMP);
+				for(const auto &sound : jumpSounds | views::keys)
+					Audio::Play(sound, position, SoundCategory::JUMP);
 		}
 
 		// Did this ship just jump into the player's system?
@@ -1995,8 +2070,8 @@ void Engine::MoveShip(const shared_ptr<Ship> &ship)
 			else if(jumpSounds.empty())
 				Audio::Play(Audio::Get(isJump ? "jump in" : "hyperdrive in"), position, SoundCategory::JUMP);
 			else
-				for(const auto &sound : jumpSounds)
-					Audio::Play(sound.first, position, SoundCategory::JUMP);
+				for(const auto &sound : jumpSounds | views::keys)
+					Audio::Play(sound, position, SoundCategory::JUMP);
 		}
 	}
 
@@ -2057,24 +2132,29 @@ void Engine::SpawnFleets()
 	// Non-mission NPCs spawn at random intervals in neighboring systems,
 	// or coming from planets in the current one.
 	double fleetMultiplier = GameData::GetGamerules().FleetMultiplier();
-	if(!fleetMultiplier)
-		return;
-	for(const auto &fleet : player.GetSystem()->Fleets())
-		if(!Random::Int(fleet.Period() / fleetMultiplier) && fleet.CanTrigger())
+	if(fleetMultiplier)
+		for(const auto &fleet : player.GetSystem()->Fleets())
 		{
 			const Government *gov = fleet.Get()->GetGovernment();
-			if(!gov)
+			if(!gov || !fleet.CanTrigger())
 				continue;
-
+			// If take off protection is active, don't spawn this fleet if it's
+			// an enemy of the government being protected.
+			if(protectionGov && gov->IsEnemy(protectionGov))
+				continue;
+			// This must roll 0 in order for the fleet to spawn.
+			if(Random::Int(fleet.Period() / fleetMultiplier))
+				continue;
 			// Don't spawn a fleet if its allies in-system already far outnumber
 			// its enemies. This is to avoid having a system get mobbed with
 			// massive numbers of "reinforcements" during a battle.
 			int64_t enemyStrength = ai.EnemyStrength(gov);
 			if(enemyStrength && ai.AllyStrength(gov) > 2 * enemyStrength)
 				continue;
-
 			fleet.Get()->Enter(*player.GetSystem(), newShips);
 		}
+	if(protectionTime && --protectionTime <= 0)
+		protectionGov = nullptr;
 }
 
 
@@ -2088,8 +2168,8 @@ void Engine::SpawnPersons()
 	// Loop through all persons once to see if there are any who can enter
 	// this system.
 	int sum = 0;
-	for(const auto &it : GameData::Persons())
-		sum += it.second.Frequency(player.GetSystem());
+	for(const auto &person : GameData::Persons() | views::values)
+		sum += person.Frequency(player.GetSystem());
 	// Bail out if there are no eligible persons.
 	if(!sum)
 		return;
@@ -2097,9 +2177,8 @@ void Engine::SpawnPersons()
 	// Although an attempt to spawn a person is specified by a gamerule,
 	// that attempt can still fail due to an added weight for no person to spawn.
 	sum = Random::Int(sum + GameData::GetGamerules().NoPersonSpawnWeight());
-	for(const auto &it : GameData::Persons())
+	for(const auto &[name, person] : GameData::Persons())
 	{
-		const Person &person = it.second;
 		sum -= person.Frequency(player.GetSystem());
 		if(sum < 0)
 		{
@@ -2109,7 +2188,7 @@ void Engine::SpawnPersons()
 			{
 				ship->Recharge();
 				if(ship->GivenName().empty())
-					ship->SetGivenName(it.first);
+					ship->SetGivenName(name);
 				ship->SetGovernment(person.GetGovernment());
 				ship->SetPersonality(person.GetPersonality());
 				ship->SetHailPhrase(person.GetHail());
@@ -2155,7 +2234,7 @@ void Engine::GenerateWeather()
 
 
 // At random intervals, have one of the ships in the game send you a hail.
-void Engine::SendHails()
+void Engine::SendHails() const
 {
 	if(Random::Int(600) || player.IsDead() || ships.empty())
 		return;
@@ -2177,7 +2256,12 @@ void Engine::SendHails()
 	shared_ptr<const Ship> source = canSend[i];
 
 	// Generate a random hail message.
-	SendMessage(source, source->GetHail(player.GetSubstitutions()));
+	Substitutor substitutor(&player);
+	substitutor.Add("<npc>", source->GivenName());
+	substitutor.Add("<npc model>", source->DisplayModelName());
+	if(source->GetGovernment())
+		substitutor.Add("<government>", source->GetGovernment()->DisplayName());
+	SendMessage(source, source->GetHail());
 }
 
 
@@ -2195,6 +2279,8 @@ void Engine::HandleKeyboardInputs()
 	// Determine which new keys were pressed by the player.
 	Command oldHeld = keyHeld;
 	keyHeld.ReadKeyboard();
+	keyHeld |= queued;
+	queued.Clear();
 	Command keyDown = keyHeld.AndNot(oldHeld);
 
 	// Certain commands are always sent when the corresponding key is depressed.
@@ -2245,12 +2331,13 @@ void Engine::HandleKeyboardInputs()
 		else if(keyHeld.Has(Command::JUMP))
 			activeCommands |= Command::FLEET_JUMP;
 	}
-	else if(keyHeld.Has(Command::BACK) && flagship->Commands().Has(Command::STOP))
+	else if(keyHeld.Has(Command::BACK) && flagship->Commands().Has(Command::STOP)
+		&& flagship->Velocity().LengthSquared() > 1.)
 	{
-		// If the player previously sent a STOP command and hits the BACK key,
-		// maintain the STOP command. Since STOP is shift+BACK, releasing the shift
-		// key before releasing the BACK key after having sent a STOP command can
-		// cancel it, which likely isn't what the player wants.
+		// If the player previously sent a STOP command and hits the BACK key before the
+		// flagship has come to a stop, maintain the STOP command. Since STOP is shift+BACK,
+		// releasing the shift key before releasing the BACK key after having sent a STOP
+		// command can cancel it, which likely isn't what the player wants.
 		activeCommands |= Command::STOP;
 		activeCommands.Clear(Command::BACK);
 	}
@@ -2333,21 +2420,24 @@ void Engine::HandleMouseClicks()
 	double clickRange = 50.;
 	shared_ptr<Ship> clickTarget;
 	for(shared_ptr<Ship> &ship : ships)
-		if(ship->GetSystem() == playerSystem && &*ship != flagship && ship->IsTargetable())
+	{
+		if(ship->GetSystem() != playerSystem || !ship->IsTargetable())
+			continue;
+		if(!Preferences::Has(Preferences::CONTROL_FLAGSHIP_WITH_ORDERS) && ship.get() == flagship)
+			continue;
+		const Mask &mask = ship->GetMask(step);
+		double range = mask.Range(clickPoint - ship->Position(), ship->Facing());
+		if(range <= clickRange)
 		{
-			const Mask &mask = ship->GetMask(step);
-			double range = mask.Range(clickPoint - ship->Position(), ship->Facing());
-			if(range <= clickRange)
-			{
-				clickRange = range;
-				clickTarget = ship;
-				// If we've found an enemy within the click zone, favor
-				// targeting it rather than any other ship. Otherwise, keep
-				// checking for hits because another ship might be an enemy.
-				if(!range && ship->GetGovernment()->IsEnemy())
-					break;
-			}
+			clickRange = range;
+			clickTarget = ship;
+			// If we've found an enemy within the click zone, favor
+			// targeting it rather than any other ship. Otherwise, keep
+			// checking for hits because another ship might be an enemy.
+			if(!range && ship->GetGovernment()->IsEnemy())
+				break;
 		}
+	}
 
 	MouseButton secondaryMouseButton = isMouseTurningEnabled ? MouseButton::MIDDLE : MouseButton::RIGHT;
 	bool clickedAsteroid = false;
@@ -2372,9 +2462,10 @@ void Engine::HandleMouseClicks()
 			else
 			{
 				UI::PlaySound(UI::UISound::TARGET);
-				flagship->SetTargetShip(clickTarget);
+				flagship->SetTargetShip(clickTarget.get() == flagship ? nullptr : clickTarget);
 				if(clickTarget->IsYours())
 					player.SelectEscort(clickTarget.get(), hasShift);
+				ai.ClearFlagshipTargetOrders();
 			}
 		}
 	}
@@ -2394,6 +2485,7 @@ void Engine::HandleMouseClicks()
 				flagship->SetTargetAsteroid(minable);
 				if(mouseButton == secondaryMouseButton)
 					ai.IssueAsteroidTarget(minable);
+				ai.ClearFlagshipTargetOrders();
 			}
 		}
 	}
@@ -2411,6 +2503,7 @@ void Engine::HandleMouseClicks()
 		if(numClicks > 1)
 			flagship->SetTargetStellar(nullptr);
 		player.ClearSelectedEscorts();
+		ai.ClearFlagshipTargetOrders();
 	}
 }
 
@@ -2454,6 +2547,7 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 	// object. If the asteroid turns out to be closer than the ship, it
 	// shields the ship (unless the projectile has a blast radius).
 	vector<Collision> collisions;
+	const Ship *shooter = projectile.ParentShip().lock().get();
 	const Government *gov = projectile.GetGovernment();
 	const Weapon &weapon = projectile.GetWeapon();
 
@@ -2485,10 +2579,11 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 			shipCollisions.Circle(projectile.Position(), triggerRadius, inRadius);
 			for(const Body *body : inRadius)
 			{
+				// A ship can trigger a projectile if it was targeted or is an enemy of this projectile's government.
+				// Cloaked ships and ships that aren't valid for collisions unless directly targeted are skipped over.
 				const Ship *ship = static_cast<const Ship *>(body);
-				// Don't trigger off of carried ships that are disabled and not directly targeted.
 				if(body == projectile.Target() || ((!gov || gov->IsEnemy(body->GetGovernment()))
-						&& !ship->IsCloaked() && FighterHitHelper::IsValidTarget(ship)))
+					&& !ship->IsCloaked() && HitHelper::IsValid(*ship, shooter, &weapon)))
 				{
 					collisions.emplace_back(nullptr, CollisionType::EXPLOSION, 0.);
 					break;
@@ -2517,18 +2612,24 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 		Body *hit = collision.HitBody();
 		CollisionType collisionType = collision.GetCollisionType();
 		double range = collision.IntersectionRange();
+		bool targetedHit = (hit == projectile.Target());
+		bool alliedGov = hit && gov && !gov->IsEnemy(hit->GetGovernment());
+		bool isSafe = weapon.IsSafe();
 
 		shared_ptr<Ship> shipHit;
 		if(hit && collisionType == CollisionType::SHIP)
 			shipHit = static_cast<Ship *>(hit)->shared_from_this();
 
-		// Don't collide with carried ships that are disabled and not directly targeted.
-		if(shipHit && hit != projectile.Target()
-				&& !FighterHitHelper::IsValidTarget(shipHit.get()))
+		// If this collision was on an untargeted ship, ignore it if it has crossfire immunity.
+		if(shipHit && !targetedHit && !HitHelper::IsValid(*shipHit, shooter, &weapon))
 			continue;
 
 		// If the ship is cloaked, and phasing, then skip this ship (during this step).
 		if(shipHit && shipHit->Phases(projectile))
+			continue;
+
+		// Safe weapons are immune to friendly fire.
+		if(alliedGov && isSafe && !targetedHit)
 			continue;
 
 		// A collision has actually occurred, and the projectile should be informed
@@ -2545,7 +2646,6 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 			// Even friendly ships can be hit by the blast, unless it is a
 			// "safe" weapon.
 			Point hitPos = projectile.Position() + range * projectile.Velocity();
-			bool isSafe = weapon.IsSafe();
 			vector<Body *> blastCollisions;
 			blastCollisions.reserve(32);
 			shipCollisions.Circle(hitPos, blastRadius, blastCollisions);
@@ -2553,12 +2653,20 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 			{
 				Ship *ship = static_cast<Ship *>(body);
 				bool targeted = (projectile.Target() == ship);
+				bool directHit = (ship == hit);
+				bool isAllied = gov && !gov->IsEnemy(ship->GetGovernment());
 				// Phasing cloaked ship will have a chance to ignore the effects of the explosion.
-				if((isSafe && !targeted && gov && !gov->IsEnemy(ship->GetGovernment())) || ship->Phases(projectile))
+				if((isSafe && !targeted && isAllied) || ship->Phases(projectile))
 					continue;
 
+				Projectile::ImpactInfo useImpact = impact;
+				// A non-targeted direct hit on a friendly government can only occur if friendly fire is active.
+				// Scale the impact damage by the friendly fire damage multiplier.
+				if(isAllied && !targeted && directHit)
+					useImpact.scaling *= GameData::GetGamerules().FriendlyFireDamageMultiplier();
+
 				// Only directly targeted ships get provoked by blast weapons.
-				entityCollisions[ship].emplace_back(DamageProfile(*ship, impact, ship == hit), gov, targeted);
+				entityCollisions[ship].emplace_back(DamageProfile(*ship, useImpact, ship == hit), gov, targeted);
 			}
 			blastCollisions.clear();
 			asteroids.MinablesCollisionsCircle(hitPos, blastRadius, blastCollisions);
@@ -2572,8 +2680,14 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 		{
 			if(collisionType == CollisionType::SHIP)
 			{
+				Projectile::ImpactInfo useImpact = impact;
+				// A non-targeted direct hit on a friendly government can only occur if friendly fire is active.
+				// Scale the impact damage by the friendly fire damage multiplier.
+				if(alliedGov && !targetedHit)
+					useImpact.scaling *= GameData::GetGamerules().FriendlyFireDamageMultiplier();
+
 				auto ship = shipHit.get();
-				entityCollisions[ship].emplace_back(DamageProfile(*ship, impact), gov);
+				entityCollisions[ship].emplace_back(DamageProfile(*ship, useImpact), gov);
 			}
 			else if(collisionType == CollisionType::MINABLE)
 			{
@@ -2760,7 +2874,7 @@ void Engine::DoCollection(Flotsam &flotsam)
 	}
 
 	// Transfer cargo from the flotsam to the collector ship.
-	int amount = flotsam.TransferTo(collector);
+	int amount = flotsam.TransferTo(collector, player);
 
 	// If the collector is not one of the player's ships, we can bail out now.
 	if(!collector->IsYours())
@@ -3052,23 +3166,23 @@ void Engine::CreateStatusOverlays()
 
 
 
-void Engine::EmplaceStatusOverlay(const shared_ptr<Ship> &it, Preferences::OverlayState overlaySetting,
+void Engine::EmplaceStatusOverlay(const shared_ptr<Ship> &ship, Preferences::OverlayState overlaySetting,
 	Status::Type type, double cloak)
 {
 	if(overlaySetting == Preferences::OverlayState::OFF)
 		return;
 
-	if(overlaySetting == Preferences::OverlayState::DAMAGED && !it->IsDamaged())
+	if(overlaySetting == Preferences::OverlayState::DAMAGED && !ship->IsDamaged())
 		return;
 
-	double width = min(it->Width(), it->Height());
+	double width = min(ship->Width(), ship->Height());
 	float alpha = 1.f;
 	if(overlaySetting == Preferences::OverlayState::ON_HIT)
 	{
 		// The number of frames left where we start fading the overlay.
 		static constexpr int FADE_STEPS = 10;
 
-		const int t = it->DamageOverlayTimer();
+		const int t = ship->DamageOverlayTimer();
 		if(t >= FADE_STEPS)
 			alpha = 1.f;
 		else if(t > 0)
@@ -3077,9 +3191,9 @@ void Engine::EmplaceStatusOverlay(const shared_ptr<Ship> &it, Preferences::Overl
 			alpha = 0.f;
 	}
 
-	if(it->IsYours())
+	if(ship->IsYours())
 		cloak *= 0.6;
 
-	statuses.emplace_back(it->Position() - camera.Center(), it->ShieldFraction(), it->HullFraction(),
-		min(it->HullFraction(), it->DisabledHullFraction()), max(20., width * .5), type, alpha * (1. - cloak));
+	statuses.emplace_back(ship->Position() - camera.Center(), ship->ShieldFraction(), ship->HullFraction(),
+		min(ship->HullFraction(), ship->DisabledHullFraction()), max(20., width * .5), type, alpha * (1. - cloak));
 }

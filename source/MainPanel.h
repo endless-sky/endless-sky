@@ -35,13 +35,15 @@ class MainPanel : public Panel {
 public:
 	explicit MainPanel(PlayerInfo &player);
 
+	virtual void SetUI(UI *ui) override;
+
 	virtual void Step() override;
 	virtual void Draw() override;
 
 	// The planet panel calls this when it closes.
 	void OnCallback();
 	// The hail panel calls this when it closes.
-	void OnBribeCallback(const Government *bribed);
+	void OnBribeCallback(const Government *bribed, std::shared_ptr<Ship> &ship);
 
 	// The main panel allows fast-forward.
 	bool AllowsFastForward() const noexcept final;
@@ -60,20 +62,24 @@ protected:
 
 
 private:
-	void ShowScanDialog(const ShipEvent &event);
+	void ShowScanDialog(const ShipEvent &event) const;
 	bool ShowHailPanel();
 	bool ShowHelp(bool force);
-	void StepEvents(bool &isActive);
+	void StepEvents();
 
 
 private:
 	PlayerInfo &player;
 
 	Engine engine;
+	bool isActive;
 
 	// These are the pending ShipEvents that have yet to be processed.
 	std::list<ShipEvent> eventQueue;
 	bool handledFront = false;
+	// If a ShipEvent::JUMP was sent by the player's flagship,
+	// check if new mission NPCs should spawn.
+	bool checkSpawns = false;
 
 	Command show;
 

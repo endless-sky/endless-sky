@@ -15,10 +15,11 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "Dictionary.h"
+#include "data_structures/Dictionary.h"
 #include "Drawable.h"
 #include "Paragraphs.h"
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -44,15 +45,19 @@ class Weapon;
 // or the sprite or sound to be used for an engine flare.
 class Outfit {
 public:
-	// These are all the possible category strings for outfits.
-	static const std::vector<std::string> CATEGORIES;
-
 	static constexpr double DEFAULT_HYPERDRIVE_COST = 100.;
 	static constexpr double DEFAULT_SCRAM_DRIVE_COST = 150.;
 	static constexpr double DEFAULT_JUMP_DRIVE_COST = 200.;
 
 
 public:
+	// Get the list of boolean attributes.
+	static const std::map<std::string, std::string> &BooleanAttributes();
+
+	// Get the lists of attributes related to shield and hull generation.
+	static const std::set<std::string> &ShieldGenAttributes();
+	static const std::set<std::string> &HullGenAttributes();
+
 	// Get the limit to how low an attribute is allowed to go on a ship when installing outfits.
 	// An empty optional means that there is no lower limit.
 	static std::optional<double> LowerLimit(const std::string &attribute, bool isAutomaton);
@@ -165,6 +170,8 @@ public:
 	// Get this outfit's scan sounds, if any.
 	const std::map<const Sound *, int> &CargoScanSounds() const;
 	const std::map<const Sound *, int> &OutfitScanSounds() const;
+	const std::map<const Effect *, int> &ShipExplosions() const;
+	const std::map<const Effect *, int> &ShipFinalExplosions() const;
 	// Get the sprite this outfit uses when dumped into space.
 	const Sprite *FlotsamSprite() const;
 
@@ -220,6 +227,8 @@ private:
 	std::map<const Sound *, int> jumpOutSounds;
 	std::map<const Sound *, int> cargoScanSounds;
 	std::map<const Sound *, int> outfitScanSounds;
+	std::map<const Effect *, int> shipExplosions;
+	std::map<const Effect *, int> shipFinalExplosions;
 	const Sprite *flotsamSprite = nullptr;
 };
 

@@ -15,7 +15,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "MenuPanel.h"
 
+#include "Announcement.h"
 #include "audio/Audio.h"
+#include "BookPanel.h"
 #include "Command.h"
 #include "Files.h"
 #include "text/Font.h"
@@ -34,7 +36,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Point.h"
 #include "PreferencesPanel.h"
 #include "SavedGame.h"
-#include "Ship.h"
 #include "shader/StarField.h"
 #include "StartConditionsPanel.h"
 #include "System.h"
@@ -49,7 +50,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 using namespace std;
 
 namespace {
-	const int SCROLL_MOD = 2;
+	constexpr int SCROLL_MOD = 2;
 	int scrollSpeed = 1;
 	bool showCreditsWarning = true;
 }
@@ -78,7 +79,7 @@ MenuPanel::MenuPanel(PlayerInfo &player, UI &gamePanels)
 	}
 	else if(showCreditsWarning)
 	{
-		Logger::Log("Interface \"main menu\" does not contain a box for \"credits\".", Logger::Level::WARNING);
+		Logger::Log(R"(Interface "main menu" does not contain a box for "credits".)", Logger::Level::WARNING);
 		showCreditsWarning = false;
 	}
 
@@ -98,6 +99,20 @@ MenuPanel::MenuPanel(PlayerInfo &player, UI &gamePanels)
 	yAmplitude = mainMenuUi->GetValue("y amplitude");
 	returnPos = GameData::GetBackgroundPosition();
 	GameData::SetBackgroundPosition(Point());
+
+	// Look for any popup announcements.
+	if(Preferences::Has(Preferences::ANNOUNCEMENT_POPUPS))
+	{
+		ConditionsStore &globalConditions = GameData::GlobalConditions();
+		for(const auto &[name, announcement] : GameData::Announcements())
+		{
+			optional<int> popupPriority = announcement.PopupPriority();
+			if(!popupPriority.has_value() || !announcement.CanDisplay() || globalConditions["announcement: " + name])
+				continue;
+			if(!popup || popup->PopupPriority() < popupPriority)
+				popup = &announcement;
+		}
+	}
 
 	// When the player is in the menu, pause the game sounds.
 	Audio::Pause();
@@ -122,12 +137,17 @@ void MenuPanel::Step()
 	}
 	else
 		GameData::StepBackground(Point());
+	if(popup)
+	{
+		GetUI().Push(new BookPanel(popup));
+		popup = nullptr;
+	}
 	if(GetUI().IsTop(this) && !scrollingPaused)
 	{
 		scroll += scrollSpeed;
 		if(scroll < 0)
-			scroll = (20 * static_cast<long long int>(credits.size()) + 299) * SCROLL_MOD;
-		if(scroll >= (20 * static_cast<long long int>(credits.size()) + 300) * SCROLL_MOD)
+			scroll = (20 * static_cast<int>(credits.size()) + 299) * SCROLL_MOD;
+		if(scroll >= (20 * static_cast<int>(credits.size()) + 300) * SCROLL_MOD)
 			scroll = 0;
 	}
 }
@@ -222,6 +242,8 @@ bool MenuPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		GetUI().Quit();
 		return true;
 	}
+	else if(key == 'a')
+		GetUI().Push(new BookPanel());
 	else if(key == ' ')
 		scrollingPaused = !scrollingPaused;
 	else if(key == SDLK_DOWN)

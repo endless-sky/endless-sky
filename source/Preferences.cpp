@@ -29,6 +29,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameWindow.h"
 #include "Interface.h"
 #include "Logger.h"
+#include "Paragraphs.h"
 #include "Screen.h"
 #include "Setting.h"
 #include "UI.h"
@@ -146,6 +147,7 @@ namespace {
 const string Preferences::ALERT_INDICATOR = "alert indicator";
 const string Preferences::AMMO_REFILL = "Ammo refill";
 const string Preferences::ANIMATE_MENU_BACKGROUND = "Animate main menu background";
+const string Preferences::ANNOUNCEMENT_POPUPS = "Announcement popups";
 const string Preferences::ASTEROID_TARGETING = "Target asteroid based on";
 const string Preferences::AUTO_AIM = "Automatic aiming";
 const string Preferences::AUTO_FIRE = "Automatic firing";
@@ -153,13 +155,14 @@ const string Preferences::AUTO_UNPARK_FLAGSHIP = "Automatically unpark flagship"
 const string Preferences::BLOCK_SCREEN_SAVER = "Block screen saver";
 const string Preferences::BOARDING_TARGET_PRIORITY = "boarding target";
 const string Preferences::CAMERA_ACCELERATION = "camera acceleration";
+const string Preferences::CONTROL_FLAGSHIP_WITH_ORDERS = "control flagship with orders";
 const string Preferences::DAMAGED_FIGHTERS_RETREAT = "Damaged fighters retreat";
 const string Preferences::DATE_FORMAT = "date format";
-const string Preferences::DEFER_LOADING_IMAGES = "Defer loading images";
 const string Preferences::DESTINATION_NOTIFICATION = "notification settings";
 const string Preferences::DRAW_BACKGROUND_HAZE = "Draw background haze";
 const string Preferences::DRAW_STARFIELD = "Draw starfield";
 const string Preferences::ESCORT_AMMO_USAGE = "Escort ammo usage";
+const string Preferences::ESCORT_REGENERATING_AMMO_USAGE = "Regenerating ammo usage";
 const string Preferences::EXTENDED_JUMP_EFFECTS = "Extended jump effects";
 const string Preferences::FF_CAPSLOCK_SYNC = "Sync FF to CapsLock";
 const string Preferences::FIGHTERS_REPAIR_IN = "Repair fighters in";
@@ -178,6 +181,7 @@ const string Preferences::HUD_TURRET_OVERLAY = "Turret overlays";
 const string Preferences::HUD_PLANET_LABELS = "Show planet labels";
 const string Preferences::INTERRUPT_FAST_FORWARD = "Interrupt fast-forward";
 const string Preferences::LANDING_ZOOM = "Landing zoom";
+const string Preferences::LEVELS_OF_DETAIL = "Levels of detail";
 const string Preferences::MAP_DEADLINE_BLINK_BY_DISTANCE = "Deadline blink by distance";
 const string Preferences::MAP_HIDE_UNEXPLORED = "Hide unexplored map regions";
 const string Preferences::MAP_SHOW_ESCORTS = "Show escort systems on map";
@@ -233,31 +237,34 @@ void Preferences::Init()
 	unrecognized.clear();
 
 	// Define allowable and default values for all settings.
-	settings[ALERT_INDICATOR] = Setting::List("Alert indicator", 3, {"off", "audio", "visual", "both"});
-	settings[AMMO_REFILL] = Setting::List("Auto refill ammo", 1, {"never", "ask", "when free", "always"});
+	settings[ALERT_INDICATOR] = Setting::List("Alert indicator", {"off", "audio", "visual", "both"}, 3);
+	settings[AMMO_REFILL] = Setting::List("Auto refill ammo", {"never", "ask", "when free", "always"}, 1);
 	settings[ANIMATE_MENU_BACKGROUND] = Setting::OnOff("Animate main menu background", true);
-	settings[ASTEROID_TARGETING] = Setting::List("Asteroid targeting", 0,
-		{"proximity", "expected value", "quality"}, true);
-	settings[AUTO_AIM] = Setting::List("Automatic aiming", 2, {"off", "always on", "when firing"});
-	settings[AUTO_FIRE] = Setting::List("Automatic firing", 0, {"off", "on", "guns only", "turrets only"});
+	settings[ANNOUNCEMENT_POPUPS] = Setting::OnOff("Announcement popups", true);
+	settings[ASTEROID_TARGETING] = Setting::List("Asteroid targeting", {"proximity", "expected value", "quality"}, 0,
+		true);
+	settings[AUTO_AIM] = Setting::List("Automatic aiming", {"off", "always on", "when firing"}, 2);
+	settings[AUTO_FIRE] = Setting::List("Automatic firing", {"off", "on", "guns only", "turrets only"}, 0);
 	settings[AUTO_UNPARK_FLAGSHIP] = Setting::OnOff("Automatically unpark flagship", false);
 
 	settings[BLOCK_SCREEN_SAVER] = Setting::OnOff("Block screen saver", false);
 	settings[BLOCK_SCREEN_SAVER].SetOnToggleFunc([](UI *) -> void { GameWindow::ToggleBlockScreenSaver(); });
 
-	settings[BOARDING_TARGET_PRIORITY] = Setting::List("Boarding target priority", 0,
-		{"proximity", "value", "mixed"}, true);
-	settings[CAMERA_ACCELERATION] = Setting::List("Camera acceleration", 0, {"off", "on", "reversed"});
+	settings[BOARDING_TARGET_PRIORITY] = Setting::List("Boarding target priority", {"proximity", "value", "mixed"}, 0,
+		true);
+	settings[CAMERA_ACCELERATION] = Setting::List("Camera acceleration", {"off", "on", "reversed"}, 0);
+	settings[CONTROL_FLAGSHIP_WITH_ORDERS] = Setting::OnOff("Control ship with orders", false);
 	settings[DAMAGED_FIGHTERS_RETREAT] = Setting::OnOff("Damaged fighters retreat", true);
-	settings[DATE_FORMAT] = Setting::List("Date format", 0, {"dd/mm/yyyy", "mm/dd/yyyy", "yyyy-mm-dd"}, true);
-	settings[DEFER_LOADING_IMAGES] = Setting::OnOff("Defer loading images", false);
-	settings[DESTINATION_NOTIFICATION] = Setting::List("Notify on destination", 1, {"off", "message", "both"});
+	settings[DATE_FORMAT] = Setting::List("Date format", {"dd/mm/yyyy", "mm/dd/yyyy", "yyyy-mm-dd"}, 0, true);
+	settings[DESTINATION_NOTIFICATION] = Setting::List("Notify on destination", {"off", "message", "both"}, 1);
 	settings[DRAW_BACKGROUND_HAZE] = Setting::OnOff("Draw background haze", true);
 	settings[DRAW_STARFIELD] = Setting::OnOff("Draw starfield", true);
-	settings[ESCORT_AMMO_USAGE] = Setting::List("Escorts expend ammo", 1, {"never", "frugally", "always"});
+	settings[ESCORT_AMMO_USAGE] = Setting::List("Escorts expend ammo", {"never", "frugally", "always"}, 1);
+	settings[ESCORT_REGENERATING_AMMO_USAGE] = Setting::List("   Regenerating ammo",
+		{"default", "obey never", "freely"}, 0);
 
-	settings[EXTENDED_JUMP_EFFECTS] = Setting::List("Extended jump effects", 0, {"off", "medium", "heavy"});
-	settings[FF_CAPSLOCK_SYNC] = Setting::List("Sync FF to CapsLock", 0, {"default", "never", "always"}, true);
+	settings[EXTENDED_JUMP_EFFECTS] = Setting::List("Extended jump effects", {"off", "medium", "heavy"}, 0);
+	settings[FF_CAPSLOCK_SYNC] = Setting::List("Sync FF to CapsLock", {"default", "never", "always"}, 0, true);
 	settings[FF_CAPSLOCK_SYNC].SetDisplayFunc([]() -> pair<string, bool> {
 		const FastForwardCapsLockSync sync = GetFastForwardCapsLockSync();
 		bool isOn = sync == FastForwardCapsLockSync::ALWAYS
@@ -265,18 +272,18 @@ void Preferences::Init()
 		return make_pair(settings[FF_CAPSLOCK_SYNC].Option(), isOn);
 	});
 
-	settings[FIGHTERS_REPAIR_IN] = Setting::List("Repair fighters in", 1, {"series", "parallel"}, true);
+	settings[FIGHTERS_REPAIR_IN] = Setting::List("Repair fighters in", {"series", "parallel"}, 1, true);
 	settings[FIGHTERS_TRANSFER_CARGO] = Setting::OnOff("Fighters transfer cargo", false);
 	settings[FIXED_STARFIELD_ZOOM] = Setting::OnOff("Fixed starfield zoom", false);
-	settings[FLAGSHIP_SPACE_PRIORITY] = Setting::List("Prioritize flagship use", 1,
-		{"none", "passengers", "cargo", "both"});
-	settings[FLOTSAM_COLLECTION] = Setting::List("Flotsam collection", 1,
-		{"off", "on", "flagship only", "escorts only"});
+	settings[FLAGSHIP_SPACE_PRIORITY] = Setting::List("Prioritize flagship use",
+		{"none", "passengers", "cargo", "both"}, 1);
+	settings[FLOTSAM_COLLECTION] = Setting::List("Flotsam collection", {"off", "on", "flagship only", "escorts only"},
+		1);
 
-	settings[FONT_SIZE] = Setting::List("UI font size", 0, {"14", "18"}, true);
+	settings[FONT_SIZE] = Setting::List("UI font size", {"14", "18"}, 0, true);
 	settings[FONT_SIZE].SetOnToggleFunc([](UI *) -> void { CustomEvents::SendAdjustText(); });
 
-	settings[FULLSCREEN] = Setting::List("Screen mode", 1, {"windowed", "fullscreen"}, true);
+	settings[FULLSCREEN] = Setting::List("Screen mode", {"windowed", "fullscreen"}, 1, true);
 	settings[FULLSCREEN].SetToggleFunc([](int, UI *) -> int {
 		GameWindow::ToggleFullscreen();
 		return GameWindow::IsFullscreen();
@@ -287,42 +294,42 @@ void Preferences::Init()
 	settings[HUD_EXTRA_STATUS_MSGS] = Setting::OnOff("Extra fleet status messages", true);
 	settings[HUD_MISSILE_OVERLAY] = Setting::OnOff("Show missile overlays", false);
 	settings[HUD_ROTATE_FLAGSHIP] = Setting::OnOff("Rotate flagship in HUD", false);
-	settings[HUD_TURRET_OVERLAY] = Setting::List("Turret overlays", 2, {"off", "always on", "blindspots only"});
+	settings[HUD_TURRET_OVERLAY] = Setting::List("Turret overlays", {"off", "always on", "blindspots only"}, 2);
 	settings[HUD_PLANET_LABELS] = Setting::OnOff("Show planet labels", true);
 	settings[INTERRUPT_FAST_FORWARD] = Setting::OnOff("Interrupt fast-forward", false);
 	settings[LANDING_ZOOM] = Setting::OnOff("Landing zoom", false);
+	settings[LEVELS_OF_DETAIL] = Setting::List("Levels of detail", {"1", "2"}, 0, true);
 	settings[MAP_DEADLINE_BLINK_BY_DISTANCE] = Setting::OnOff("Deadline blink by distance", true);
 	settings[MAP_HIDE_UNEXPLORED] = Setting::OnOff("Hide unexplored map regions", true);
 	settings[MAP_SHOW_ESCORTS] = Setting::OnOff("Show escort systems on map", true);
 	settings[MAP_SHOW_OUTFITS] = Setting::OnOff("Show stored outfits on map", true);
 	settings[MAP_PARENTHESIZE_PROFIT] = Setting::OnOff("Parenthesize trade profits", false);
-	settings[MINIMAP_DISPLAY] = Setting::List("Show mini-map", 1, {"off", "when jumping", "always on"});
+	settings[MINIMAP_DISPLAY] = Setting::List("Show mini-map", {"off", "when jumping", "always on"}, 1);
 	settings[MOTION_BLUR] = Setting::OnOff("Render motion blur", true);
 	settings[MOUSE_CONTROL_FLAGSHIP] = Setting::OnOff("Control ship with mouse", false);
 	settings[MOUSE_CONTROL_TURRETS] = Setting::OnOff("Aim turrets with mouse", false);
-	settings[PARALLAX] = Setting::List("Parallax background", 2, {"off", "fancy", "fast"});
+	settings[PARALLAX] = Setting::List("Parallax background", {"off", "fancy", "fast"}, 2);
 	// "Previous saves" is unique and not rendered in PreferencesPanel, and so it doesn't need a Setting.
 
 	settings[REACTIVATE_HELP] = Setting::Unique("Reactivate first-time help");
 	settings[REACTIVATE_HELP].SetDisplayFunc([]() -> pair<string, bool> {
 		// Check how many help messages have been displayed.
-		const map<string, string> &help = GameData::HelpTemplates();
 		int shown = 0;
 		int total = 0;
-		for(const auto &it : help)
+		for(const auto &helpName : GameData::HelpTemplates() | views::keys)
 		{
 			// Don't count certain special help messages that are always
 			// active for new players.
 			bool special = false;
 			const string SPECIAL_HELP[] = {"basics", "lost"};
 			for(const string &str : SPECIAL_HELP)
-				if(it.first.find(str) == 0)
+				if(helpName.find(str) == 0)
 					special = true;
 
 			if(!special)
 			{
 				++total;
-				shown += Preferences::HelpShown("help: " + it.first);
+				shown += Preferences::HelpShown("help: " + helpName);
 			}
 		}
 
@@ -335,7 +342,7 @@ void Preferences::Init()
 			SetHelp("help: " + it.first, false);
 	});
 
-	settings[REDUCE_LARGE_GRAPHICS] = Setting::List("Reduce large graphics", 0, {"off", "largest only", "all"});
+	settings[REDUCE_LARGE_GRAPHICS] = Setting::List("Reduce large graphics", {"off", "largest only", "all"}, 0);
 	settings[REHIRE_LOST_CREW] = Setting::OnOff("Rehire extra crew when lost", false);
 	settings[SAVE_MSG_LOGS] = Setting::OnOff("Save message log", false);
 
@@ -358,12 +365,15 @@ void Preferences::Init()
 			speed = min(60, speed + 10);
 		SetScrollSpeed(speed);
 	});
+	settings[SCROLL_SPEED].SetResetPrefFunc([]() -> void {
+		SetScrollSpeed(60);
+	});
 
 	settings[SCREEN_MAXIMIZED] = Setting::OnOff("Screen maximized", false);
-	settings[SHIP_HIGHLIGHTS] = Setting::List("Highlight ships", 0, {"off", "flagship", "owned ships", "all"});
-	settings[SHIP_OUTLINES_CLOAKED] = Setting::List("Cloaked ship outlines", 1, {"fast", "fancy"}, true);
-	settings[SHIP_OUTLINES_HUD] = Setting::List("Ship outlines in HUD", 1, {"fast", "fancy"}, true);
-	settings[SHIP_OUTLINES_SHOP] = Setting::List("Ship outlines in shops", 1, {"fast", "fancy"}, true);
+	settings[SHIP_HIGHLIGHTS] = Setting::List("Highlight ships", {"off", "flagship", "owned ships", "all"}, 0);
+	settings[SHIP_OUTLINES_CLOAKED] = Setting::List("Cloaked ship outlines", {"fast", "fancy"}, 1, true);
+	settings[SHIP_OUTLINES_HUD] = Setting::List("Ship outlines in HUD", {"fast", "fancy"}, 1, true);
+	settings[SHIP_OUTLINES_SHOP] = Setting::List("Ship outlines in shops", {"fast", "fancy"}, 1, true);
 	settings[SHOW_HYPERSPACE_FLASH] = Setting::OnOff("Show hyperspace flash", false);
 	settings[SHOW_PERFORMANCE_METRICS] = Setting::OnOff("Show CPU / GPU load", false);
 
@@ -376,6 +386,11 @@ void Preferences::Init()
 	settings[STATUS_OVERLAYS_ALL].SetOnToggleFunc([](UI *) -> void {
 		Preferences::CycleStatusOverlays(Preferences::OverlayType::ALL);
 	});
+	settings[STATUS_OVERLAYS_ALL].SetResetPrefFunc([]() -> void {
+		// The reset behavior is shared across all status overlays.
+		while(Preferences::StatusOverlaysState(OverlayType::ALL) != OverlayState::OFF)
+			Preferences::CycleStatusOverlays(OverlayType::ALL);
+	});
 
 	settings[STATUS_OVERLAYS_FLAGSHIP] = Setting::Unique("   Show flagship overlay");
 	settings[STATUS_OVERLAYS_FLAGSHIP].SetDisplayFunc([]() -> pair<string, bool> {
@@ -385,6 +400,11 @@ void Preferences::Init()
 	});
 	settings[STATUS_OVERLAYS_FLAGSHIP].SetOnToggleFunc([](UI *ui) -> void {
 		Preferences::CycleStatusOverlays(Preferences::OverlayType::FLAGSHIP);
+	});
+	settings[STATUS_OVERLAYS_FLAGSHIP].SetResetPrefFunc([]() -> void {
+		// The reset behavior is shared across all status overlays.
+		while(Preferences::StatusOverlaysState(OverlayType::ALL) != OverlayState::OFF)
+			Preferences::CycleStatusOverlays(OverlayType::ALL);
 	});
 
 	settings[STATUS_OVERLAYS_ESCORT] = Setting::Unique("   Show escort overlays");
@@ -396,6 +416,11 @@ void Preferences::Init()
 	settings[STATUS_OVERLAYS_ESCORT].SetOnToggleFunc([](UI *) -> void {
 		Preferences::CycleStatusOverlays(Preferences::OverlayType::ESCORT);
 	});
+	settings[STATUS_OVERLAYS_ESCORT].SetResetPrefFunc([]() -> void {
+		// The reset behavior is shared across all status overlays.
+		while(Preferences::StatusOverlaysState(OverlayType::ALL) != OverlayState::OFF)
+			Preferences::CycleStatusOverlays(OverlayType::ALL);
+	});
 
 	settings[STATUS_OVERLAYS_ENEMY] = Setting::Unique("   Show enemy overlays");
 	settings[STATUS_OVERLAYS_ENEMY].SetDisplayFunc([]() -> pair<string, bool> {
@@ -405,6 +430,11 @@ void Preferences::Init()
 	});
 	settings[STATUS_OVERLAYS_ENEMY].SetOnToggleFunc([](UI *) -> void {
 		Preferences::CycleStatusOverlays(Preferences::OverlayType::ENEMY);
+	});
+	settings[STATUS_OVERLAYS_ENEMY].SetResetPrefFunc([]() -> void {
+		// The reset behavior is shared across all status overlays.
+		while(Preferences::StatusOverlaysState(OverlayType::ALL) != OverlayState::OFF)
+			Preferences::CycleStatusOverlays(OverlayType::ALL);
 	});
 
 	settings[STATUS_OVERLAYS_NEUTRAL] = Setting::Unique("   Show neutral overlays");
@@ -416,11 +446,16 @@ void Preferences::Init()
 	settings[STATUS_OVERLAYS_NEUTRAL].SetOnToggleFunc([](UI *) -> void {
 		Preferences::CycleStatusOverlays(Preferences::OverlayType::NEUTRAL);
 	});
+	settings[STATUS_OVERLAYS_NEUTRAL].SetResetPrefFunc([]() -> void {
+		// The reset behavior is shared across all status overlays.
+		while(Preferences::StatusOverlaysState(OverlayType::ALL) != OverlayState::OFF)
+			Preferences::CycleStatusOverlays(OverlayType::ALL);
+	});
 
-	settings[TEXT_ALIGNMENT] = Setting::List("Text alignment", 3, {"left", "center", "right", "justified"}, true);
+	settings[TEXT_ALIGNMENT] = Setting::List("Text alignment", {"left", "center", "right", "justified"}, 3, true);
 	settings[TEXT_ALIGNMENT].SetOnToggleFunc([](UI *) -> void { CustomEvents::SendAdjustText(); });
 
-	settings[TEXTURE_FILTERING] = Setting::List("Texture filtering", 1, {"nearest", "linear"}, true);
+	settings[TEXTURE_FILTERING] = Setting::List("Texture filtering", {"nearest", "linear"}, 1, true);
 
 	settings[TOOLTIP_ACTIVATION_TIME] = Setting::Unique("Tooltip activation time");
 	settings[TOOLTIP_ACTIVATION_TIME].SetDisplayFunc([]() -> pair<string, bool> {
@@ -442,15 +477,19 @@ void Preferences::Init()
 		SetTooltipActivation(steps);
 		CustomEvents::SendTooltipUpdate();
 	});
+	settings[TOOLTIP_ACTIVATION_TIME].SetResetPrefFunc([]() -> void {
+		SetTooltipActivation(60);
+		CustomEvents::SendTooltipUpdate();
+	});
 
-	settings[TRIBUTE_CONFIRMATION] = Setting::List("Tribute confirmation", 1, {"off", "friendly only", "always"});
+	settings[TRIBUTE_CONFIRMATION] = Setting::List("Tribute confirmation", {"off", "friendly only", "always"}, 1);
 	settings[TRADE_SELL_OUTFITS_WITHOUT_SHOP] = Setting::OnOff("Sell outfits without outfitter", true);
 	settings[TRADE_CONFIRM_MINABLES] = Setting::OnOff("Confirm selling minables", true);
 	settings[TRADE_CONFIRM_OUTFITS] = Setting::OnOff("Confirm selling outfits", true);
-	settings[TURRETS_FOCUS_FIRE] = Setting::List("Turret tracking", 1, {"opportunistic", "focused"}, true);
+	settings[TURRETS_FOCUS_FIRE] = Setting::List("Turret tracking", {"opportunistic", "focused"}, 1, true);
 	settings[UNDERLINE_SHORTCUTS] = Setting::OnOff("Always underline shortcuts", false);
 
-	settings[VSYNC] = Setting::List("VSync", 1, {"off", "on", "adaptive"});
+	settings[VSYNC] = Setting::List("VSync", {"off", "on", "adaptive"}, 1);
 	settings[VSYNC].SetToggleFunc([](int originalIndex, UI *ui) -> int {
 		Setting &vsyncSetting = settings[VSYNC];
 		int targetIndex = vsyncSetting.CycleIndex();
@@ -519,6 +558,17 @@ void Preferences::Init()
 		point += .5 * Point(Screen::RawWidth(), Screen::RawHeight());
 		SDL_WarpMouseInWindow(nullptr, point.X(), point.Y());
 	});
+	settings[ZOOM_FACTOR_MAIN].SetResetPrefFunc([]() -> void {
+		// Get the mouse location prior to updating the zoom.
+		Point mouse = UI::GetMouse();
+
+		Screen::SetZoom(100);
+
+		// Convert the old UI mouse coordinates to raw window coordinates at the new zoom level.
+		Point point = mouse * Screen::Zoom() / 100.;
+		point += .5 * Point(Screen::RawWidth(), Screen::RawHeight());
+		SDL_WarpMouseInWindow(nullptr, point.X(), point.Y());
+	});
 
 	settings[ZOOM_FACTOR_VIEW] = Setting::Unique("View zoom factor");
 	settings[ZOOM_FACTOR_VIEW].SetDisplayFunc([]() -> pair<string, bool> {
@@ -536,16 +586,19 @@ void Preferences::Init()
 		else
 			ZoomViewIn();
 	});
+	settings[ZOOM_FACTOR_VIEW].SetResetPrefFunc([]() -> void {
+		zoomIndex = 4;
+	});
 
 #ifdef _WIN32
-	settings[TITLE_BAR_THEME] = Setting::List("Title bar theme", 0, {"system default", "light", "dark"});
+	settings[TITLE_BAR_THEME] = Setting::List("Title bar theme", {"system default", "light", "dark"}, 0);
 	settings[TITLE_BAR_THEME].SetDisplayFunc([]() -> pair<string, bool> {
 		bool isOn = WinVersion::SupportsDarkTheme();
 		return make_pair(isOn ? settings[TITLE_BAR_THEME].Option() : "N/A", isOn);
 	});
 	settings[TITLE_BAR_THEME].SetOnToggleFunc([](UI *) -> void { GameWindow::UpdateTitleBarTheme(); });
 
-	settings[WINDOW_ROUNDING] = Setting::List("Window rounding", 0, {"system default", "off", "large", "small"});
+	settings[WINDOW_ROUNDING] = Setting::List("Window rounding", {"system default", "off", "large", "small"}, 0);
 	settings[WINDOW_ROUNDING].SetDisplayFunc([]() -> pair<string, bool> {
 		bool isOn = WinVersion::SupportsWindowRounding();
 		return make_pair(isOn ? settings[TITLE_BAR_THEME].Option() : "N/A", isOn);
@@ -745,6 +798,15 @@ void Preferences::Set(const string &name, bool on)
 
 
 
+void Preferences::Reset(const string &name)
+{
+	auto it = settings.find(name);
+	if(it != settings.end())
+		it->second.ResetPref();
+}
+
+
+
 int Preferences::Toggle(const string &name, UI *ui)
 {
 	auto it = settings.find(name);
@@ -800,6 +862,13 @@ void Preferences::SetHelp(const string &name, bool shown)
 Preferences::EscortAmmoUsage Preferences::AmmoUsage()
 {
 	return static_cast<EscortAmmoUsage>(settings[ESCORT_AMMO_USAGE].Index());
+}
+
+
+
+Preferences::EscortRegeneratingAmmoUsage Preferences::RegeneratingAmmoUsage()
+{
+	return static_cast<EscortRegeneratingAmmoUsage>(settings[ESCORT_REGENERATING_AMMO_USAGE].Index());
 }
 
 

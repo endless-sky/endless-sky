@@ -40,10 +40,10 @@ namespace {
 	const string HEADING[6] = {"Type", "Principal", "Interest", "Term", "Payment", ""};
 	// X coordinates of the columns of the table.
 	const int COLUMN[5] = {20, 130, 210, 280, 330};
-	const int EXTRA_X = 410;
+	constexpr int EXTRA_X = 410;
 
 	// Maximum number of rows of mortgages, etc. to draw.
-	const int MAX_ROWS = 8;
+	constexpr int MAX_ROWS = 8;
 }
 
 
@@ -62,7 +62,7 @@ BankPanel::BankPanel(PlayerInfo &player)
 // This is called each frame when the bank is active.
 void BankPanel::Step()
 {
-	DoHelp("bank");
+	DoHelp("bank", player);
 }
 
 
@@ -71,7 +71,7 @@ void BankPanel::Step()
 void BankPanel::Draw()
 {
 	// Draw the "Pay All" button.
-	const Interface *bankUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "bank (small screen)" : "bank");
+	const Interface *bankUi = GameData::Interfaces().Get("bank");
 	const Rectangle box = bankUi->GetBox("content");
 	const int MIN_X = box.Left();
 	const int FIRST_Y = box.Top();
@@ -153,7 +153,7 @@ void BankPanel::Draw()
 		}
 		else
 		{
-			table.Draw(mortgage.Type());
+			table.Draw(mortgage.GetTypeString());
 			table.Draw(Format::AbbreviatedNumber(mortgage.Principal()));
 			table.Draw(mortgage.Interest());
 			table.Draw(mortgage.Term());
@@ -271,8 +271,8 @@ bool BankPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 {
 	if(command.Has(Command::HELP))
 	{
-		DoHelp("bank advanced", true);
-		DoHelp("bank", true);
+		DoHelp("bank advanced", player, true);
+		DoHelp("bank", player, true);
 	}
 	else if(key == SDLK_UP && selectedRow)
 		--selectedRow;
@@ -283,13 +283,13 @@ bool BankPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		GetUI().Push(DialogPanel::RequestString(this, &BankPanel::PayExtra,
 			"Paying off part of this debt will reduce your daily payments and the "
 			"interest that it costs you. How many extra credits will you pay?"));
-		DoHelp("bank advanced");
+		DoHelp("bank advanced", player);
 	}
 	else if(key == SDLK_RETURN && qualify)
 	{
 		GetUI().Push(DialogPanel::RequestString(this, &BankPanel::NewMortgage,
 			"Borrow how many credits?"));
-		DoHelp("bank advanced");
+		DoHelp("bank advanced", player);
 	}
 	else if(key == 'a')
 	{
@@ -321,7 +321,7 @@ bool BankPanel::Click(int x, int y, MouseButton button, int clicks)
 	if(button != MouseButton::LEFT)
 		return false;
 
-	const Interface *bankUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "bank (small screen)" : "bank");
+	const Interface *bankUi = GameData::Interfaces().Get("bank");
 	const Rectangle box = bankUi->GetBox("content");
 	const int MIN_X = box.Left();
 	const int FIRST_Y = box.Top();
@@ -357,7 +357,7 @@ bool BankPanel::Hover(int x, int y)
 {
 	hoverRow = -1;
 
-	const Interface *bankUi = GameData::Interfaces().Get(Screen::Width() < 1280 ? "bank (small screen)" : "bank");
+	const Interface *bankUi = GameData::Interfaces().Get("bank");
 	const Rectangle box = bankUi->GetBox("content");
 	const int MIN_X = box.Left();
 	const int FIRST_Y = box.Top();

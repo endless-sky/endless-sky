@@ -38,6 +38,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "image/SpriteLoadManager.h"
 #include "shader/StarField.h"
 #include "StartConditions.h"
+#include "text/Substitutor.h"
 #include "System.h"
 #include "TaskQueue.h"
 #include "TextArea.h"
@@ -52,10 +53,11 @@ using namespace std;
 
 StartConditionsPanel::StartConditionsPanel(PlayerInfo &player, UI &gamePanels,
 	const StartConditionsList &allScenarios, const Panel *parent)
-	: player(player), gamePanels(gamePanels), parent(parent), gamerules(GameData::DefaultGamerules()),
+	: player(player), gamePanels(gamePanels), parent(parent),
 	bright(*GameData::Colors().Get("bright")), medium(*GameData::Colors().Get("medium")),
 	selectedBackground(*GameData::Colors().Get("faint"))
 {
+	gamerules.Replace(GameData::DefaultGamerules());
 	// Extract from all start scenarios those that are visible to the player.
 	for(const auto &scenario : allScenarios)
 		if(scenario.Visible())
@@ -99,8 +101,7 @@ StartConditionsPanel::StartConditionsPanel(PlayerInfo &player, UI &gamePanels,
 	TaskQueue queue;
 	for(const StartConditions &scenario : scenarios)
 		SpriteLoadManager::LoadDeferred(queue, scenario.GetThumbnail());
-	queue.Wait();
-	queue.ProcessSyncTasks();
+	queue.FinishAllTasks();
 }
 
 
@@ -326,15 +327,15 @@ void StartConditionsPanel::Select(StartConditionsList::iterator it)
 		return;
 	}
 
-
 	// Update the information summary.
+	Substitutor substitutor;
 	info.SetCondition("chosen start");
 	if(startIt->IsUnlocked())
 		info.SetCondition("unlocked start");
 	if(startIt->GetThumbnail())
 		info.SetSprite("thumbnail", startIt->GetThumbnail());
 	info.SetString("name", startIt->GetDisplayName());
-	info.SetString("description", startIt->GetDescription());
+	info.SetString("description", substitutor.Expand(startIt->GetDescription()));
 	info.SetString("planet", startIt->GetPlanetName());
 	info.SetString("system", startIt->GetSystemName());
 	info.SetString("date", startIt->GetDateString());
@@ -342,7 +343,7 @@ void StartConditionsPanel::Select(StartConditionsList::iterator it)
 	info.SetString("debt", startIt->GetDebt());
 
 	// Update the displayed description text.
-	description->SetText(startIt->GetDescription());
+	description->SetText(substitutor.Expand(startIt->GetDescription()));
 
 	// Scroll the selected scenario into view.
 	ScrollToSelected();

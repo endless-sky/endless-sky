@@ -20,12 +20,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DialogPanel.h"
 #include "text/Font.h"
 #include "text/FontSet.h"
-#include "text/Format.h"
 #include "GameData.h"
 #include "Gamerules.h"
 #include "Information.h"
 #include "Interface.h"
-#include "OptionalInputDialogPanel.h"
 #include "shader/PointerShader.h"
 #include "Preferences.h"
 #include "RenderBuffer.h"
@@ -332,49 +330,83 @@ void GamerulesPanel::DrawGamerules()
 	// * The namespace variable GAMERULES_PAGE_COUNT should be updated to the max
 	//   page count (count of '\n' characters plus one).
 	static const string GAMERULES[] = {
-		"Depreciation",
+		"Depreciation Settings",
+		Gamerules::DEPRECIATIVE_AGING,
 		Gamerules::DEPRECIATION_MIN,
+		Gamerules::DEPRECIATION_CAPTURED,
+		Gamerules::DEPRECIATION_PLUNDERED,
+		Gamerules::DEPRECIATION_JETTISONED,
+		Gamerules::DEPRECIATION_CARGO_IS_PLUNDER,
 		Gamerules::DEPRECIATION_GRACE_PERIOD,
 		Gamerules::DEPRECIATION_MAX_AGE,
 		Gamerules::DEPRECIATION_DAILY,
 		"",
-		"Person Ships",
-		Gamerules::PERSON_SPAWN_PERIOD,
-		Gamerules::NO_PERSON_SPAWN_WEIGHT,
-		"",
-		"NPC Behavior",
-		Gamerules::NPC_MAX_MINING_TIME,
-		Gamerules::UNIVERSAL_FRUGAL_THRESHOLD,
-		"",
+		"Capture Settings",
+		Gamerules::CAPTURE_PROFIT_SHARING,
+		Gamerules::CAPTURE_CAPTAIN_SHARES,
+		Gamerules::CAPTURE_DEAD_CREW_SHARES,
+		Gamerules::CAPTURE_SURVIVING_CREW_SHARES,
+		Gamerules::CAPTURE_MIN_DEATH_BENEFIT,
+		Gamerules::CAPTURE_VALUE_BASIS,
+		Gamerules::LOCK_ON_CAPTURE,
+		Gamerules::REWIRING_COST_MULTIPLIER,
+		Gamerules::LOCKED_HULL_VALUE_MULTIPLIER,
+		"\t",
 		"Player Fleet Size Limit",
 		Gamerules::FLEET_SIZE_LIMITATION,
 		Gamerules::DEFAULT_MAX_ESCORT_COUNT,
 		Gamerules::DEFAULT_MAX_ESCORT_CREW,
 		Gamerules::DEFAULT_ADMIN_CAP,
-		"\t",
-		"System Behavior",
+		"",
+		"Hardcore Settings",
+		Gamerules::PERMADEATH_MODE,
+		Gamerules::SINGLE_SAVE_FILE,
+		Gamerules::RESTRICTED_SAVE_LOADING,
+		"",
+		"Friendly Fire Settings",
+		Gamerules::FRIENDLY_FIRE_SAME_PROB,
+		Gamerules::FRIENDLY_FIRE_ALLY_PROB,
+		Gamerules::FRIENDLY_FIRE_FIGHTER_PROB_MULT,
+		Gamerules::FRIENDLY_FIRE_CARRIER_EXCEPTION,
+		Gamerules::FRIENDLY_FIRE_DMG_MULT,
+		"\n",
+		"System Settings",
 		Gamerules::UNIVERSAL_RAMSCOOP,
 		Gamerules::SYSTEM_ARRIVAL_MIN,
 		Gamerules::SYSTEM_DEPARTURE_MIN,
 		Gamerules::HABITABLE_BASED_ARRIVAL_DISTANCE,
 		Gamerules::HABITABLE_ARRIVAL_MIN,
 		Gamerules::HABITABLE_ARRIVAL_MAX,
-		Gamerules::FLEET_MULTIPLIER,
 		"",
-		"Raid Fleet Behavior",
+		"Fleet Spawn Settings",
+		Gamerules::FLEET_MULTIPLIER,
+		Gamerules::TAKE_OFF_PROTECTION,
+		Gamerules::TAKE_OFF_PROTECTION_DURATION,
+		"",
+		"Raid Fleet Settings",
 		Gamerules::RAID_FLEET_ROLL_CHANCE,
 		Gamerules::RAID_ATTRACTION_MULTIPLIER,
 		Gamerules::RAID_DETERRENCE_MULTIPLIER,
 		Gamerules::RAID_FLEET_SPAWN_ATTEMPTS,
+		"\t",
+		"NPC Settings",
+		Gamerules::NPC_MAX_MINING_TIME,
+		Gamerules::UNIVERSAL_FRUGAL_THRESHOLD,
 		"",
-		"Hardcore Settings",
-		Gamerules::PERMADEATH_MODE,
-		Gamerules::SINGLE_SAVE_FILE,
-		Gamerules::RESTRICTED_SAVE_LOADING,
-		"\n",
+		"Person Ships",
+		Gamerules::PERSON_SPAWN_PERIOD,
+		Gamerules::NO_PERSON_SPAWN_WEIGHT,
+		"",
+		"Crossfire Settings",
+		Gamerules::CROSSFIRE_DISABLED_ONLY,
+		Gamerules::CROSSFIRE_DISABLED_ONLY_CARRIED,
+		Gamerules::CROSSFIRE_RECEIVING,
+		Gamerules::CROSSFIRE_RECEIVING_CARRIED,
+		Gamerules::CROSSFIRE_CREATING,
+		Gamerules::CROSSFIRE_CREATING_CARRIED,
+		"",
 		"Miscellaneous",
 		Gamerules::LOCK_GAMERULES,
-		Gamerules::FIGHTER_DODGE_POLICY,
 		Gamerules::UNIVERSAL_AMMO_RESTOCKING,
 	};
 
@@ -473,9 +505,8 @@ void GamerulesPanel::DrawPresets()
 	int firstY = presetListClip->Top();
 	table.DrawAt(Point(0, firstY - static_cast<int>(presetListScroll.AnimatedValue())));
 
-	for(const auto &it : GameData::GamerulesPresets())
+	for(const auto &preset : GameData::GamerulesPresets() | views::values)
 	{
-		const auto &preset = it.second;
 		const string &name = preset.Name();
 		if(name.empty())
 			continue;
@@ -655,14 +686,14 @@ void GamerulesPanel::DrawTooltips()
 
 
 
-void GamerulesPanel::HandleGamerulesString(const string &str)
+void GamerulesPanel::HandleGamerulesString(const string &str) const
 {
 	gamerules.Toggle(str, &GetUI());
 }
 
 
 
-void GamerulesPanel::SelectPreset(const string &name)
+void GamerulesPanel::SelectPreset(const string &name) const
 {
 	gamerules.Replace(*GameData::GamerulesPresets().Get(name));
 }
@@ -710,7 +741,7 @@ void GamerulesPanel::HandleDown()
 
 
 
-void GamerulesPanel::HandleConfirm()
+void GamerulesPanel::HandleConfirm() const
 {
 	switch(page)
 	{

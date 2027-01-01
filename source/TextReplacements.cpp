@@ -27,13 +27,11 @@ using namespace std;
 // Load a substitutions node.
 void TextReplacements::Load(const DataNode &node, const ConditionsStore *playerConditions)
 {
-	// Check for reserved keys. Only some hardcoded replacement keys are
-	// reserved, as these ones are done on the fly after all other replacements
-	// have been done.
+	// Check for reserved keys. A substitution is reserved if it is populated by Player::AddPlayerSubstitutions.
 	const set<string> reserved = {
 		"<first>", "<last>", "<original first>", "<original last>",
-		"<ship>", "<model>",
-		"<flagship>", "<flagship model>",
+		"<day>", "<date>", "<current day>", "<current date>",
+		"<ship>", "<model>", "<flagship>", "<flagship model>",
 		"<previous system>", "<previous planet>", "<current system>", "<current planet>",
 		"<start planet>", "<start system>",
 		"<start date>", "<start long date>",
@@ -56,12 +54,12 @@ void TextReplacements::Load(const DataNode &node, const ConditionsStore *playerC
 		}
 		if(key.front() != '<')
 		{
-			key = "<" + key;
+			key = '<' + key;
 			child.PrintTrace("Text replacements must be prefixed by \"<\":");
 		}
 		if(key.back() != '>')
 		{
-			key += ">";
+			key += '>';
 			child.PrintTrace("Text replacements must be suffixed by \">\":");
 		}
 		if(reserved.contains(key))
@@ -91,13 +89,12 @@ void TextReplacements::Revert(TextReplacements &other)
 // Add new text replacements to the given map after evaluating all possible replacements.
 // This text replacement will overwrite the value of any existing keys in the given map
 // if the map and this TextReplacements share a key.
-void TextReplacements::Substitutions(map<string, string> &subs) const
+void TextReplacements::AddTo(map<string, string> &subs) const
 {
-	for(const auto &sub : substitutions)
+	for(const auto &[key, conditionPair] : substitutions)
 	{
-		const string &key = sub.first;
-		const ConditionSet &toSub = sub.second.first;
-		const string &replacement = sub.second.second;
+		const ConditionSet &toSub = conditionPair.first;
+		const string &replacement = conditionPair.second;
 		if(toSub.Test())
 			subs[key] = replacement;
 	}

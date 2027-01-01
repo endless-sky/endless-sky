@@ -45,8 +45,6 @@ public:
 
 
 protected:
-	virtual void LoadCatalogThumbnails() const = 0;
-
 	virtual bool KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress) override;
 	virtual bool Click(int x, int y, MouseButton button, int clicks) override;
 	virtual bool Hover(int x, int y) override;
@@ -80,7 +78,7 @@ protected:
 
 	void DoFind(const std::string &text);
 	void ScrollTo(int index);
-	void ClickCategory(const std::string &name);
+	void ClickCategory(const std::string &name) const;
 
 
 protected:
@@ -100,8 +98,6 @@ protected:
 	bool onlyShowSoldHere = false;
 	bool onlyShowStorageHere = false;
 	int hoverKey = -1;
-	// Whether this panel has preloaded the thumbnails from the catalog yet.
-	bool hasLoadedThumbnails = false;
 
 
 private:

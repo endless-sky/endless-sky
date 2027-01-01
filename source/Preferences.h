@@ -174,6 +174,15 @@ public:
 		ALWAYS,
 	};
 
+	enum class EscortRegeneratingAmmoUsage : int_fast8_t {
+		// Treat weapons with regenerating ammo like any other weapon.
+		DEFAULT = 0,
+		// Only use regenerating ammo if ammo usage isn't set to never
+		OBEY_NEVER,
+		// Regardless of the ammo usage preference, regenerating ammo can be used.
+		FREELY,
+	};
+
 #ifdef _WIN32
 	enum class TitleBarTheme : int_fast8_t {
 		DEFAULT = 0,
@@ -197,6 +206,7 @@ public:
 
 	static bool Has(const std::string &name);
 	static void Set(const std::string &name, bool on = true);
+	static void Reset(const std::string &name);
 	static int Toggle(const std::string &name, UI *ui = nullptr);
 	static void Scroll(const std::string &name, double dy);
 
@@ -207,6 +217,7 @@ public:
 	static void SetHelp(const std::string &name, bool shown = true);
 
 	static EscortAmmoUsage AmmoUsage();
+	static EscortRegeneratingAmmoUsage RegeneratingAmmoUsage();
 
 	/// Date format preferences.
 	static DateFormat GetDateFormat();
@@ -309,6 +320,7 @@ public:
 	static const std::string ALERT_INDICATOR;
 	static const std::string AMMO_REFILL;
 	static const std::string ANIMATE_MENU_BACKGROUND;
+	static const std::string ANNOUNCEMENT_POPUPS;
 	static const std::string ASTEROID_TARGETING;
 	static const std::string AUTO_AIM;
 	static const std::string AUTO_FIRE;
@@ -316,13 +328,14 @@ public:
 	static const std::string BLOCK_SCREEN_SAVER;
 	static const std::string BOARDING_TARGET_PRIORITY;
 	static const std::string CAMERA_ACCELERATION;
+	static const std::string CONTROL_FLAGSHIP_WITH_ORDERS;
 	static const std::string DAMAGED_FIGHTERS_RETREAT;
 	static const std::string DATE_FORMAT;
-	static const std::string DEFER_LOADING_IMAGES;
 	static const std::string DESTINATION_NOTIFICATION;
 	static const std::string DRAW_BACKGROUND_HAZE;
 	static const std::string DRAW_STARFIELD;
 	static const std::string ESCORT_AMMO_USAGE;
+	static const std::string ESCORT_REGENERATING_AMMO_USAGE;
 	static const std::string EXTENDED_JUMP_EFFECTS;
 	static const std::string FF_CAPSLOCK_SYNC;
 	static const std::string FIGHTERS_REPAIR_IN;
@@ -341,6 +354,7 @@ public:
 	static const std::string HUD_PLANET_LABELS;
 	static const std::string INTERRUPT_FAST_FORWARD;
 	static const std::string LANDING_ZOOM;
+	static const std::string LEVELS_OF_DETAIL;
 	static const std::string MAP_DEADLINE_BLINK_BY_DISTANCE;
 	static const std::string MAP_HIDE_UNEXPLORED;
 	static const std::string MAP_SHOW_ESCORTS;

@@ -29,22 +29,10 @@
 		],
 		"regexChecks": [
 			{
-				"excludedNodes": [],
+				"excludedNodes": [
+					"^announcement \".*\" \"Changelog\"$"
+				],
 				"checks": [
-					{
-						"description": "multiple consecutive space characters",
-						"regex": "(?<!^tip .*)([^ ])  +([^# ])",
-						"correction": {
-							"replaceWith": "\\1 \\2"
-						}
-					},
-					{
-						"description": "mixed indentation inside text",
-						"regex": "([\"'`]\t+) +",
-						"correction":{
-							"replaceWith": "\\1"
-						}
-					},
 					{
 						"description": "extra space before punctuation",
 						"regex": "(?<!\\\\.*)\\s+([:,.?!;][^\\s]*)",
@@ -59,6 +47,27 @@
 						"except": ["[.,][0-9]", "https?://", "[A-Z]\\.", "\\.{3}[\\w\\(\\[\"'`]", "[><]\\?=", "^[\\(\\[]?([\\w-]+\\.)*[\\w-]*[\\)\\]]?$", "^[\"`']*!"],
 						"correction": {
 							"replaceWith": "\\1 \\2"
+						}
+					}
+				]
+			},
+			{
+				"excludedNodes": [
+					"^\"display capacities\"$"
+				],
+				"checks": [
+					{
+						"description": "multiple consecutive space characters",
+						"regex": "(?<!^tip .*)([^ ])  +([^# ])",
+						"correction": {
+							"replaceWith": "\\1 \\2"
+						}
+					},
+					{
+						"description": "mixed indentation inside text",
+						"regex": "([\"'`]\t+) +",
+						"correction":{
+							"replaceWith": "\\1"
 						}
 					},
 					{
@@ -133,7 +142,7 @@
 					},
 					{
 						"description": "incorrect indefinite article",
-						"regex": "((?:\\sa|^A))n ([^aeiouhA-Z\\[\\]\"\\'\\d<\\-])",
+						"regex": "((?:\\sa|^A))n ([^aeiouhA-Z\\[\\]\"\\'\\d<\\-@])",
 						"correction": {
 							"replaceWith": "\\1 \\2"
 						}
@@ -141,7 +150,13 @@
 				]
 			},
 			{
-				"excludedNodes": ["^word$", "^replace$", "^substitutions$"],
+				"excludedNodes": [
+					"^word$",
+					"^replace$",
+					"^substitutions$",
+					"^\"display capacities\"$",
+					"^announcement \".*\" \"Changelog\"$"
+				],
 				"checks": [
 					{
 						"description": "whitespace before end of text",

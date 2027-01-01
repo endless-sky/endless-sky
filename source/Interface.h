@@ -17,6 +17,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "text/Alignment.h"
 #include "Color.h"
+#include "Command.h"
+#include "LoadingCircle.h"
 #include "Point.h"
 #include "Rectangle.h"
 #include "text/Truncate.h"
@@ -73,9 +75,9 @@ private:
 	class Element {
 	public:
 		// State enumeration:
-		static const int INACTIVE = 0;
-		static const int ACTIVE = 1;
-		static const int HOVER = 2;
+		static constexpr int INACTIVE = 0;
+		static constexpr int ACTIVE = 1;
+		static constexpr int HOVER = 2;
 
 	public:
 		// Make sure the destructor is virtual, because classes derived from
@@ -144,6 +146,8 @@ private:
 		// Otherwise, draw a sprite. Which sprite is drawn depends on the current
 		// state of this element: inactive, active, or hover.
 		const Sprite *sprite[3] = {nullptr, nullptr, nullptr};
+		// If the sprite isn't loaded yet, display a loading circle.
+		mutable LoadingCircle loadingCircle;
 		// If this flag is set, draw the sprite as an outline:
 		bool isOutline = false;
 		// Store whether the outline should be colored.
@@ -175,6 +179,7 @@ private:
 		const Color *color[3] = {nullptr, nullptr, nullptr};
 		int fontSize = 14;
 		char buttonKey = '\0';
+		Command buttonCommand;
 		bool isDynamic = false;
 		Truncate truncate = Truncate::NONE;
 	};

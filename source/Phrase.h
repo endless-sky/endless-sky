@@ -15,9 +15,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "WeightedList.h"
+#include "data_structures/WeightedList.h"
 
-#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,11 +27,6 @@ class DataNode;
 
 // Class representing a set of rules for generating text strings from words.
 class Phrase {
-public:
-	// Replace all occurrences ${phrase name} with the expanded phrase from GameData::Phrases()
-	static std::string ExpandPhrases(const std::string &source);
-
-
 public:
 	Phrase() = default;
 	// Construct and Load() at the same time.
@@ -48,7 +42,7 @@ public:
 
 
 private:
-	bool ReferencesPhrase(const Phrase *phrase) const;
+	bool ReferencesPhrase(const Phrase *other) const;
 
 
 private:

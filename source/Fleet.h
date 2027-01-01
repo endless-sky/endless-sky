@@ -18,8 +18,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "FleetCargo.h"
 #include "Personality.h"
 #include "Variant.h"
-#include "WeightedList.h"
+#include "data_structures/WeightedList.h"
 
+#include <cstdint>
 #include <list>
 #include <memory>
 #include <string>
@@ -34,6 +35,7 @@ class Phrase;
 class Planet;
 class Point;
 class Ship;
+class Sprite;
 class System;
 
 
@@ -48,7 +50,7 @@ class Fleet {
 public:
 	Fleet() = default;
 	// Construct and Load() at the same time.
-	Fleet(const DataNode &node);
+	explicit Fleet(const DataNode &node);
 
 	void Load(const DataNode &node);
 
@@ -73,12 +75,13 @@ public:
 	static void Place(const System &system, Ship &ship);
 
 	int64_t Strength() const;
+	std::set<const Sprite *> WorldAssets(const System *system) const;
 
 
 private:
 	static std::pair<Point, double> ChooseCenter(const System &system);
 	std::vector<std::shared_ptr<Ship>> Instantiate(const std::vector<const Ship *> &ships) const;
-	bool PlaceFighter(const std::shared_ptr<Ship> &fighter, std::vector<std::shared_ptr<Ship>> &placed) const;
+	bool PlaceFighter(const std::shared_ptr<Ship> &fighter, const std::vector<std::shared_ptr<Ship>> &placed) const;
 
 
 private:

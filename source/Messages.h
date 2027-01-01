@@ -17,7 +17,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "Message.h"
 
-#include <cstdint>
 #include <deque>
 #include <string>
 #include <utility>
@@ -25,6 +24,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 class Color;
 class DataWriter;
+class Substitutor;
 
 
 
@@ -41,16 +41,16 @@ public:
 		Entry(int step, const std::string &message, const Message::Category *category)
 			: step(step), message(message), category(category) {}
 
-		int step;
+		int step = 0;
 		int deathStep = -1;
 		std::string message;
-		const Message::Category *category;
+		const Message::Category *category = nullptr;
 	};
 
 
 public:
 	// Add a message to the list along with its level of importance.
-	static void Add(const Message &message);
+	static void Add(const Message &message, const Substitutor *substitutor = nullptr);
 
 	// Get the messages for the given game step. Any messages that are too old
 	// will be culled out, and new ones that have just been added will have

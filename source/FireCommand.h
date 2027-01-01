@@ -15,9 +15,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "Bitset.h"
+#include "data_structures/Bitset.h"
 
-#include <cstdint>
 #include <vector>
 
 

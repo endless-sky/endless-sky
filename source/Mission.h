@@ -19,13 +19,14 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Date.h"
 #include "DistanceCalculationSettings.h"
 #include "EsUuid.h"
-#include "ExclusiveItem.h"
+#include "data_structures/ExclusiveItem.h"
 #include "LocationFilter.h"
 #include "MissionAction.h"
 #include "MissionTimer.h"
 #include "NPC.h"
 #include "TextReplacements.h"
 
+#include <cstdint>
 #include <list>
 #include <map>
 #include <memory>
@@ -120,7 +121,7 @@ public:
 	const std::set<const System *> &TrackedSystems() const;
 	void RecalculateTrackedSystems();
 	void Mark(const std::set<const System *> &systems) const;
-	void Unmark(const std::set<const System *> &system) const;
+	void Unmark(const std::set<const System *> &systems) const;
 	const std::string &Cargo() const;
 	int CargoSize() const;
 	int Fine() const;
@@ -130,8 +131,8 @@ public:
 	int64_t DisplayedPayment() const;
 	// The mission should take this many jumps.
 	// Only matters to available jobs (not saved to file)
-	const int ExpectedJumps() const;
-	int CalculateJumps(const System *const sourceSystem);
+	int ExpectedJumps() const;
+	int CalculateJumps(const System *sourceSystem);
 	// The mission must be completed by this deadline (if there is a deadline).
 	const Date &Deadline() const;
 	// If this mission's deadline was before the given date and it has not been
@@ -183,17 +184,20 @@ public:
 	// action that does pass the UI pointer.)
 	// - ACCEPT, DECLINE, and DEFER if it is from PlayerInfo::MissionCallback(), as in this case the mission already
 	// used the UI to create a conversation or dialog that triggered the callback.
-	// - DAILY is called in PlayerInfo::AdvanceDate and never has access to the UI.
-	enum Trigger {COMPLETE, OFFER, ACCEPT, DECLINE, FAIL, ABORT, DEFER, VISIT, STOPOVER, WAYPOINT, DAILY, DISABLED};
+	enum Trigger {COMPLETE, OFFER, ACCEPT, DECLINE, FAIL, ABORT, DEFER, VISIT, STOPOVER, WAYPOINT, DAILY, DISABLED,
+		DEADLINE};
 	bool Do(Trigger trigger, PlayerInfo &player, UI *ui = nullptr, const std::shared_ptr<Ship> &boardingShip = nullptr);
 
 	// Get a list of NPCs associated with this mission. Every time the player
 	// takes off from a planet, they should be added to the active ships.
 	const std::list<NPC> &NPCs() const;
+	// Get the assets used by the NPCs of this mission.
+	const std::set<const Sprite *> &WorldAssets() const;
 	// Iterate through the timers and progress them if applicable.
 	void StepTimers(PlayerInfo &player, UI &ui);
 	// Update which NPCs are active based on their spawn and despawn conditions.
-	void UpdateNPCs(const PlayerInfo &player);
+	// Return the NPCs that should be spawned now.
+	std::vector<const NPC *> UpdateNPCs();
 	// Checks if the given ship belongs to one of the mission's NPCs.
 	bool HasShip(const std::shared_ptr<Ship> &ship) const;
 	// If any event occurs between two ships, check to see if this mission cares
@@ -212,6 +216,9 @@ public:
 
 
 private:
+	std::map<std::string, std::string> GenerateSubstitutions(const PlayerInfo &player,
+		const std::shared_ptr<Ship> &boardingShip) const;
+
 	bool Enter(const System *system, PlayerInfo &player, UI &ui);
 	bool Land(const Planet *planet, PlayerInfo &player, UI &ui);
 	// For legacy code, contraband definitions can be placed in two different
@@ -318,4 +325,8 @@ private:
 	// Track which `on enter` and `on land` MissionActions have triggered.
 	std::set<const MissionAction *> didEnter;
 	std::set<const MissionAction *> didLand;
+
+	// Missions can't gain new assets after they've been initialized, so they can
+	// cache the set of sprites that they use.
+	mutable std::set<const Sprite *> assets;
 };

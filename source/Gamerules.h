@@ -33,11 +33,11 @@ class UI;
 // for example, the spawn rate of person ships or whether universal ramscoops are active.
 class Gamerules {
 public:
-	// Defines which disabled fighters can dodge stray projectiles.
-	enum class FighterDodgePolicy : int_fast8_t {
+	// Controls which ships are immune to crossfire.
+	enum class CrossfireImmunity : int_fast8_t {
 		NONE = 0,
-		ONLY_PLAYER,
-		ALL,
+		PLAYER_SHIPS,
+		ALL_SHIPS,
 	};
 
 	// Defines how big the player's active fleet can get.
@@ -71,6 +71,33 @@ public:
 		DELETE_ON_TAKEOFF,
 	};
 
+	// Defines how the value from a captured ship is shared with the crew.
+	enum class CaptureProfitSharing : int_fast8_t {
+		OFF = 0,
+		// Death benefits must be paid to the family of crew members who died when capturing a ship.
+		DEAD_CREW,
+		// Surviving crew members get a share of the value of captured ships.
+		SURVIVING_CREW,
+		// Both surviving crew members and the families of dead crew members get a share of captured ship value.
+		ALL_CREW,
+	};
+
+	// The types of friendly fire that can occur if the friendly fire
+	// gamerules are active.
+	enum class FriendlyFireType : int_fast8_t {
+		SAME_GOVERNMENT = 0,
+		ALLIED_GOVERNMENT,
+	};
+
+	// Controls which fleets can be pre-spawned when you take off from a planet.
+	enum class TakeOffProtection : int_fast8_t {
+		OFF = 0,
+		// Fleets hostile to the current system won't spawn.
+		LOOSE,
+		// Fleets hostile to the player won't spawn.
+		STRICT,
+	};
+
 
 public:
 	// Identifiers for specific gamerules.
@@ -80,11 +107,21 @@ public:
 	static const std::string NO_PERSON_SPAWN_WEIGHT;
 	static const std::string NPC_MAX_MINING_TIME;
 	static const std::string UNIVERSAL_FRUGAL_THRESHOLD;
+	static const std::string DEPRECIATIVE_AGING;
 	static const std::string DEPRECIATION_MIN;
+	static const std::string DEPRECIATION_CAPTURED;
+	static const std::string DEPRECIATION_PLUNDERED;
+	static const std::string DEPRECIATION_JETTISONED;
+	static const std::string DEPRECIATION_CARGO_IS_PLUNDER;
 	static const std::string DEPRECIATION_DAILY;
 	static const std::string DEPRECIATION_GRACE_PERIOD;
 	static const std::string DEPRECIATION_MAX_AGE;
-	static const std::string FIGHTER_DODGE_POLICY;
+	static const std::string CROSSFIRE_DISABLED_ONLY;
+	static const std::string CROSSFIRE_DISABLED_ONLY_CARRIED;
+	static const std::string CROSSFIRE_RECEIVING;
+	static const std::string CROSSFIRE_RECEIVING_CARRIED;
+	static const std::string CROSSFIRE_CREATING;
+	static const std::string CROSSFIRE_CREATING_CARRIED;
 	static const std::string SYSTEM_DEPARTURE_MIN;
 	static const std::string SYSTEM_ARRIVAL_MIN;
 	static const std::string HABITABLE_BASED_ARRIVAL_DISTANCE;
@@ -103,10 +140,32 @@ public:
 	static const std::string SINGLE_SAVE_FILE;
 	static const std::string RESTRICTED_SAVE_LOADING;
 	static const std::string UNIVERSAL_AMMO_RESTOCKING;
+	static const std::string CAPTURE_PROFIT_SHARING;
+	static const std::string CAPTURE_CAPTAIN_SHARES;
+	static const std::string CAPTURE_DEAD_CREW_SHARES;
+	static const std::string CAPTURE_SURVIVING_CREW_SHARES;
+	static const std::string CAPTURE_MIN_DEATH_BENEFIT;
+	static const std::string CAPTURE_VALUE_BASIS;
+	static const std::string LOCK_ON_CAPTURE;
+	static const std::string REWIRING_COST_MULTIPLIER;
+	static const std::string LOCKED_HULL_VALUE_MULTIPLIER;
+	static const std::string FRIENDLY_FIRE_SAME_PROB;
+	static const std::string FRIENDLY_FIRE_ALLY_PROB;
+	static const std::string FRIENDLY_FIRE_FIGHTER_PROB_MULT;
+	static const std::string FRIENDLY_FIRE_CARRIER_EXCEPTION;
+	static const std::string FRIENDLY_FIRE_DMG_MULT;
+	static const std::string TAKE_OFF_PROTECTION;
+	static const std::string TAKE_OFF_PROTECTION_DURATION;
 
 
 public:
 	Gamerules();
+	// Don't allow copying this class.
+	Gamerules(const Gamerules &) = delete;
+	Gamerules &operator=(const Gamerules &) = delete;
+	Gamerules(Gamerules &&) = delete;
+	Gamerules &operator=(Gamerules &&) = default;
+	~Gamerules() noexcept = default;
 
 	// Load a gamerules node.
 	void Load(const DataNode &node);
@@ -140,11 +199,18 @@ public:
 	int NoPersonSpawnWeight() const;
 	int NPCMaxMiningTime() const;
 	double UniversalFrugalThreshold() const;
+	bool DepreciationAgingActive() const;
 	double DepreciationMin() const;
+	double DepreciationPlundered() const;
+	double DepreciationCaptured() const;
+	std::optional<double> DepreciationJettisoned() const;
 	double DepreciationDaily() const;
 	int DepreciationGracePeriod() const;
 	int DepreciationMaxAge() const;
-	FighterDodgePolicy FightersHitWhenDisabled() const;
+	bool DepreciationCargoIsPlunder() const;
+	bool CrossfireDisabledOnly(bool isCarried) const;
+	CrossfireImmunity CrossfireReceivingImmunity(bool isCarried) const;
+	CrossfireImmunity CrossfireCreatingImmunity(bool isCarried) const;
 	double SystemDepartureMin() const;
 	std::optional<double> SystemArrivalMin() const;
 	bool HabitableBasedArrivalDistance() const;
@@ -162,6 +228,23 @@ public:
 	PermadeathMode GetPermadeathMode() const;
 	bool SingleSaveFile() const;
 	bool RestrictedSaveLoading() const;
+	CaptureProfitSharing GetCaptureProfitSharing() const;
+	double CaptureCaptainShares() const;
+	double CaptureDeadCrewShares() const;
+	double CaptureSurvivingCrewShares() const;
+	int CaptureMinimumDeathBenefit() const;
+	std::optional<double> CaptureValueBasis() const;
+	bool LockOnCapture() const;
+	double RewiringCostMultiplier() const;
+	double LockedHullValueMultiplier() const;
+	bool FriendlyFireActive(std::optional<FriendlyFireType> type = std::nullopt) const;
+	double FriendlyFireSameGovProb() const;
+	double FriendlyFireAlliedGovProb() const;
+	double FriendlyFireFighterProbMult() const;
+	bool FriendlyFireCarrierException() const;
+	double FriendlyFireDamageMultiplier() const;
+	Gamerules::TakeOffProtection GetTakeOffProtection() const;
+	int TakeOffProtectionDuration() const;
 
 	bool operator==(const Gamerules &other) const;
 
@@ -185,11 +268,21 @@ private:
 		int noPersonSpawnWeight = 1000;
 		int npcMaxMiningTime = 3600;
 		double universalFrugalThreshold = .75;
+		bool depreciationAgingActive = true;
 		double depreciationMin = .25;
+		double depreciationPlundered = .25;
+		double depreciationCaptured = .25;
+		std::optional<double> depreciationJettisoned;
 		double depreciationDaily = .997;
+		bool depreciationCargoIsPlunder = false;
 		int depreciationGracePeriod = 7;
 		int depreciationMaxAge = 1000;
-		FighterDodgePolicy fighterHitPolicy = FighterDodgePolicy::ALL;
+		bool crossfireDisabledOnly = true;
+		bool crossfireFighterDisabledOnly = true;
+		CrossfireImmunity crossfireReceiving = CrossfireImmunity::NONE;
+		CrossfireImmunity crossfireFighterReceiving = CrossfireImmunity::ALL_SHIPS;
+		CrossfireImmunity crossfireCreating = CrossfireImmunity::NONE;
+		CrossfireImmunity crossfireFighterCreating = CrossfireImmunity::NONE;
 		double systemDepartureMin = 0.;
 		std::optional<double> systemArrivalMin;
 		bool habitableBasedArrivalDistance = true;
@@ -213,6 +306,22 @@ private:
 		PermadeathMode permadeathMode = PermadeathMode::OFF;
 		bool singleSaveFile = false;
 		bool restrictedSaveLoading = false;
+		CaptureProfitSharing captureProfitSharing = CaptureProfitSharing::OFF;
+		double captureCaptainShares = 2.;
+		double captureDeadCrewShares = 1.;
+		double captureSurvivingCrewShares = 1.;
+		int captureMinimumDeathBenefit = 100000;
+		std::optional<double> captureValueBasis;
+		bool lockOnCapture = true;
+		double rewiringCostMultiplier = 1.;
+		double lockedHullValueMultiplier = .2;
+		double friendlyFireSameGovProb = 0.;
+		double friendlyFireAlliedGovProb = 0.;
+		double friendlyFireFighterMultiplier = 0.;
+		bool friendlyFireCarrierException = false;
+		double friendlyFireDamageMultiplier = 1.;
+		TakeOffProtection takeOffProtection = TakeOffProtection::LOOSE;
+		int takeOffProtectionDuration = 180;
 
 		// Miscellaneous rules that are only used by the game data and not by the engine.
 		std::map<std::string, int> miscRules;

@@ -880,7 +880,7 @@ Version 0.10.16
     * Updated the system requirements and listed minimum supported operating systems. (@TomGoodIdea)
   * CI/CD and development environment:
     * Added an alternate libflac detection method for systems where it doesn't provide a CMake configuration. (@thewierdnut)
-    * Added an vcpkg overlay port for openal-soft with a patch for v1.23.1 that fixes compilation errors on gcc 15. (@warp-core)
+    * Added a vcpkg overlay port for openal-soft with a patch for v1.23.1 that fixes compilation errors on gcc 15. (@warp-core)
 
 Version 0.10.15
   * Bug fixes:
@@ -1549,7 +1549,7 @@ Version 0.10.11
   * Under the hood:
     * Refactored DistanceMap. (@alextd)
     * Corrected a comment on Armament::Fire. (@TomGoodIdea)
-    * Refactored Format::Credits to store some constants in an std::array<std::pair> instead of two std::vectors. (@warp-core)
+    * Refactored Format::Credits to store some constants in a std::array<std::pair> instead of two std::vectors. (@warp-core)
     * Status overlay types now have meaningful names via an enum class instead of using numeric literals. (@warp-core)
     * Added validation and warnings for condition, event, and mission names. (@petervdmeer)
     * Moved the condition assignment interface to its own class. (@petervdmeer)
@@ -3267,7 +3267,7 @@ Version 0.9.16:
       * The Archon missions will now refresh once on old saves so that the new missions are used. (@Hurleveur)
       * The Syndicate ships that attack New Tibet in the FW campaign will now be properly hostile to your mission escorts. (@RisingLeaf)
       * Hard set the npc name in a Scar's Legion mission description to point to the correct npc to kill. (@roadrunner56)
-      * Fixed a Remnant rescue job that had an npc location that should not have been allowed. (@warp-core)
+      * Fixed a Remnant rescue job that had an NPC location that should not have been allowed. (@warp-core)
       * Cleaned up the audio on some sound files that had audible clicking. (@Saugia)
       * Remnant cargo that Korath ships in the Ember Waste carry is now more fitting to the lore of their situation. (@warp-core)
       * Fixed the object sprites and scaling in the Ssil Vida event. (@warp-core)

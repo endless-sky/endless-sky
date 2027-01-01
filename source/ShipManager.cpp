@@ -24,8 +24,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Phrase.h"
 #include "PlayerInfo.h"
 #include "Ship.h"
-
-#include <cstdlib>
+#include "text/Substitutor.h"
 
 using namespace std;
 
@@ -74,7 +73,7 @@ void ShipManager::Load(const DataNode &node)
 	}
 
 	if(taking && !id.empty() && count > 1)
-		node.PrintTrace("Use of \"id\" to refer to the ship is only supported when \"count\" is equal to 1.");
+		node.PrintTrace(R"(Use of "id" to refer to the ship is only supported when "count" is equal to 1.)");
 }
 
 
@@ -115,8 +114,9 @@ void ShipManager::Do(PlayerInfo &player) const
 	string shipName;
 	if(Giving())
 	{
+		Substitutor substitutor(&player);
 		for(int i = 0; i < count; ++i)
-			shipName = player.GiftShip(model, name, id)->GivenName();
+			shipName = player.GiftShip(model, substitutor.Expand(name), id)->GivenName();
 	}
 	else
 	{
@@ -135,10 +135,10 @@ void ShipManager::Do(PlayerInfo &player) const
 
 
 // Expands phrases and substitutions in the ship name, into a new copy of this ShipManager
-ShipManager ShipManager::Instantiate(const map<string, string> &subs) const
+ShipManager ShipManager::Instantiate(const Substitutor &substitutor) const
 {
 	ShipManager result = *this;
-	result.name = Format::Replace(Phrase::ExpandPhrases(name), subs);
+	result.name = substitutor.Expand(name);
 	return result;
 }
 
@@ -197,11 +197,11 @@ vector<shared_ptr<Ship>> ShipManager::SatisfyingShips(const PlayerInfo &player) 
 		// If "with outfits" or "requires outfits" is specified,
 		// this ship must have each outfit specified in that variant definition.
 		if(requireOutfits)
-			for(const auto &it : model->Outfits())
+			for(const auto &[baseOutfit, count] : model->Outfits())
 			{
-				const auto &outfit = ship->Outfits().find(it.first);
+				const auto &outfit = ship->Outfits().find(baseOutfit);
 				int amountEquipped = (outfit != ship->Outfits().end() ? outfit->second : 0);
-				if(it.second > amountEquipped)
+				if(count > amountEquipped)
 				{
 					hasRequiredOutfits = false;
 					break;

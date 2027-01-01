@@ -63,8 +63,8 @@ using namespace std;
 
 namespace {
 	// Commodity comparison arrow min/max sizes
-	const double MIN_ARROW = 4;
-	const double MAX_ARROW = 14;
+	constexpr double MIN_ARROW = 4;
+	constexpr double MAX_ARROW = 14;
 
 	// Convert the angle between two vectors into a sortable angle, i.e. an angle
 	// plus a length that is used as a tie-breaker.
@@ -127,12 +127,12 @@ void MapDetailPanel::Step()
 
 	if(GetUI().IsTop(this) && player.GetPlanet() && player.GetDate() >= player.StartData().GetDate() + 12)
 	{
-		DoHelp("map advanced danger");
-		DoHelp("map advanced ports");
-		DoHelp("map advanced stars");
+		DoHelp("map advanced danger", player);
+		DoHelp("map advanced ports", player);
+		DoHelp("map advanced stars", player);
 	}
 	if(!player.GetPlanet())
-		DoHelp("map");
+		DoHelp("map", player);
 }
 
 
@@ -213,11 +213,11 @@ bool MapDetailPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 	const double planetCardHeight = MapPlanetCard::Height();
 	if(command.Has(Command::HELP))
 	{
-		DoHelp("map advanced danger", true);
-		DoHelp("map advanced ports", true);
-		DoHelp("map advanced stars", true);
+		DoHelp("map advanced danger", player, true);
+		DoHelp("map advanced ports", player, true);
+		DoHelp("map advanced stars", player, true);
 		if(!player.GetPlanet())
-			DoHelp("map", true);
+			DoHelp("map", player, true);
 	}
 	else if((key == SDLK_TAB || command.Has(Command::JUMP)) && player.Flagship())
 	{
@@ -473,13 +473,13 @@ bool MapDetailPanel::Click(int x, int y, MouseButton button, int clicks)
 		selectedPlanet = nullptr;
 		const double planetCardHeight = MapPlanetCard::Height();
 		double distance = numeric_limits<double>::infinity();
-		for(const auto &it : planets)
+		for(const auto &[planet, position] : planets)
 		{
-			double d = click.Distance(it.second);
+			double d = click.Distance(position);
 			if(d < distance)
 			{
 				distance = d;
-				selectedPlanet = it.first;
+				selectedPlanet = planet;
 				int place = 0;
 				for(auto &planetCard : planetCards)
 				{
@@ -555,7 +555,7 @@ void MapDetailPanel::GeneratePlanetCards(const System &system)
 				continue;
 
 			// Make sure that the sprite for this planet is loaded.
-			SpriteLoadManager::LoadDeferred(GetUI().AsyncQueue(), object.GetSprite());
+			SpriteLoadManager::LoadDeferred(object.GetSprite());
 			planetCards.emplace_back(object, number, player.HasVisited(*planet), this);
 			shown.insert(planet);
 			++number;
@@ -632,12 +632,12 @@ void MapDetailPanel::DrawInfo()
 			const double arrowOffsetX = mapInterface->GetValue("arrow x offset");
 			const double arrowOffsetY = mapInterface->GetValue("arrow y offset");
 
-			Point top(Screen::Left() + planetWidth + arrowOffsetX,
+			Point topScroll(Screen::Left() + planetWidth + arrowOffsetX,
 				Screen::Top() + arrowOffsetY);
-			Point bottom(Screen::Left() + planetWidth + arrowOffsetX,
+			Point bottomScroll(Screen::Left() + planetWidth + arrowOffsetX,
 				Screen::Top() - arrowOffsetY + planetPanelHeight);
 
-			scrollbar.SyncDraw(scroll, top, bottom);
+			scrollbar.SyncDraw(scroll, topScroll, bottomScroll);
 		}
 	}
 
@@ -647,8 +647,7 @@ void MapDetailPanel::DrawInfo()
 	// Draw the information for the government of this system at the top of the trade sprite.
 	SpriteShader::Draw(systemSprite, uiPoint + Point(systemSprite->Width() / 2. - textMargin, 0.));
 
-	// TODO: This one might need split.
-	const Font &font = FontSet::Get(Preferences::GetFontSize());
+	const Font &font = FontSet::Get(14);
 	const Sprite *alertSprite = SpriteSet::Get(commodity == SHOW_DANGER ? "ui/red alert" : "ui/red alert grayed");
 	const float alertScale = min<float>(1.f, min<double>(textMargin,
 		font.Height()) / max(alertSprite->Width(), alertSprite->Height()));

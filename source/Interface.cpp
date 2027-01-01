@@ -123,7 +123,7 @@ void Interface::Load(const DataNode &node)
 			else if(key == "fill" || key == "line")
 			{
 				if(key == "line")
-					child.PrintTrace("\"line\" is deprecated, use \"fill\" instead:");
+					child.PrintTrace(R"("line" is deprecated, use "fill" instead:)");
 				elements.push_back(make_unique<FillElement>(child, anchor));
 			}
 			else
@@ -413,6 +413,7 @@ void Interface::Element::Place(const Rectangle &bounds, Panel *panel) const
 
 // Constructor.
 Interface::ImageElement::ImageElement(const DataNode &node, const Point &globalAnchor)
+	: loadingCircle(30.f, 10, 2.)
 {
 	if(node.Size() < 2)
 		return;
@@ -491,6 +492,12 @@ void Interface::ImageElement::Draw(const Rectangle &rect, const Information &inf
 	const Sprite *sprite = GetSprite(info, state);
 	if(!sprite || !sprite->Width() || !sprite->Height())
 		return;
+	if(!sprite->IsLoaded())
+	{
+		loadingCircle.Step();
+		loadingCircle.Draw(rect.Center());
+		return;
+	}
 
 	float frame = info.GetSpriteFrame(name);
 	Point unit = info.GetSpriteUnit(name);
@@ -527,7 +534,16 @@ Interface::TextElement::TextElement(const DataNode &node, const Point &globalAnc
 	isDynamic = (key.ends_with("string") || key.ends_with("dynamic button"));
 	if(key.ends_with("button") || key.ends_with("dynamic button"))
 	{
-		buttonKey = node.Token(1).front();
+		const string &value = node.Token(1);
+		if(value.size() == 1)
+			buttonKey = value.front();
+		else
+		{
+			buttonCommand = Command(value);
+			if(!buttonCommand)
+				node.PrintTrace("\"" + value + "\" is not a recognized command. Button values should either be a "
+					"single character or the name of a valid command:");
+		}
 		if(node.Size() >= 3)
 			str = node.Token(2);
 	}
@@ -576,8 +592,12 @@ bool Interface::TextElement::ParseLine(const DataNode &node)
 // called if the element is visible and active.
 void Interface::TextElement::Place(const Rectangle &bounds, Panel *panel) const
 {
-	if(buttonKey && panel)
+	if(!panel)
+		return;
+	if(buttonKey)
 		panel->AddZone(bounds, buttonKey);
+	else if(buttonCommand)
+		panel->AddZone(bounds, buttonCommand);
 }
 
 
@@ -822,11 +842,11 @@ void Interface::BarElement::Draw(const Rectangle &rect, const Information &info,
 
 			// Rounded lines have a bit of padding, so account for that here.
 			float d = (to - from).Length() / 2.;
-			float twidth = d < width ? width * d / 2. : width;
-			from += unit * twidth;
-			to -= unit * twidth;
+			float tWidth = d < width ? width * d / 2. : width;
+			from += unit * tWidth;
+			to -= unit * tWidth;
 
-			LineShader::DrawGradient(from, to, twidth, nFromColor, nToColor);
+			LineShader::DrawGradient(from, to, tWidth, nFromColor, nToColor);
 		}
 	}
 }

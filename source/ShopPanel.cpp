@@ -41,6 +41,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ScrollVar.h"
 #include "Ship.h"
 #include "image/Sprite.h"
+#include "image/SpriteLoadManager.h"
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"
 #include "text/Truncate.h"
@@ -106,7 +107,7 @@ ShopPanel::ShopPanel(PlayerInfo &player, bool isOutfitter)
 	selectedQuantity->SetPadding(0);
 	selectedQuantity->SetOptions({"1", "10", "100", "1000"});
 	selectedQuantity->SetTypeable(true);
-	selectedQuantity->SetCallback([](string &s)
+	selectedQuantity->SetCallback([](const string &s)
 	{
 		// Restrict input to digits.
 		for(char c : s)
@@ -128,7 +129,16 @@ void ShopPanel::Step()
 	loadingCircle.Step();
 	if(!checkedHelp && GetUI().IsTop(this) && player.Ships().size() > 1)
 	{
-		if(DoHelp("multiple ships"))
+		if(!Preferences::Has("help: locked ships"))
+		{
+			for(const auto &it : player.Ships())
+				if(CanShowInSidebar(*it, player.GetPlanet()) && it.get()->IsLocked())
+				{
+					DoHelp("locked ships", player);
+					break;
+				}
+		}
+		if(DoHelp("multiple ships", player))
 		{
 			// Nothing to do here, just don't want to execute the other branch.
 		}
@@ -141,7 +151,7 @@ void ShopPanel::Step()
 					continue;
 				if(modelNames.contains(it->DisplayModelName()))
 				{
-					DoHelp("shop with multiple ships");
+					DoHelp("shop with multiple ships", player);
 					break;
 				}
 				modelNames.insert(it->DisplayModelName());
@@ -195,8 +205,10 @@ void ShopPanel::Draw()
 		if(!warningType.empty())
 			text += "\n" + GameData::Tooltip(warningType);
 		shipsTooltip.SetText(text);
-		shipsTooltip.SetBackgroundColor(GameData::Colors().Get(warningType.empty() ? "tooltip background"
-			: (warningType.back() == '!' ? "error back" : "warning back")));
+		string backgroundColor = warningType.empty() ? "tooltip background"
+			: (warningType.back() == '!' ? "error back"
+			: (warningType == "locked systems" ? "locked back" : "warning back"));
+		shipsTooltip.SetBackgroundColor(GameData::Colors().Get(backgroundColor));
 		shipsTooltip.Draw(true);
 	}
 
@@ -359,7 +371,11 @@ void ShopPanel::CheckForMissions(Mission::Location location) const
 
 	Mission *mission = player.MissionToOffer(location);
 	if(mission)
+	{
 		mission->Do(Mission::OFFER, player, &GetUI());
+		for(const Sprite *sprite : mission->WorldAssets())
+			SpriteLoadManager::LoadDeferred(sprite);
+	}
 	else
 		player.HandleBlockedMissions(location, GetUI());
 }
@@ -406,7 +422,10 @@ int ShopPanel::VisibilityCheckboxesSize() const
 
 bool ShopPanel::ShouldHighlight(const Ship *ship)
 {
-	return (hoverButton == 's' || hoverButton == 'r');
+	if(hoverButton == 'r')
+		return ship->IsLocked();
+
+	return (hoverButton == 's' || hoverButton == 'u');
 }
 
 
@@ -427,28 +446,37 @@ bool ShopPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		if(player.Ships().size() > 1)
 		{
 			if(isOutfitter)
-				DoHelp("outfitter with multiple ships", true);
+				DoHelp("outfitter with multiple ships", player, true);
 
 			set<string> modelNames;
+			bool displayLocked = false;
+			bool displayMultipleShips = false;
 			for(const auto &it : player.Ships())
 			{
 				if(!CanShowInSidebar(*it, player.GetPlanet()))
 					continue;
-				if(modelNames.contains(it->DisplayModelName()))
+				if(!displayLocked && it.get()->IsLocked())
 				{
-					DoHelp("shop with multiple ships", true);
-					break;
+					DoHelp("locked ships", player, true);
+					displayLocked = true;
 				}
+				if(!displayMultipleShips && modelNames.contains(it->DisplayModelName()))
+				{
+					DoHelp("shop with multiple ships", player, true);
+					displayMultipleShips = true;
+				}
+				if(displayLocked && displayMultipleShips)
+					break;
 				modelNames.insert(it->DisplayModelName());
 			}
 
-			DoHelp("multiple ships", true);
+			DoHelp("multiple ships", player, true);
 		}
 		if(isOutfitter)
 		{
-			DoHelp("uninstalling and storage", true);
-			DoHelp("cargo management", true);
-			DoHelp("outfitter", true);
+			DoHelp("uninstalling and storage", player, true);
+			DoHelp("cargo management", player, true);
+			DoHelp("outfitter", player, true);
 		}
 	}
 	else if(command.Has(Command::MAP))
@@ -501,11 +529,18 @@ bool ShopPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 	else if(key == 'k' || (key == 'p' && (mod & KMOD_SHIFT)))
 	{
 		const Ship *flagship = player.Flagship();
-		bool anyEscortUnparked = any_of(playerShips.begin(), playerShips.end(),
-			[&](const Ship *ship){ return ship != flagship && !ship->IsParked() && !ship->IsDisabled(); });
-		for(const Ship *ship : playerShips)
-			if(ship != flagship)
-				player.ParkShip(ship, anyEscortUnparked);
+		if(playerShips.empty())
+			GetUI().Push(DialogPanel::Info("No ship selected."));
+		else if(playerShips.size() == 1 && playerShip == flagship)
+			GetUI().Push(DialogPanel::Info("You cannot park your flagship."));
+		else
+		{
+			bool anyEscortUnparked = ranges::any_of(playerShips,
+				[&](const Ship *ship){ return ship != flagship && !ship->IsParked() && !ship->IsDisabled(); });
+			for(const Ship *ship : playerShips)
+				if(ship != flagship)
+					player.ParkShip(ship, anyEscortUnparked);
+		}
 	}
 	else if(key >= '0' && key <= '9')
 	{
@@ -575,9 +610,9 @@ bool ShopPanel::Click(int x, int y, MouseButton button, int clicks)
 {
 	auto ScrollbarClick = [x, y, button, clicks](ScrollBar &scrollbar, ScrollVar<double> &scroll)
 	{
-		return ScrollbarMaybeUpdate([x, y, button, clicks](ScrollBar &scrollbar)
+		return ScrollbarMaybeUpdate([x, y, button, clicks](ScrollBar &bar)
 			{
-				return scrollbar.Click(x, y, button, clicks);
+				return bar.Click(x, y, button, clicks);
 			}, scrollbar, scroll, true);
 	};
 	if(ScrollbarClick(mainScrollbar, mainScroll)
@@ -721,9 +756,9 @@ bool ShopPanel::Drag(double dx, double dy)
 	{
 		auto scrollbarInterceptSpec = [dx, dy](ScrollBar &scrollbar, ScrollVar<double> &scroll) {
 			scrollbar.SyncFrom(scroll, scrollbar.from, scrollbar.to, false);
-			return ScrollbarMaybeUpdate([dx, dy](ScrollBar &scrollbar)
+			return ScrollbarMaybeUpdate([dx, dy](ScrollBar &bar)
 				{
-					return scrollbar.Drag(dx, dy);
+					return bar.Drag(dx, dy);
 				}, scrollbar, scroll, false);
 		};
 		if(!scrollbarInterceptSpec(mainScrollbar, mainScroll)
@@ -909,15 +944,16 @@ void ShopPanel::DrawShipsSidebar()
 		const auto checkIt = flightChecks.find(ship);
 		if(checkIt != flightChecks.end())
 		{
-			const string &check = (*checkIt).second.front();
-			const Sprite *icon = SpriteSet::Get(check.back() == '!' ? "ui/error" : "ui/warning");
+			const string &check = checkIt->second.front();
+			const Sprite *icon = SpriteSet::Get(check.back() == '!' ? "ui/error" :
+					(check == "locked systems" ? "ui/lock" : "ui/warning"));
 			SpriteShader::Draw(icon, point + .5 * Point(ICON_TILE - icon->Width(), ICON_TILE - icon->Height()));
 			if(shipZones.back().Contains(hoverPoint))
 				warningType = check;
 		}
 
 		if(isSelected && playerShips.size() > 1 && ship->OutfitCount(selectedOutfit))
-			PointerShader::Draw(Point(point.X() - static_cast<int>(ICON_TILE / 3), point.Y()),
+			PointerShader::Draw(Point(point.X() - ICON_TILE / 3, point.Y()),
 				Point(1., 0.), 14.f, 12.f, 0., Color(.9f, .9f, .9f, .2f));
 
 		if(ship->IsParked())
@@ -1156,7 +1192,7 @@ void ShopPanel::SideSelect(int count)
 	// Find the currently selected ship in the list.
 	vector<shared_ptr<Ship>>::const_iterator it = player.Ships().begin();
 	for( ; it != player.Ships().end(); ++it)
-		if((*it).get() == playerShip)
+		if(it->get() == playerShip)
 			break;
 
 	// Bail out if there are no ships to choose from.
@@ -1260,7 +1296,7 @@ void ShopPanel::SideSelect(Ship *ship, int clicks)
 				else
 					playerShips.insert(it);
 			}
-			if(unselect && find(similarShips.begin(), similarShips.end(), playerShip) != similarShips.end())
+			if(unselect && ranges::find(similarShips, playerShip) != similarShips.end())
 			{
 				playerShip = playerShips.empty() ? nullptr : *playerShips.begin();
 				CheckSelection();
@@ -1567,7 +1603,7 @@ vector<ShopPanel::Zone>::const_iterator ShopPanel::Selected() const
 
 // Check if the given point is within the button zone, and if so return the letter of the button.
 // Returns '\0' if the click is not within the panel, and ' ' if it's within the panel but not on a button.
-char ShopPanel::CheckButton(int x, int y)
+char ShopPanel::CheckButton(int x, int y) const
 {
 	const Point clickPoint(x, y);
 

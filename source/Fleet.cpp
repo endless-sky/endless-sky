@@ -16,6 +16,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Fleet.h"
 
 #include "DataNode.h"
+#include "Effect.h"
 #include "FormationPattern.h"
 #include "GameData.h"
 #include "Government.h"
@@ -26,6 +27,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Random.h"
 #include "Ship.h"
 #include "ShipJumpNavigation.h"
+#include "image/SpriteSet.h"
 #include "StellarObject.h"
 #include "System.h"
 
@@ -155,7 +157,7 @@ bool Fleet::IsValid(bool requireGovernment) const
 		return false;
 
 	// Any variant a fleet could choose should be valid.
-	if(any_of(variants.begin(), variants.end(),
+	if(ranges::any_of(variants,
 			[](const Variant &v) noexcept -> bool { return !v.IsValid(); }))
 		return false;
 
@@ -206,7 +208,7 @@ void Fleet::Enter(const System &system, list<shared_ptr<Ship>> &ships, const Pla
 	double radius = 1000.;
 
 	// The chosen stellar object the fleet will depart from, if any.
-	const StellarObject *object = nullptr;
+	const StellarObject *launchFrom = nullptr;
 	// Only pick a random entry point for this fleet if a source planet was not specified.
 	if(!planet)
 	{
@@ -282,8 +284,8 @@ void Fleet::Enter(const System &system, list<shared_ptr<Ship>> &ships, const Pla
 		// If a planet is chosen, also pick a system to travel to after taking off.
 		if(choice >= linkVector.size())
 		{
-			object = stellarVector[choice - linkVector.size()];
-			planet = object->GetPlanet();
+			launchFrom = stellarVector[choice - linkVector.size()];
+			planet = launchFrom->GetPlanet();
 			if(!linkVector.empty())
 				target = linkVector[Random::Int(linkVector.size())];
 		}
@@ -301,7 +303,7 @@ void Fleet::Enter(const System &system, list<shared_ptr<Ship>> &ships, const Pla
 	// Find the stellar object for this planet if necessary, and place the ships there.
 	if(planet)
 	{
-		if(!object)
+		if(!launchFrom)
 		{
 			// Search the stellar object associated with the given planet.
 			// If there are many possible candidates (for example for ringworlds),
@@ -321,16 +323,16 @@ void Fleet::Enter(const System &system, list<shared_ptr<Ship>> &ships, const Pla
 				return;
 			}
 
-			object = stellarObjects[Random::Int(stellarObjects.size())];
+			launchFrom = stellarObjects[Random::Int(stellarObjects.size())];
 		}
 
 
 		// To take off from the planet, all non-carried ships must be able to access it.
-		if(planet->IsUnrestricted() || all_of(placed.cbegin(), placed.cend(), [&](const shared_ptr<Ship> &ship)
+		if(planet->IsUnrestricted() || ranges::all_of(std::as_const(placed), [&](const shared_ptr<Ship> &ship)
 				{ return ship->GetParent() || planet->IsAccessible(ship.get()); }))
 		{
-			position = object->Position();
-			radius = object->Radius();
+			position = launchFrom->Position();
+			radius = launchFrom->Radius();
 		}
 		// The chosen planet could not be departed from by all ships in the variant.
 		else
@@ -431,7 +433,7 @@ void Fleet::Place(const System &system, list<shared_ptr<Ship>> &ships, bool carr
 // Do the randomization to make a ship enter or be in the given system.
 const System *Fleet::Enter(const System &system, Ship &ship, const System *source)
 {
-	bool canEnter = (source != nullptr || any_of(system.Links().begin(), system.Links().end(),
+	bool canEnter = (source != nullptr || ranges::any_of(system.Links(),
 		[&ship](const System *link) noexcept -> bool
 		{
 			return !ship.IsRestrictedFrom(*link);
@@ -490,6 +492,32 @@ int64_t Fleet::Strength() const
 
 
 
+set<const Sprite *> Fleet::WorldAssets(const System *system) const
+{
+	set<const Sprite *> assets;
+	set<const Ship *> ships;
+	for(const Variant &variant : variants)
+		for(const Ship *ship : variant.Ships())
+			ships.insert(ship);
+	for(const Ship *ship : ships)
+	{
+		set<const Sprite *> shipAssets = ship->WorldAssets();
+		assets.insert(shipAssets.begin(), shipAssets.end());
+	}
+	for(const Outfit *outfit : cargo.PossibleOutfits(system))
+	{
+		if(outfit->FlotsamSprite())
+			assets.insert(outfit->FlotsamSprite());
+		else
+			assets.insert(SpriteSet::Get("effect/box"));
+	}
+	assets.insert(GameData::Effects().Get("flotsam death")->GetSprite());
+
+	return assets;
+}
+
+
+
 // Obtain a positional reference and the radius of the object at that position (e.g. a planet).
 // Spaceport status can be modified during normal gameplay, so this information is not cached.
 pair<Point, double> Fleet::ChooseCenter(const System &system)
@@ -540,7 +568,7 @@ vector<shared_ptr<Ship>> Fleet::Instantiate(const vector<const Ship *> &ships) c
 
 
 
-bool Fleet::PlaceFighter(const shared_ptr<Ship> &fighter, vector<shared_ptr<Ship>> &placed) const
+bool Fleet::PlaceFighter(const shared_ptr<Ship> &fighter, const vector<shared_ptr<Ship>> &placed) const
 {
 	if(!fighter->CanBeCarried())
 		return false;

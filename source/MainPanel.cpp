@@ -24,6 +24,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameData.h"
 #include "Government.h"
 #include "HailPanel.h"
+#include "Interface.h"
 #include "shader/LineShader.h"
 #include "MapDetailPanel.h"
 #include "MessageLogPanel.h"
@@ -36,6 +37,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Preferences.h"
 #include "Ship.h"
 #include "ShipEvent.h"
+#include "image/SpriteLoadManager.h"
 #include "StellarObject.h"
 #include "System.h"
 #include "UI.h"
@@ -43,13 +45,14 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "opengl.h"
 
 #include <cmath>
+#include <ranges>
 #include <sstream>
 #include <string>
 
 using namespace std;
 
 namespace {
-	const double MINIMUM_DRAG_BOX_SIZE = 25.;
+	constexpr double MINIMUM_DRAG_BOX_SIZE = 25.;
 }
 
 
@@ -62,13 +65,21 @@ MainPanel::MainPanel(PlayerInfo &player)
 
 
 
+void MainPanel::SetUI(UI *ui)
+{
+	Panel::SetUI(ui);
+	engine.SetUI(ui);
+}
+
+
+
 void MainPanel::Step()
 {
 	engine.Wait();
 
 	// Depending on what UI element is on top, the game is "paused." This
 	// checks only already-drawn panels.
-	bool isActive = GetUI().IsTop(this);
+	isActive = GetUI().IsTop(this);
 
 	// If the player is dead, don't show anything.
 	if(player.IsDead())
@@ -113,7 +124,11 @@ void MainPanel::Step()
 		if(!mission)
 			mission = player.EnteringMission();
 		if(mission)
+		{
 			mission->Do(Mission::OFFER, player, &GetUI());
+			for(const Sprite *sprite : mission->WorldAssets())
+				SpriteLoadManager::LoadDeferred(sprite);
+		}
 		else
 			player.HandleBlockedInflightMissions(GetUI());
 		// Determine if a Dialog or ConversationPanel is being drawn next frame.
@@ -134,10 +149,19 @@ void MainPanel::Step()
 	eventQueue.splice(eventQueue.end(), engine.Events());
 	// Handle as many ShipEvents as possible (stopping if no longer active
 	// and updating the isActive flag).
-	StepEvents(isActive);
+	StepEvents();
 
 	if(isActive)
+	{
+		// Now that all updates have been made to the player that could alter condition
+		// reads, check if any missions can spawn NPCs right now.
+		if(checkSpawns && !engine.IsPaused())
+		{
+			engine.CheckNpcSpawns();
+			checkSpawns = false;
+		}
 		engine.Go();
+	}
 	else
 		canDrag = false;
 	canClick = isActive;
@@ -150,6 +174,9 @@ void MainPanel::Draw()
 	glClear(GL_COLOR_BUFFER_BIT);
 
 	engine.Draw();
+
+	Information info;
+	GameData::Interfaces().Get("main hud")->Draw(info, this);
 
 	if(isDragging)
 	{
@@ -185,9 +212,10 @@ void MainPanel::OnCallback()
 
 
 // The hail panel calls this when it closes.
-void MainPanel::OnBribeCallback(const Government *bribed)
+void MainPanel::OnBribeCallback(const Government *bribed, shared_ptr<Ship> &ship)
 {
 	engine.BreakTargeting(bribed);
+	eventQueue.emplace_back(GameData::PlayerGovernment(), ship, ShipEvent::BRIBE);
 }
 
 
@@ -237,6 +265,8 @@ bool MainPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		Preferences::ZoomViewIn();
 	else if(key >= '0' && key <= '9' && !command)
 		engine.SelectGroup(key - '0', mod & KMOD_SHIFT, mod & (KMOD_CTRL | KMOD_GUI));
+	else if(isActive)
+		engine.QueueCommand(command);
 	else
 		return false;
 
@@ -324,7 +354,7 @@ bool MainPanel::Scroll(double dx, double dy)
 
 
 
-void MainPanel::ShowScanDialog(const ShipEvent &event)
+void MainPanel::ShowScanDialog(const ShipEvent &event) const
 {
 	const shared_ptr<Ship> &target = event.Target();
 	string name = target->DisplayModelName();
@@ -352,7 +382,7 @@ void MainPanel::ShowScanDialog(const ShipEvent &event)
 				first = false;
 
 				out << "\t";
-				if(outfit->Get("installable") < 0.)
+				if(outfit->Get("uninstallable"))
 				{
 					int tons = ceil(count * outfit->Mass());
 					out << Format::CargoString(tons, Format::LowerCase(outfit->PluralName())) << "\n";
@@ -463,7 +493,7 @@ bool MainPanel::ShowHailPanel()
 		else
 		{
 			GetUI().Push(new HailPanel(player, target,
-				[&](const Government *bribed) { MainPanel::OnBribeCallback(bribed); }));
+				[&](const Government *bribed, shared_ptr<Ship> &ship) { MainPanel::OnBribeCallback(bribed, ship); }));
 			return true;
 		}
 	}
@@ -502,59 +532,59 @@ bool MainPanel::ShowHelp(bool force)
 	if(Preferences::Has(Preferences::MOUSE_CONTROL_FLAGSHIP))
 	{
 		if(force)
-			forced.push_back("control ship with mouse");
-		else if(DoHelp("control ship with mouse"))
+			forced.emplace_back("control ship with mouse");
+		else if(DoHelp("control ship with mouse", player))
 			return true;
 	}
 	if(flagship->IsTargetable())
 	{
 		if(force)
-			forced.push_back("navigation");
-		else if(DoHelp("navigation"))
+			forced.emplace_back("navigation");
+		else if(DoHelp("navigation", player))
 			return true;
 	}
 	if(flagship->IsDestroyed())
 	{
 		if(force)
-			forced.push_back("dead");
-		else if(DoHelp("dead"))
+			forced.emplace_back("dead");
+		else if(DoHelp("dead", player))
 			return true;
 	}
 	else if(flagship->IsDisabled())
 	{
 		if(force)
-			forced.push_back("disabled");
-		else if(DoHelp("disabled"))
+			forced.emplace_back("disabled");
+		else if(DoHelp("disabled", player))
 			return true;
 	}
 	bool canRefuel = player.GetSystem()->HasFuelFor(*flagship);
 	if(!flagship->IsHyperspacing() && !flagship->JumpsRemaining() && !canRefuel)
 	{
 		if(force)
-			forced.push_back("stranded");
-		else if(DoHelp("stranded"))
+			forced.emplace_back("stranded");
+		else if(DoHelp("stranded", player))
 			return true;
 	}
 	shared_ptr<Ship> target = flagship->GetTargetShip();
 	if(target && target->IsDisabled() && !target->GetGovernment()->IsEnemy())
 	{
 		if(force)
-			forced.push_back("friendly disabled");
-		else if(DoHelp("friendly disabled"))
+			forced.emplace_back("friendly disabled");
+		else if(DoHelp("friendly disabled", player))
 			return true;
 	}
 	if(player.Ships().size() > 1)
 	{
 		if(force)
-			forced.push_back("multiple ship controls");
-		else if(DoHelp("multiple ship controls"))
+			forced.emplace_back("multiple ship controls");
+		else if(DoHelp("multiple ship controls", player))
 			return true;
 	}
 	if(flagship->IsTargetable() && player.Ships().size() > 1)
 	{
 		if(force)
-			forced.push_back("fleet harvest tutorial");
-		else if(DoHelp("fleet harvest tutorial"))
+			forced.emplace_back("fleet harvest tutorial");
+		else if(DoHelp("fleet harvest tutorial", player))
 			return true;
 	}
 	if(flagship->IsTargetable() && flagship->AsteroidScanPower() && player.Ships().size() > 1)
@@ -563,24 +593,24 @@ bool MainPanel::ShowHelp(bool force)
 		// because we're displaying the forced messages in reverse order.
 		if(force)
 		{
-			forced.push_back("fleet asteroid mining");
-			forced.push_back("fleet asteroid mining shortcuts");
+			forced.emplace_back("fleet asteroid mining");
+			forced.emplace_back("fleet asteroid mining shortcuts");
 		}
-		else if(DoHelp("fleet asteroid mining shortcuts") && DoHelp("fleet asteroid mining"))
+		else if(DoHelp("fleet asteroid mining shortcuts", player) && DoHelp("fleet asteroid mining", player))
 			return true;
 	}
 	if(player.DisplayCarrierHelp())
 	{
 		if(force)
-			forced.push_back("try out fighters transfer cargo");
-		else if(DoHelp("try out fighters transfer cargo"))
+			forced.emplace_back("try out fighters transfer cargo");
+		else if(DoHelp("try out fighters transfer cargo", player))
 			return true;
 	}
 	if(Preferences::Has(Preferences::FIGHTERS_TRANSFER_CARGO))
 	{
 		if(force)
-			forced.push_back("fighters transfer cargo");
-		else if(DoHelp("fighters transfer cargo"))
+			forced.emplace_back("fighters transfer cargo");
+		else if(DoHelp("fighters transfer cargo", player))
 			return true;
 	}
 	if(!flagship->IsHyperspacing() && flagship->Position().Length() > 10000.
@@ -595,7 +625,7 @@ bool MainPanel::ShowHelp(bool force)
 			++lostCount;
 			if(force)
 				forced.push_back(message);
-			else if(DoHelp(message))
+			else if(DoHelp(message, player))
 				return true;
 		}
 	}
@@ -605,8 +635,8 @@ bool MainPanel::ShowHelp(bool force)
 
 	bool hasValidHelp = false;
 	// Reverse-iterate so that the player will see the basic messages first.
-	for(auto it = forced.rbegin(); it != forced.rend(); ++it)
-		hasValidHelp |= DoHelp(*it, true);
+	for(auto &it : forced | views::reverse)
+		hasValidHelp |= DoHelp(it, player, true);
 	return hasValidHelp;
 }
 
@@ -614,7 +644,7 @@ bool MainPanel::ShowHelp(bool force)
 
 // Handle ShipEvents from this and previous Engine::Step calls. Start with the
 // oldest and then process events until any create a new UI element.
-void MainPanel::StepEvents(bool &isActive)
+void MainPanel::StepEvents()
 {
 	while(isActive && !eventQueue.empty())
 	{
@@ -654,7 +684,11 @@ void MainPanel::StepEvents(bool &isActive)
 			auto boardedShip = event.Target();
 			Mission *mission = player.BoardingMission(boardedShip);
 			if(mission && mission->HasSpace(*flagship))
+			{
 				mission->Do(Mission::OFFER, player, &GetUI(), boardedShip);
+				for(const Sprite *sprite : mission->WorldAssets())
+					SpriteLoadManager::LoadDeferred(sprite);
+			}
 			else if(mission)
 				player.HandleBlockedMissions((event.Type() & ShipEvent::BOARD) ? Mission::BOARDING : Mission::ASSISTING,
 					GetUI());
@@ -691,7 +725,7 @@ void MainPanel::StepEvents(bool &isActive)
 				string message = actor->Fine(player, event.Type(), &*event.Target()).second;
 				if(!message.empty())
 				{
-					GetUI().Push(DialogPanel::Info(message));
+					GetUI().Push(DialogPanel::Info(Substitutor(&player).Expand(message)));
 					isActive = false;
 				}
 			}
@@ -700,7 +734,10 @@ void MainPanel::StepEvents(bool &isActive)
 		// Handle jump events from the player's flagship. This means we should check
 		// for entering missions that can be offered.
 		if((event.Type() & ShipEvent::JUMP) && flagship && event.Actor().get() == flagship)
+		{
 			player.CreateEnteringMissions();
+			checkSpawns = true;
+		}
 
 		// Remove the fully-handled event.
 		eventQueue.pop_front();

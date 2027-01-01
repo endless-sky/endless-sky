@@ -17,13 +17,15 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "DialogSettings.h"
 #include "EsUuid.h"
-#include "ExclusiveItem.h"
+#include "data_structures/ExclusiveItem.h"
 #include "FleetCargo.h"
+#include "FleetPlacement.h"
 #include "LocationFilter.h"
 #include "NPCAction.h"
 #include "Personality.h"
 #include "ship/ShipFactory.h"
 
+#include <cstdint>
 #include <list>
 #include <map>
 #include <memory>
@@ -39,6 +41,7 @@ class Planet;
 class PlayerInfo;
 class Ship;
 class ShipEvent;
+class Substitutor;
 class System;
 class UI;
 
@@ -63,6 +66,7 @@ public:
 		ENCOUNTER,
 		// Can be triggered by either the CAPTURE or DESTROY events.
 		KILL,
+		BRIBE,
 	};
 
 
@@ -92,13 +96,23 @@ public:
 	const EsUuid &UUID() const noexcept;
 
 	// Update or check spawning and despawning for this NPC.
-	void UpdateSpawning(const PlayerInfo &player);
+	// Return true if this NPC should be spawned right now.
+	bool UpdateSpawning();
 	bool ShouldSpawn() const;
+	// Mark or unmark an NPC for despawning. When unmarking,
+	// does not override `to despawn` conditions that have been met.
+	void MarkForDespawn();
+	void UnmarkForDespawn();
 
 	// Get the personality that dictates the behavior of the ships associated with this set of NPCs.
 	const Personality &GetPersonality() const;
+	// Update the ships in this NPC to use the new given personality behavior or government.
+	void SetPersonality(const Personality &personality);
+	void SetGovernment(const Government *government);
 	// Get the ships associated with this set of NPCs.
 	const std::list<std::shared_ptr<Ship>> &Ships() const;
+
+	void SelfDestruct();
 
 	// Handle the given ShipEvent. Return true if the event target is within this NPC.
 	bool Do(const ShipEvent &event, PlayerInfo &player, UI &ui,
@@ -114,7 +128,7 @@ public:
 
 	// Create a copy of this NPC but with the fleets replaced by the actual
 	// ships they represent, wildcards in the conversation text replaced, etc.
-	NPC Instantiate(const PlayerInfo &player, std::map<std::string, std::string> &subs, const System *origin,
+	NPC Instantiate(const PlayerInfo &player, Substitutor &substitutor, const System *origin,
 			const System *destination, int jumps, int64_t payload) const;
 
 
@@ -141,6 +155,9 @@ private:
 	// Start out landed on this planet.
 	const Planet *planet = nullptr;
 
+	// Controls where in the system the NPC is and how damaged it is when placed.
+	FleetPlacement placement;
+
 	// Dialog or conversation to show when all requirements for this NPC are met:
 	DialogSettings dialog;
 	ExclusiveItem<Conversation> conversation;
@@ -157,6 +174,11 @@ private:
 	// Whether we have actually checked spawning conditions yet. (This
 	// will generally be true, except when reloading a save.)
 	bool checkedSpawnConditions = false;
+	// If true, an NPC whose spawn conditions are met when they are checked
+	// mid-flight can instantly spawn. If false, this NPC's ships can only
+	// be spawned when the player departs from a planet, or upon immediately
+	// accepting an in-flight mission.
+	bool inFlightSpawning = false;
 
 	// The ship and fleet definition that make up this NPC.
 	ShipFactory factory;

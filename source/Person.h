@@ -29,6 +29,7 @@ class FormationPattern;
 class Government;
 class Ship;
 class ShipEvent;
+class Sprite;
 class System;
 
 
@@ -57,18 +58,20 @@ public:
 	// Check if a person has been destroyed or captured.
 	bool IsDestroyed() const;
 	// Mark this person as destroyed.
-	void Destroy();
+	void Destroy() const;
 	// Mark this person as no longer destroyed.
-	void Restore();
+	void Restore() const;
 	// Check if a person is already placed somewhere.
 	bool IsPlaced() const;
 	// Mark this person as being no longer "placed" somewhere.
-	void ClearPlacement();
+	void ClearPlacement() const;
 
 	// Determine if this event is targeting a ship in this Person
 	// and handle the outcome of the event. Returns false if
 	// the event doesn't target this person.
 	bool Do(const ShipEvent &event);
+
+	const std::set<const Sprite *> &WorldAssets() const;
 
 
 private:
@@ -89,4 +92,8 @@ private:
 	const Government *government = nullptr;
 	Personality personality;
 	Phrase hail;
+
+	// Persons can't gain new ships after they've been initialized, so they can
+	// cache the set of sprites that they use.
+	mutable std::set<const Sprite *> assets;
 };

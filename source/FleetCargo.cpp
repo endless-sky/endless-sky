@@ -26,6 +26,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 using namespace std;
 
@@ -78,7 +79,7 @@ namespace {
 		}
 		// Sort this list of choices ascending by mass, so it can be easily trimmed to just
 		// the outfits that fit as the ship's free space decreases.
-		sort(outfits.begin(), outfits.end(), [](const Outfit *a, const Outfit *b)
+		ranges::sort(outfits, [](const Outfit *a, const Outfit *b)
 			{ return a->Mass() < b->Mass(); });
 		return outfits;
 	}
@@ -92,12 +93,16 @@ namespace {
 			// If a list of possible commodities was given, pick one of them at
 			// random and then double-check that it's a valid commodity name.
 			const string &name = commodities[Random::Int(commodities.size())];
+			int validIndex = -1;
 			for(const auto &it : GameData::Commodities())
+			{
+				++validIndex;
 				if(it.name == name)
 				{
-					index = &it - &GameData::Commodities().front();
+					index = validIndex;
 					break;
 				}
+			}
 		}
 
 		const Trade::Commodity &commodity = GameData::Commodities()[index];
@@ -174,8 +179,8 @@ void FleetCargo::SetCargo(Ship *ship) const
 			break;
 		// Remove any outfits that do not fit into remaining cargo.
 		if(canChooseOutfits && !outfits.empty())
-			outfits.erase(remove_if(outfits.begin(), outfits.end(),
-					[&free](const Outfit *a) { return a->Mass() > free; }),
+			outfits.erase(ranges::remove_if(outfits,
+				[&free](const Outfit *a) { return a->Mass() > free; }).begin(),
 				outfits.end());
 
 		if(canChooseCommodities && canChooseOutfits)
@@ -195,4 +200,30 @@ void FleetCargo::SetCargo(Ship *ship) const
 	int extraCrew = ship->Attributes().Get("bunks") - ship->RequiredCrew();
 	if(extraCrew > 0)
 		ship->AddCrew(Random::Int(extraCrew + 1));
+}
+
+
+
+set<const Outfit *> FleetCargo::PossibleOutfits(const System *origin) const
+{
+	set<const Outfit *> outfits;
+	auto AddChoices = [this, &outfits](const System *system) -> void {
+		auto choices = OutfitChoices(outfitters, system, numeric_limits<int>::max());
+		outfits.insert(choices.begin(), choices.end());
+	};
+
+	// When random fleets are spawned, they are placed in either the current system the player is in,
+	// or they are placed in an adjacent system and jump into this one. If they are placed in an adjacent
+	// system, their cargo is populated from that adjacent system. Therefore, consider all jump neighbors
+	// to the given origin when determining the possible outfits that this FleetCargo could give to a ship.
+	if(outfitters.empty() && origin)
+	{
+		set<const System *> systems = origin->JumpNeighbors(System::DEFAULT_NEIGHBOR_DISTANCE);
+		systems.insert(origin);
+		for(const System *system : systems)
+			AddChoices(system);
+	}
+	else
+		AddChoices(origin);
+	return outfits;
 }

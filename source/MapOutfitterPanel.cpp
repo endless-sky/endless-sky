@@ -26,7 +26,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PlayerInfo.h"
 #include "Point.h"
 #include "Screen.h"
-#include "image/Sprite.h"
 #include "image/SpriteLoadManager.h"
 #include "StellarObject.h"
 #include "System.h"
@@ -35,6 +34,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <ranges>
 #include <set>
 
 using namespace std;
@@ -55,15 +55,6 @@ MapOutfitterPanel::MapOutfitterPanel(const MapPanel &panel, bool onlyHere)
 	Init();
 	onlyShowSoldHere = onlyHere;
 	UpdateCache();
-}
-
-
-
-void MapOutfitterPanel::LoadCatalogThumbnails() const
-{
-	for(const auto &category : catalog)
-		for(const string &entry : category.second)
-			SpriteLoadManager::LoadDeferred(GetUI().AsyncQueue(), GameData::Outfits().Get(entry)->Thumbnail());
 }
 
 
@@ -201,7 +192,7 @@ void MapOutfitterPanel::DrawSalesKey(Information &info) const
 void MapOutfitterPanel::DrawItems()
 {
 	if(GetUI().IsTop(this) && player.GetPlanet() && player.GetDate() >= player.StartData().GetDate() + 12)
-		DoHelp("map advanced shops");
+		DoHelp("map advanced shops", player);
 	list.clear();
 	Point corner = Screen::TopLeft() + Point(0, scroll);
 	for(const auto &cat : categories)
@@ -223,7 +214,7 @@ void MapOutfitterPanel::DrawItems()
 			string info;
 			if(outfit->Get("minable") > 0.)
 				info = "(Mined from asteroids)";
-			else if(outfit->Get("installable") < 0.)
+			else if(outfit->Get("uninstallable"))
 			{
 				double space = outfit->Mass();
 				info = Format::CargoString(space, "space");
@@ -293,9 +284,9 @@ void MapOutfitterPanel::Init()
 	set<const Outfit *> seen;
 
 	// Add all outfits sold by outfitters of planets from viewable systems.
-	for(auto &&it : GameData::Planets())
-		if(it.second.IsValid() && player.CanView(*it.second.GetSystem()))
-			for(const Outfit *outfit : it.second.OutfitterStock())
+	for(const auto &planet : GameData::Planets() | views::values)
+		if(planet.IsValid() && player.CanView(*planet.GetSystem()))
+			for(const Outfit *outfit : planet.OutfitterStock())
 				if(!seen.contains(outfit))
 				{
 					catalog[outfit->Category()].push_back(outfit->TrueName());
@@ -303,24 +294,28 @@ void MapOutfitterPanel::Init()
 				}
 
 	// Add outfits in storage
-	for(const auto &it : player.PlanetaryStorage())
-		if(it.first->HasOutfitter())
-			for(const auto &oit : it.second.Outfits())
-				if(!seen.contains(oit.first))
+	for(const auto &[planet, storage] : player.PlanetaryStorage())
+		if(planet->HasOutfitter())
+			for(const auto &outfit : storage.Outfits() | views::keys)
+				if(!seen.contains(outfit))
 				{
-					catalog[oit.first->Category()].push_back(oit.first->TrueName());
-					seen.insert(oit.first);
+					catalog[outfit->Category()].push_back(outfit->TrueName());
+					seen.insert(outfit);
 				}
 
 	// Add all known minables.
-	for(const auto &it : player.Harvested())
-		if(!seen.contains(it.second))
+	for(const auto &outfit : player.Harvested() | views::values)
+		if(!seen.contains(outfit))
 		{
-			catalog[it.second->Category()].push_back(it.second->TrueName());
-			seen.insert(it.second);
+			catalog[outfit->Category()].push_back(outfit->TrueName());
+			seen.insert(outfit);
 		}
 
-	// Sort the vectors.
-	for(auto &it : catalog)
-		sort(it.second.begin(), it.second.end(), BySeriesAndIndex<Outfit>());
+	// Sort the vectors and load thumbnails.
+	for(auto &outfitNames : catalog | views::values)
+	{
+		ranges::sort(outfitNames, BySeriesAndIndex<Outfit>());
+		for(const string &entry : outfitNames)
+			SpriteLoadManager::LoadDeferred(GameData::Outfits().Get(entry)->Thumbnail());
+	}
 }

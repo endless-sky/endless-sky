@@ -27,6 +27,7 @@ class ConditionsStore;
 class DataNode;
 class DataWriter;
 class Sprite;
+class Substitutor;
 
 
 
@@ -52,9 +53,9 @@ public:
 
 	// Generate a new conversation from this template, filling in any text
 	// substitutions and instantiating any actions.
-	Conversation Instantiate(std::map<std::string, std::string> &subs, int jumps = 0, int payload = 0) const;
+	Conversation Instantiate(Substitutor &substitutor, int jumps = 0, int payload = 0) const;
 
-	// Scenes that could be diplsayed by this conversation.
+	// Scenes that could be displayed by this conversation.
 	const std::set<const Sprite *> &Scenes() const;
 
 	// The beginning of the conversation is node 0. Some nodes have choices for

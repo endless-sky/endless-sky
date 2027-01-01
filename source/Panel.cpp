@@ -26,10 +26,12 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Screen.h"
 #include "image/Sprite.h"
 #include "shader/SpriteShader.h"
+#include "text/Substitutor.h"
 #include "UI.h"
 
 #include <cassert>
 #include <deque>
+#include <ranges>
 #include <vector>
 
 using namespace std;
@@ -122,15 +124,20 @@ void Panel::AddZone(const Rectangle &rect, SDL_Keycode key)
 
 
 
+void Panel::AddZone(const Rectangle &rect, const Command &command)
+{
+	AddZone(rect, [this, command](){ this->KeyDown('\0', 0, command, true); });
+}
+
+
+
 // Check if a click at the given coordinates triggers a clickable zone. If
 // so, apply that zone's action and return true.
 bool Panel::ZoneClick(const Point &point)
 {
-	for(auto it = children.rbegin(); it != children.rend(); ++it)
-	{
-		if((*it)->ZoneClick(point))
+	for(auto &it : children | views::reverse)
+		if(it->ZoneClick(point))
 			return true;
-	}
 
 	for(const Zone &zone : zones)
 		if(zone.Contains(point))
@@ -406,7 +413,7 @@ bool Panel::DoKey(SDL_Keycode key, Uint16 mod)
 
 
 
-bool Panel::DoHelp(const string &name, bool force) const
+bool Panel::DoHelp(const string &name, const PlayerInfo &player, bool force) const
 {
 	string help = "help: " + name;
 	if(!force && Preferences::HelpShown(help))
@@ -417,7 +424,7 @@ bool Panel::DoHelp(const string &name, bool force) const
 		return false;
 
 	Preferences::SetHelp(help);
-	ui->Push(DialogPanel::Info(Format::Capitalize(name) + ":\n\n" + message));
+	ui->Push(DialogPanel::Info(Format::Capitalize(name) + ":\n\n" + Substitutor(&player).Expand(message)));
 
 	return true;
 }
@@ -613,7 +620,7 @@ int Panel::EnumerateTreeAndFindActivePanel(vector<Panel *> &descendants)
 
 	while(!q.empty())
 	{
-		Panel *p = q.front();
+		p = q.front();
 		if(p->HasFocus())
 			currentFocusIdx = descendants.size();
 		descendants.push_back(p);

@@ -21,6 +21,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "ScrollBar.h"
 #include "Tooltip.h"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -124,7 +125,7 @@ private:
 	bool CanAttack() const;
 
 	// Handle the keyboard scrolling and selection in the panel list.
-	void DoKeyboardNavigation(const SDL_Keycode key);
+	void DoKeyboardNavigation(SDL_Keycode key);
 
 	void AddMessage(const std::string &message);
 
@@ -144,6 +145,7 @@ private:
 	bool playerDied = false;
 	bool isCapturing = false;
 	bool isFirstCaptureAction = true;
+	bool successfulCapture = false;
 	// Calculating the odds of combat success, and the expected casualties, is
 	// non-trivial. So, cache the results for all crew amounts up to full.
 	CaptureOdds attackOdds;
@@ -154,4 +156,9 @@ private:
 
 	// Whether or not the ship can be captured.
 	bool canCapture = false;
+
+	// If the player boarded this ship multiple times, remember how many casualties
+	// occurred on previous boardings.
+	int pastCasualties = 0;
+	int remainingCrew = 0;
 };

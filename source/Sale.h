@@ -16,7 +16,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #pragma once
 
 #include "DataNode.h"
-#include "Set.h"
+#include "data_structures/Set.h"
 
 #include <set>
 #include <string>
@@ -55,7 +55,7 @@ void Sale<Item>::LoadSingle(const DataNode &child, const Set<Item> &items, bool 
 	bool add = (token == "add");
 	if((remove || add) && preventModifiers)
 	{
-		child.PrintTrace("Cannot \"add\" or \"remove\" inside a \"stock\" node:");
+		child.PrintTrace(R"(Cannot "add" or "remove" inside a "stock" node:)");
 		return;
 	}
 	bool hasValue = child.Size() >= 2;

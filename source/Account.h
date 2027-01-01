@@ -62,6 +62,8 @@ public:
 	void AddMortgage(int64_t principal);
 	void AddFine(int64_t amount);
 	void AddDebt(int64_t amount, std::optional<double> interest, int term);
+	void AddDeathBenefits(int64_t amount);
+	void AddCrewBonuses(int64_t amount);
 	int64_t Prequalify() const;
 	// Assets:
 	int64_t NetWorth() const;
@@ -70,7 +72,7 @@ public:
 	int CreditScore() const;
 	// Get the total amount owed for a specific type of mortgage, or all
 	// mortgages if a blank string is provided.
-	int64_t TotalDebt(const std::string &type = "") const;
+	int64_t TotalDebt(std::optional<Mortgage::Type> type = std::nullopt) const;
 
 
 private:

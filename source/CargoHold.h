@@ -62,6 +62,9 @@ public:
 	int MissionCargoSize() const;
 	bool HasMissionCargo() const;
 	bool IsEmpty() const;
+	// Get the size of the smallest item in the hold that could be transferred
+	// to another ship while in flight.
+	double SmallestItem() const;
 
 	// Set the number of free bunks for passengers.
 	void SetBunks(int count);
