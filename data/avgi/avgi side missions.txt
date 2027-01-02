@@ -885,7 +885,8 @@ mission "Avgi: Atomics Testing 1"
 	description "Take Aliza and her colleagues to the surface of Dokimi."
 	source "Ergastirio Station"
 	destination "Dokimi Range"
-	blocked "You need <capacity> to transport Aliza and her colleagues to Dokimi."
+	blocked "You need <capacity> to transport Aliza and her colleagues to the Dokimi Range."
+	reminder "Aliza and two of her colleagues are waiting on <origin> for transport to the Dokimi Range."
 	passengers 3
 	to offer
 		has "Avgi: Twilight Escape 3: done"

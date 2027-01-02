@@ -181,6 +181,10 @@ void Mission::Load(const DataNode &node, const ConditionsStore *playerConditions
 			description = child.Token(1);
 		else if(key == "blocked" && hasValue)
 			blocked = child.Token(1);
+		else if(key == "reminder name" && hasValue)
+			reminderName = child.Token(1);
+		else if(key == "reminder" && hasValue)
+			reminder = child.Token(1);
 		else if(key == "deadline" && child.Size() >= 4)
 			deadline = Date(child.Value(1), child.Value(2), child.Value(3));
 		else if(key == "deadline")
@@ -423,6 +427,10 @@ void Mission::Load(const DataNode &node, const ConditionsStore *playerConditions
 	if(displayName.empty())
 		displayName = trueName;
 	hasTrackedNpcs = ranges::any_of(npcs, [](const NPC &npc) { return npc.GetPersonality().IsTracked(); });
+	if(!reminder.empty() && !HasReminder(false))
+		node.PrintTrace("Mission with reminder node does not meet the criteria to display a reminder. "
+			"The mission must have a singular source planet instead of using a source filter. This also means "
+			"that the mission can't be offered in space.");
 }
 
 
@@ -645,6 +653,53 @@ const string &Mission::Description() const
 
 
 
+string Mission::ReminderName(const PlayerInfo &player) const
+{
+	Substitutor substitutor(ReminderSubstitutions(player), &player);
+	return substitutor.Expand(reminderName.empty() ? displayName : reminderName);
+}
+
+
+
+string Mission::Reminder(const PlayerInfo &player) const
+{
+	if(reminder.empty())
+		return "";
+
+	Substitutor substitutor(ReminderSubstitutions(player), &player);
+	return substitutor.Expand(reminder);
+}
+
+
+
+bool Mission::HasReminder(bool checkValidity) const
+{
+	return !reminder.empty() && source && !LocationInFlight(location) && (!checkValidity || source->IsValid());
+}
+
+
+
+bool Mission::ShowReminder(const PlayerInfo &player) const
+{
+	if(!HasReminder())
+		return false;
+
+	// This is a subset of what gets checked by CanOffer, determining if this mission
+	// has the potential to offer if the player were at the mission's source.
+	if(!toOffer.Test())
+		return false;
+
+	if(!toFail.IsEmpty() && toFail.Test())
+		return false;
+
+	if(repeat && player.Conditions().Get(trueName + ": offered") >= repeat)
+		return false;
+
+	return true;
+}
+
+
+
 // Check if this mission should be shown in your mission list. If not, the
 // player will not know this mission exists (which is sometimes useful).
 bool Mission::IsVisible() const
@@ -790,6 +845,13 @@ bool Mission::IsAtLocation(Location location) const
 const Ship *Mission::SourceShip() const
 {
 	return sourceShip;
+}
+
+
+
+const System *Mission::SourceSystem() const
+{
+	return source ? source->GetSystem() : nullptr;
 }
 
 
@@ -1761,6 +1823,7 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 	// Description, clearance, blocked, and fine messages will have the
 	// player's substitutions applied when they are displayed.
 	result.description = substitutor.Expand(description);
+	// Reminders are not instantiated because they only get displayed by the mission definition.
 	result.clearance = substitutor.Expand(clearance);
 	result.blocked = substitutor.Expand(blocked);
 	result.fineMessage = substitutor.Expand(fineMessage);
@@ -1865,6 +1928,28 @@ map<string, string> Mission::GenerateSubstitutions(const PlayerInfo &player, con
 		subs["<waypoints>"] = Format::List<set, const System *>(waypoints, getDisplayName);
 	if(!markedSystems.empty())
 		subs["<marks>"] = Format::List<set, const System *>(markedSystems, getDisplayName);
+	return subs;
+}
+
+
+
+map<string, string> Mission::ReminderSubstitutions(const PlayerInfo &player) const
+{
+	// Use the same substitutions as the instantiated mission.
+	// Note that cargo, passengers, and other aspects could differ at instantiation time if they are
+	// randomized, but if that is the case, then it's a misuse of the substitution in the mission
+	// reminder, as reminders should only provide details that are set in stone.
+	map<string, string> subs = GenerateSubstitutions(player, nullptr);
+
+	ostringstream out;
+	if(passengers > 0)
+		out << to_string(passengers) << (passengers == 1 ? " bunk" : " bunks");
+	if(passengers > 0 && cargoSize > 0)
+		out << " and ";
+	if(cargoSize > 0)
+		out << to_string(cargoSize) << (cargoSize == 1 ? " ton" : " tons") << " of cargo space";
+	subs["<capacity>"] = out.str();
+
 	return subs;
 }
 

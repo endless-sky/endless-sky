@@ -82,6 +82,14 @@ public:
 	const std::string &TrueName() const;
 	const std::string &DisplayName() const;
 	const std::string &Description() const;
+	// A mission that can offer but hasn't been accepted yet may appear with a
+	// reminder description in the missions map panel.
+	std::string ReminderName(const PlayerInfo &player) const;
+	std::string Reminder(const PlayerInfo &player) const;
+	// Whether this mission could display a reminder, and if it should display
+	// it right now.
+	bool HasReminder(bool checkValidity = true) const;
+	bool ShowReminder(const PlayerInfo &player) const;
 	// Check if this mission should be shown in your mission list. If not, the
 	// player will not know this mission exists (which is sometimes useful).
 	bool IsVisible() const;
@@ -111,6 +119,7 @@ public:
 
 	// Information about what you are doing.
 	const Ship *SourceShip() const;
+	const System *SourceSystem() const;
 	const Planet *Destination() const;
 	const std::set<const System *> &Waypoints() const;
 	const std::set<const System *> &VisitedWaypoints() const;
@@ -218,6 +227,7 @@ public:
 private:
 	std::map<std::string, std::string> GenerateSubstitutions(const PlayerInfo &player,
 		const std::shared_ptr<Ship> &boardingShip) const;
+	std::map<std::string, std::string> ReminderSubstitutions(const PlayerInfo &player) const;
 
 	bool Enter(const System *system, PlayerInfo &player, UI &ui);
 	bool Land(const Planet *planet, PlayerInfo &player, UI &ui);
@@ -230,6 +240,8 @@ private:
 	std::string trueName;
 	std::string displayName;
 	std::string description;
+	std::string reminderName;
+	std::string reminder;
 	std::string blocked;
 	Location location = SPACEPORT;
 
